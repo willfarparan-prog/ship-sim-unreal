@@ -38,6 +38,8 @@ public:
 	/** The light the water is drawn in (SetSun), for the bow waves and trails. */
 	FVector SunToward = FVector(-0.469, -0.611, 0.637);
 	FLinearColor SunColour = FLinearColor(2.5f, 2.3f, 2.05f, 0.f);
+	/** The foam detail texture, for the water against the hulls too. */
+	class UTexture* FoamDetailTexture() const;
 	/** Where the light comes from (Unreal axes, toward the sun or moon) and its colour. */
 	void SetSun(const FVector& Toward, const FLinearColor& Colour);
 	/** The hulls near the camera this frame, for the foam against them (the nearest eight are drawn). */

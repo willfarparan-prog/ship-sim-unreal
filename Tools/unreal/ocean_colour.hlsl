@@ -256,6 +256,7 @@ if (hullF > 0.01)
 // White on top of the bubble cloud, in marbled streaks that are solid where
 // the churn is fresh and break into lacier threads as it ages.
 float3 foamCol = float3(0.9, 0.92, 0.94) * (Ambient * 1.1 + SunColour.rgb * (0.15 + 0.85 * diffuse) * saturate(L.z) * 0.5);
+float2 wgx = ddx(wp), wgy = ddy(wp);  // outside the branch, for the detail's mips
 if (wakeFoam > 0.002 || boil > 0.01)
 {
 	float wfm = saturate(max(wakeFoam, boil * 0.8));
@@ -279,6 +280,11 @@ if (wakeFoam > 0.002 || boil > 0.01)
 	float fine = noise.Value(wp * 2.5 + float2(0, SimTime * 0.7)) * 0.5 + noise.Value(wp * 5.3 - float2(SimTime * 0.9, 0)) * 0.5;
 	surf = max(surf, smoothstep(0.75, 1.0, wfm) * smoothstep(0.3, 0.7, fine * 0.7 + coarse * 0.5) * (1 - max(hole1, hole2) * 0.3));
 	foamCol *= lerp(float3(0.7, 0.8, 0.9), float3(1.08, 1.08, 1.08), smoothstep(0.25, 0.8, fine * 0.6 + coarse * 0.4));
+	// Torn into threads and holes by the foam detail, so it reads as foam, not mist.
+	float4 w1d = FoamDetail.SampleGrad(FoamDetailSampler, wp / 6.5, wgx / 6.5, wgy / 6.5);
+	float4 w2d = FoamDetail.SampleGrad(FoamDetailSampler, wp / 2.1 + 0.43, wgx / 2.1, wgy / 2.1);
+	float torn = smoothstep(0.28, 0.62, w1d.r * 0.3 + w1d.g * 0.25 + w2d.r * 0.35 + w2d.a * 0.2 + (wfm - 0.6) * 0.55);
+	surf = saturate(surf * lerp(0.7, 1.3, torn));
 	surf = lerp(surf, wfm * 0.5, smoothstep(0.3, 3.0, fw));
 	colour = lerp(colour, foamCol, saturate(surf));
 }

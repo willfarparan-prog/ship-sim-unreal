@@ -861,7 +861,7 @@ void AShipGameMode::PlaceCamera(float Dt)
 	if (WeatherActor) WeatherActor->Show(Session, CameraPos, Camera, Ocean, Dt);
 	// The water against the hulls and the foam trails, in the light the sea is drawn in.
 	Session.FlyWakes(Dt, CameraPos);
-	if (WakesActor && Ocean) WakesActor->Show(Session, Ocean->SunToward, Ocean->SunColour);
+	if (WakesActor && Ocean) WakesActor->Show(Session, Ocean->SunToward, Ocean->SunColour, Ocean->FoamDetailTexture());
 	// The hulls under the surface, for the boats within a mile or so.
 	if (UnderwaterActor)
 	{

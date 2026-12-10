@@ -421,7 +421,13 @@ def spray_material():
     uv = node(material, unreal.MaterialExpressionTextureCoordinate, -700, 0)
     colour = node(material, unreal.MaterialExpressionVertexColor, -700, 200)
     mark = custom(material, -400, 100, "Drop",
-                  "float2 c = UV * 2.0 - 1.0; float r2 = dot(c, c); float m = 1.0 - smoothstep(0.0, 1.0, r2); return m * m * A;",
+                  # A burst of droplets in each sprite, not one soft disc, which piles up into mist.
+                  "float2 c = UV * 2.0 - 1.0; float r2 = dot(c, c); float m = 1.0 - smoothstep(0.0, 1.0, r2); "
+                  "float2 g = UV * 9.0; float2 i = floor(g); "
+                  "float h = frac(sin(dot(i, float2(12.9898, 78.233))) * 43758.5453); "
+                  "float2 o = float2(h, frac(h * 7.31)) - 0.5; "
+                  "float bead = smoothstep(0.42, 0.18, length(frac(g) - 0.5 - o * 0.5)) * step(0.3, h); "
+                  "return saturate(m * (0.16 + 1.5 * bead) * A);",
                   [("UV", uv), ("A", (colour, "A"))], unreal.CustomMaterialOutputType.CMOT_FLOAT1)
     mel.connect_material_property(mark, "", unreal.MaterialProperty.MP_OPACITY)
     white = node(material, unreal.MaterialExpressionConstant3Vector, -400, -150, constant=unreal.LinearColor(1.0, 1.04, 1.08, 1.0))
@@ -639,6 +645,9 @@ def bowwave_material():
     murk = scalar("Murk", 0.0, 80)
     sun = vector("SunDirection", (-0.469, -0.611, 0.637, 0.0), 160)
     sun_colour = vector("SunColour", (2.5, 2.3, 2.05, 0.0), 240)
+    detail = node(material, unreal.MaterialExpressionTextureObjectParameter, -1400, 320, parameter_name="FoamDetail",
+                  texture=linear_default(), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR,
+                  sampler_source=unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
 
     n = custom(material, -900, -300, "Bow wave normal", normal_code, [
         ("N", normal), ("Sign", sign), ("V", view), ("Flow", flow), ("FlowPast", flow_past), ("Time", time), ("Scale", scale)],
@@ -655,7 +664,7 @@ def bowwave_material():
     colour = custom(material, -300, -200, "Bow wave colour", colour_code, [
         ("n", n), ("V", view), ("Sky", sky), ("Ambient", ambient), ("SunDirection", sun), ("SunColour", sun_colour),
         ("Murk", murk), ("Flow", flow), ("FlowPast", flow_past), ("Time", time), ("Scale", scale),
-        ("Foam", (vertex, "R")), ("Alpha", (vertex, "A"))], f3, [("Opacity", f1)])
+        ("Foam", (vertex, "R")), ("Alpha", (vertex, "A")), ("FoamDetail", detail)], f3, [("Opacity", f1)])
     mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(colour, "Opacity", unreal.MaterialProperty.MP_OPACITY)
     mel.recompile_material(material)

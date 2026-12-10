@@ -33,7 +33,7 @@ AShipWakes::FPiece AShipWakes::Make(const TCHAR* MaterialPath)
 	return Piece;
 }
 
-void AShipWakes::Show(const FShipSession& Session, const FVector& SunToward, const FLinearColor& SunColour)
+void AShipWakes::Show(const FShipSession& Session, const FVector& SunToward, const FLinearColor& SunColour, UTexture* FoamDetail)
 {
 	const int32 Count = static_cast<int32>(Session.Boats.size());
 	while (Bows.Num() < Count) Bows.Add(Make(TEXT("/Game/Materials/M_BowWave.M_BowWave")));
@@ -44,6 +44,7 @@ void AShipWakes::Show(const FShipSession& Session, const FVector& SunToward, con
 		const ss::BowWave* Bow = Session.BowWaves[I].get();
 		if (Bow && Bow->visible)
 		{
+			if (Bows[I].Material && FoamDetail) Bows[I].Material->SetTextureParameterValue(TEXT("FoamDetail"), FoamDetail);
 			// How milky the water is here (the sea bed grid), as the sea round it is drawn.
 			double Murk = 0;
 			const ss::Vec3& P = Session.Boats[I].Vessel->pos;

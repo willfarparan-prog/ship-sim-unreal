@@ -23,7 +23,7 @@ public:
 	AShipWakes();
 
 	/** This frame's strips and trails; the sun as the sea is lit (Unreal's axes) for their materials. */
-	void Show(const FShipSession& Session, const FVector& SunToward, const FLinearColor& SunColour);
+	void Show(const FShipSession& Session, const FVector& SunToward, const FLinearColor& SunColour, class UTexture* FoamDetail);
 
 private:
 	struct FPiece

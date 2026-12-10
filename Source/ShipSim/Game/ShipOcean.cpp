@@ -582,3 +582,8 @@ void AShipOcean::StepFoam(const ss::WaveSea& Sea, const ss::FftSpectrum& Spec, c
 	Material->SetVectorParameterValue(TEXT("FoamBox"), FLinearColor(CX, CZ, kFoamSpan, bDebug ? 2 : 1));
 }
 
+UTexture* AShipOcean::FoamDetailTexture() const
+{
+	return DetailTexture;
+}
+

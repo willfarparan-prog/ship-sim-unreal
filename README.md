@@ -154,6 +154,11 @@ lifted with roughness, because the sky light's lower half is black and distant
 water went dark. Testing flags: `-ShipWaterDebug=n` (1 reflection, 2 water
 colour, 3 Fresnel, 4 roughness), `-ShipWaterTune=blur,lift,colour,reflection`.
 
+**Against the hulls and behind them.** The bow-wave strips and the wake's foam
+are drawn with the foam detail texture at real foam sizes, so they read as
+threads and holes rather than haze, and each spray sprite is a burst of
+droplets rather than a soft disc.
+
 **Ripples** (`SimCore/RippleDetail`). Waves finer than the FFT tiles: a
 repeating 512 x 512 square of 220 waves (slopes, slope squared) laid four times
 (11 m and 3.1 m across, turned either side of the wind and sliding), as strong as
