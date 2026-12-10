@@ -96,6 +96,16 @@ original is beside it as `Apple_SDK.json.orig`). An engine update may undo it.
 Drawing anything also needs Apple's Metal Toolchain, which Xcode 27 does not
 install by itself: `xcodebuild -downloadComponent MetalToolchain`.
 
+## Source control
+
+Git, pushed to a private GitHub repo (`willfarparan-prog/ship-sim-unreal`,
+branch `main`). Only what Unreal can't rebuild is kept: `Source`, `Config`,
+`Content`, `Tools`, the project file, this README and `Play.command`;
+`.gitignore` leaves out `Binaries`, `Intermediate`, `Saved` and
+`DerivedDataCache`. No file is near GitHub's 100 MB limit, so there is no Git
+LFS; add it before committing big textures or meshes. `Play.command` finds the
+engine under your home folder, or wherever `SHIPSIM_UE` points.
+
 ## Graphics
 
 The game caps itself at 60 frames a second and by default draws at 70%
