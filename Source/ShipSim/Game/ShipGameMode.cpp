@@ -1132,6 +1132,9 @@ void AShipGameMode::RunScreenshots()
 	}
 	if (Film > 0)
 	{
+		// -ShipLook=<degrees> swings the chase camera round her for the film.
+		double Look = 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ShipLook="), Look)) OrbitYaw = -FMath::DegreesToRadians(Look);
 		static int32 Taken = 0;
 		if (Taken < Film && ShotTime >= 12 + Taken * 0.5)
 		{

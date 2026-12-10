@@ -163,6 +163,11 @@ Old foam opens into a web of bubble walls with water in the holes, and the wind
 draws it into lines only from near gale strength; below that it lies in patches.
 About 3.5-4 % of the view is white at 30 kt.
 
+**Sun glitter** (`ocean_colour.hlsl`). A smooth lobe, part of it broken into
+small dots fixed to the sea that wink on their own, about three pixels apart.
+`-ShipLook=<degrees>` swings the film camera round (about 140 faces the
+afternoon sun on the yacht's default heading).
+
 **Ripples** (`SimCore/RippleDetail`). Waves finer than the FFT tiles: a
 repeating 512 x 512 square of 220 waves (slopes, slope squared) laid four times
 (11 m and 3.1 m across, turned either side of the wind and sliding), as strong as

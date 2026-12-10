@@ -149,7 +149,28 @@ float NdH = saturate(dot(N, H));
 float denom = NdH * NdH * (a2 - 1) + 1;
 float D = a2 / (3.14159 * denom * denom);
 float F = 0.02 + 0.98 * pow(1 - saturate(dot(V, H)), 5);
-colour += SunColour.rgb * 3.14159 * min(D * F / (4 * max(NdV, 0.25)), 1.6) * 0.55 * saturate(L.z * 4);
+float lobe = min(D * F / (4 * max(NdV, 0.25)), 1.6) * 0.55;
+// Seen close, the sheen is a crowd of little facets flashing as they tilt: part
+// of it stays smooth and the rest goes into sparkles, fixed to the sea, each a
+// small dot winking on its own. Their average is about the sheen again. Sized
+// by what a pixel covers across the view (far off it covers much more along it).
+float2 sq = float2(P.x - Origin.w, P.y + Origin.z);
+float across_ = max(min(length(ddx(P)), length(ddy(P))), 1e-3);
+float lev = log2(max(across_ * 3.5, 0.1));
+float lev0 = floor(lev), levF = lev - lev0;
+float spark = 0;
+for (int g = 0; g < 2; g++)
+{
+	float2 at = sq / exp2(lev0 + g);
+	float2 id = floor(at);
+	float h = noise.Hash(id + 17.3), h2 = noise.Hash(id + 41.7);
+	float wink = pow(0.5 + 0.5 * sin(SimTime * (3 + 5 * h2) + h * 40), 6);
+	float2 off = (float2(frac(h * 13.7), frac(h2 * 29.3)) - 0.5) * 0.4;
+	float dot_ = smoothstep(0.45, 0.15, length(frac(at) - 0.5 - off));
+	spark += (g == 0 ? 1 - levF : levF) * step(0.5, h2) * wink * dot_ * 30;
+}
+spark = lerp(min(spark, 14), 1, smoothstep(6.0, 40.0, fw));
+colour += SunColour.rgb * 3.14159 * lobe * (0.45 + 0.55 * spark) * saturate(L.z * 4);
 
 // --- Whitecaps ---
 // A crest breaks where the surface is squeezed hardest (J low, the Jacobian of
