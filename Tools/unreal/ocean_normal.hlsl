@@ -98,6 +98,11 @@ float height = x0.y * shc.x + x1.y * shc.y + x2.y * shc.z;
 // (Sim axes: x east, y up, z south.)
 float3 ns = float3(-slope.x / max(1 + a01 + D2.z, 0.25), 1, -slope.y / max(1 + b01 + D2.w, 0.25));
 float J = (1 + a01) * (1 + b01) - cross01 * cross01; // below 1 where crests squeeze together
+// The squeeze measured against the sea here, not the open ocean's: shelter
+// scales each tile, and with it how far J strays from 1. (A floor, so the
+// calmest corners don't foam over their ripples.)
+float jScale = max(sqrt(shc.x * shc.x * JParts.x + shc.y * shc.y * JParts.y) / max(JParts.z, 1e-4), 0.25);
+float Jn = 1 + (J - 1) / jScale;
 
 // --- The boat's own wake: slopes, foam, bubbles ---
 float wakeFoam = 0, aer = 0, boil = 0;
@@ -171,12 +176,15 @@ Reflection = normalize(float3(r.xy, abs(r.z) + 0.015));
 Roughness = saturate(0.06 + 0.35 * saturate(footprint / 12) + 0.004 * Wind * saturate(footprint));
 
 // --- Crests breaking now, and a moment ago ---
-float4 sq = float4(J, 2, 2, 2);
-if (FoamP.x > -0.5 && footprint < 8)
+float4 sq = float4(Jn, 2, 2, 2);
+// (Inside the foam map, which remembers the foam itself, the history is not needed.)
+float2 fuv = abs((sim - FoamBox.xy) / FoamBox.z);
+bool inMap = FoamBox.w > 0.5 && max(fuv.x, fuv.y) < 0.4;
+if (FoamP.x > -0.5 && footprint < 8 && !inMap)
 {
-	sq.y = noise.HistJ(Hist0, c0, c1, shc);
-	sq.z = noise.HistJ(Hist1, c0, c1, shc);
-	sq.w = noise.HistJ(Hist2, c0, c1, shc);
+	sq.y = 1 + (noise.HistJ(Hist0, c0, c1, shc) - 1) / jScale;
+	sq.z = 1 + (noise.HistJ(Hist1, c0, c1, shc) - 1) / jScale;
+	sq.w = 1 + (noise.HistJ(Hist2, c0, c1, shc) - 1) / jScale;
 }
 Squeeze = sq;
 WakeData = float4(wakeFoam, aer, boil, bc.x);

@@ -85,7 +85,9 @@ are a few hundred triangles each.
 
 ## Build
 
-Unreal builds the code when you open the project. From a terminal:
+Unreal builds the code when you open the project. Each file compiles on its own
+(`bUseUnity = false`: many keep helpers of the same name in anonymous
+namespaces). From a terminal:
 
     "<UE_5.8>/Engine/Build/BatchFiles/Mac/Build.sh" ShipSimEditor Mac Development -project="$PWD/ShipSim.uproject"
 
@@ -142,6 +144,28 @@ The browser still scales each tile in a straight line, so the two games' seas
 differ in sheltered water (open water is unchanged except for the peak).
 Testing flags: `-ShipPeak=1` (plain Pierson-Moskowitz, as the browser),
 `-ShipSeaFilm=<n>` (n chase pictures half a second apart from 12 s, then quit).
+
+**Foam** (`Tools/unreal/foam_accum.hlsl`, `M_FoamAccum`, `AShipOcean::StepFoam`).
+A crest breaks where the Jacobian of the waves' sideways motion (J, tiles 0 and
+1) falls below a threshold set by the wind: Monahan's whitecap cover, about 5%
+of the sea at 30 knots. J is measured against the sea at that spot, not the
+open ocean's, so a sheltered harbour in a blow still breaks. A **foam map**
+1 km square round the camera (1 m texels, two half-float render targets drawn
+one from the other each frame) remembers it:
+- **R:** whitecap foam, refreshed where a crest breaks, else fading with a time constant from the wave period.
+- **G:** its age.
+- **B:** a separate **hull-contact mask**: a band along each hull's waterline (the eight nearest boats and traffic ships, fine at the bow, full to the transom), stronger with speed through the water and sea state, fading in about 2.5 s, so a moving hull leaves foam down its sides.
+
+The map is fixed to the water. Each frame it drifts down the wind at 3% of
+the wind speed and is smeared half a texel either way along it, so old foam
+draws out into **wind streaks**. Beyond the map the whitecaps fall back to
+three snapshots of J from a few seconds ago. Foam is drawn with a **detail
+texture** (`SimCore/FoamDetail`, 512 x 512, repeating, with mips): R bubble
+froth, G lumps, B streaks stretched 8:1, A speckle. Bubble size follows
+distance, big patches are torn where the lumps thin, and the streak channel
+lies down the wind. Testing flags: `-ShipFoamMap=0` (no map: history
+whitecaps, no hull foam), `-ShipFoamDebug` (paints the map: whitecap foam red,
+hull foam blue).
 
 ### Wakes, prop wash and spray
 

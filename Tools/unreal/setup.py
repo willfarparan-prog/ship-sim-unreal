@@ -480,6 +480,10 @@ def ocean_material():
     wake = texture("Wake", clamp)
     under = texture("Under", clamp)  # the boats on their own (Game/ShipUnderwater)
     shelter_curve = texture("ShelterCurve", clamp)  # each tile's share of the waves against shelter
+    foam_map = texture("FoamMap", clamp)  # the foam remembered round the camera (M_FoamAccum)
+    foam_detail = texture("FoamDetail", wrap)  # bubbles, lumps, streaks, speckle (SimCore/FoamDetail)
+    foam_box = vector("FoamBox", (0.0, 0.0, 1024.0, 0.0))
+    j_parts = vector("JParts", (0.01, 0.01, 0.14, 0.0))  # tiles 0 and 1's shares of sigmaJ squared, and sigmaJ
     depth_box = vector("DepthBox", (0.0, 0.0, 1.0, 1.0))
     shore_box = vector("ShoreBox", (1e9, 1e9, 12000.0, 12000.0))
     origin = vector("Origin", (0.0, 0.0, 0.0, 0.0))
@@ -517,7 +521,7 @@ def ocean_material():
         ("P", metres), ("V", view), ("Shore", shore), ("ShoreBox", shore_box), ("Origin", origin), ("Shelter", shelter),
         ("SimTime", time), ("Wind", wind), ("WindDir", wind_dir), ("TileSize", tile_size), ("TileOff01", tile_off01),
         ("TileOff2", tile_off2), ("ShelterCurve", shelter_curve), ("SeaBlend", blend), ("Wake", wake), ("WakeBox", wake_box),
-        ("WakeAnchor", wake_anchor), ("BoilScale", boil), ("FoamP", foam_p),
+        ("WakeAnchor", wake_anchor), ("BoilScale", boil), ("FoamP", foam_p), ("FoamBox", foam_box), ("JParts", j_parts),
         ("Hist0", history[0]), ("Hist1", history[1]), ("Hist2", history[2])] + tiles("X") + tiles("D"),
         f3, [("Reflection", f3), ("Roughness", f1), ("Squeeze", f4), ("WakeData", f4), ("WakePos", f2), ("Height", f1)])
 
@@ -538,11 +542,60 @@ def ocean_material():
         ("WakePos", (normal, "WakePos")), ("Height", (normal, "Height")), ("Depth", depth), ("DepthBox", depth_box),
         ("Shore", shore), ("ShoreBox", shore_box), ("Origin", origin), ("SunDirection", sun), ("SunColour", sun_colour),
         ("FoamP", foam_p), ("FoamTau", foam_tau), ("WindDir", wind_dir), ("SigHeight", sig_height), ("SimTime", time),
-        ("Under", under), ("UnderOn", under_on), ("UnderGain", under_gain), ("ScreenUV", (screen, "ViewportUV")), ("PixelZ", pixel_z)], f3)
+        ("Under", under), ("UnderOn", under_on), ("UnderGain", under_gain), ("ScreenUV", (screen, "ViewportUV")), ("PixelZ", pixel_z),
+        ("FoamMap", foam_map), ("FoamDetail", foam_detail), ("FoamBox", foam_box)], f3)
     mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
     mel.recompile_material(material)
     library.save_asset("/Game/Materials/M_Ocean")
+
+
+def foam_material():
+    """M_FoamAccum: one frame of the foam map (Tools/unreal/foam_accum.hlsl), drawn
+    by Game/ShipOcean from the last frame's render target into the other."""
+    code = open(os.path.join(PROJECT, "Tools", "unreal", "foam_accum.hlsl")).read()
+    material = new_material("M_FoamAccum")
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    white = linear_default()
+    wrap = unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS
+    clamp = unreal.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS
+    row = [0]
+
+    def texture(name, shared):
+        row[0] += 1
+        return node(material, unreal.MaterialExpressionTextureObjectParameter, -1600, -400 + row[0] * 60, parameter_name=name,
+                    texture=white, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR, sampler_source=shared)
+
+    def vector(name, value):
+        row[0] += 1
+        y = -400 + row[0] * 60
+        source = node(material, unreal.MaterialExpressionVectorParameter, -1500, y, parameter_name=name,
+                      default_value=unreal.LinearColor(*value))
+        four = node(material, unreal.MaterialExpressionAppendVector, -1250, y)
+        link(source, four, "A")
+        link(source, four, "B", "A")
+        return four
+
+    inputs = [("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -1400, -500, coordinate_index=0)),
+              ("Prev", texture("Prev", clamp))]
+    inputs += [("X%d%d" % (s, t), texture("X%d%d" % (s, t), wrap)) for s in range(2) for t in range(2)]
+    inputs += [("D%d%d" % (s, t), texture("D%d%d" % (s, t), wrap)) for s in range(2) for t in range(2)]
+    inputs += [("ShelterCurve", texture("ShelterCurve", clamp)), ("Shore", texture("Shore", clamp))]
+    row[0] += 1
+    inputs.append(("Shelter", node(material, unreal.MaterialExpressionScalarParameter, -1400, -400 + row[0] * 60,
+                                   parameter_name="Shelter", default_value=0.8)))
+    for name, value in (("SeaBlend", (1.0, 0.0, 0.0, 0.0)), ("TileSize", (1134.0, 185.0, 29.4, 0.0)), ("BoxOff", (0.0, 0.0, 0.0, 0.0)),
+                        ("ShoreBox", (1e9, 1e9, 12000.0, 12000.0)), ("FoamP", (-1.0, 0.1, 4.0, 0.0)), ("Box", (0.0, 0.0, 1024.0, 0.0)),
+                        ("BoxWrap", (0.0, 0.0, 0.0, 0.0)), ("Streak", (1.0, 0.0, 0.0, 2.5)),
+                        ("JParts", (0.01, 0.01, 0.14, 0.0))):
+        inputs.append((name, vector(name, value)))
+    for k in range(8):
+        inputs.append(("Hull%d" % k, vector("Hull%d" % k, (0.0, 0.0, 1.0, 0.0))))
+        inputs.append(("HullDim%d" % k, vector("HullDim%d" % k, (1.0, 1.0, 0.0, 1.0))))
+    out = custom(material, -700, 0, "Foam map", code, inputs, unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    mel.connect_material_property(out, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_FoamAccum")
 
 
 def bowwave_material():
@@ -719,6 +772,8 @@ if "materials" in STEPS:
     ocean_material()
 if "ocean" in STEPS and "materials" not in STEPS:
     ocean_material()
+if "ocean" in STEPS or "materials" in STEPS:
+    foam_material()
 if "materials" in STEPS or "wakes" in STEPS:
     bowwave_material()
     ribbon_material()

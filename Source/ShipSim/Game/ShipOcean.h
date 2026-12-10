@@ -14,6 +14,13 @@ class UMaterialInstanceDynamic;
 class UProceduralMeshComponent;
 class UTexture2D;
 class UTexture2DDynamic;
+class UTextureRenderTarget2D;
+
+/** A hull for the foam against it: where it lies (sim metres), which way it heads (degrees), its waterline, how hard the water works on it (0..1). */
+struct FFoamHull
+{
+	double X = 0, Z = 0, Heading = 0, HalfLength = 1, HalfBeam = 1, Strength = 0;
+};
 
 UCLASS()
 class AShipOcean : public AActor
@@ -33,10 +40,16 @@ public:
 	FLinearColor SunColour = FLinearColor(2.5f, 2.3f, 2.05f, 0.f);
 	/** Where the light comes from (Unreal axes, toward the sun or moon) and its colour. */
 	void SetSun(const FVector& Toward, const FLinearColor& Colour);
+	/** The hulls near the camera this frame, for the foam against them (the nearest eight are drawn). */
+	void SetHulls(TArray<FFoamHull> InHulls) { Hulls = MoveTemp(InHulls); }
+	/** Testing (-ShipFoamMap=0): no foam map, the whitecaps from the squeeze history alone. */
+	bool bFoamMap = true;
 
 private:
 	void Build();
 	void UpdateShoreMap(double X, double Z);
+	/** One frame of the foam map round sim (X, Z), Dt seconds on (M_FoamAccum). */
+	void StepFoam(const ss::WaveSea& Sea, const ss::FftSpectrum& Spec, const FLinearColor& Blend, double X, double Z, double Dt);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UProceduralMeshComponent> Surface;
@@ -60,6 +73,19 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> CurveTexture;
 	uint32 CurveGeneration = 0;
+	/** The foam map, drawn from one into the other each frame, and the material that draws it. */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> FoamTargets[2];
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> FoamMaterial;
+	/** Bubbles, lumps, streaks and speckle (SimCore/FoamDetail). */
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2DDynamic> DetailTexture;
+	int32 FoamFront = 0;
+	bool bFoamLive = false;
+	double FoamX = 0, FoamZ = 0, FoamTime = 0;
+	FLinearColor ShoreBoxValue = FLinearColor(1e9, 1e9, 12000, 12000);
+	TArray<FFoamHull> Hulls;
 
 	double ShoreX = 1e12, ShoreZ = 1e12;
 	int64 HeldIndex[2] = {-1, -1};   // the snapshot each slot holds

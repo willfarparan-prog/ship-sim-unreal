@@ -1,9 +1,12 @@
 #include "ShipOcean.h"
 
+#include "FoamDetail.h"
 #include "ShipData.h"
 
 #include "Engine/Texture2D.h"
 #include "Engine/Texture2DDynamic.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Kismet/KismetRenderingLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -15,6 +18,9 @@ namespace
 {
 	constexpr int32 kAngles = 256;       // points round the disc
 	constexpr double kMaxRadius = 40000; // m
+	constexpr int32 kFoamN = 1024;       // foam map texels a side
+	constexpr double kFoamSpan = 1024;   // m it covers, round the camera
+	constexpr double kHullFoamFade = 2.5; // s: foam left by a hull halves in about 1.7 s
 	constexpr int32 kShoreSize = 512;    // shore map, cells a side
 	constexpr double kShoreSpan = 12000; // m covered by it
 	constexpr double kShoreFade = 180;   // m over which waves die at a beach
@@ -199,6 +205,42 @@ void AShipOcean::Build()
 	WakeTexture = MakeDynamic(512, 512, 1, true);
 	ClearLevels(WakeTexture, 512, 512, 1);
 	Material->SetTextureParameterValue(TEXT("Wake"), WakeTexture);
+
+	// The foam's detail texture, made once.
+	{
+		const auto Levels = std::make_shared<const std::vector<std::vector<uint16_t>>>(ss::MakeFoamDetail(ss::kFoamDetailN));
+		const int32 Mips = static_cast<int32>(Levels->size());
+		DetailTexture = MakeDynamic(ss::kFoamDetailN, ss::kFoamDetailN, Mips, false);
+		TArray<FMipSpan> Spans;
+		for (int32 M = 0; M < Mips; M++) Spans.Add({(*Levels)[M].data(), FMath::Max(ss::kFoamDetailN >> M, 1), FMath::Max(ss::kFoamDetailN >> M, 1)});
+		UploadLevels(DetailTexture, MoveTemp(Spans), Levels);
+		Material->SetTextureParameterValue(TEXT("FoamDetail"), DetailTexture);
+	}
+	// The foam map and the material that steps it.
+	if (UMaterialInterface* Accum = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_FoamAccum.M_FoamAccum")))
+	{
+		FoamMaterial = UMaterialInstanceDynamic::Create(Accum, this);
+		for (int32 K = 0; K < 2; K++)
+		{
+			UTextureRenderTarget2D* T = NewObject<UTextureRenderTarget2D>(this);
+			T->RenderTargetFormat = RTF_RGBA16f;
+			T->ClearColor = FLinearColor(0, 0, 0, 0);
+			T->bAutoGenerateMips = false;
+			T->AddressX = TA_Clamp;
+			T->AddressY = TA_Clamp;
+			T->InitAutoFormat(kFoamN, kFoamN);
+			T->UpdateResourceImmediate(true);
+			FoamTargets[K] = T;
+		}
+		for (int32 Slot = 0; Slot < 2; Slot++)
+			for (int32 Tile = 0; Tile < 2; Tile++)
+			{
+				const FString Name = FString::Printf(TEXT("%d%d"), Slot, Tile);
+				FoamMaterial->SetTextureParameterValue(*(TEXT("X") + Name), SeaX[Slot * 3 + Tile]);
+				FoamMaterial->SetTextureParameterValue(*(TEXT("D") + Name), SeaD[Slot * 3 + Tile]);
+			}
+	}
+	bFoamLive = false;
 	HeldIndex[0] = HeldIndex[1] = -1;
 	HistoryHeld[0] = HistoryHeld[1] = HistoryHeld[2] = nullptr;
 
@@ -299,9 +341,11 @@ void AShipOcean::UpdateShoreMap(double X, double Z)
 		ShoreTexture = MakeTexture(kShoreSize, kShoreSize, PF_B8G8R8A8, TF_Bilinear);
 		Fill(ShoreTexture, Data.GetData(), Data.Num());
 		Material->SetTextureParameterValue(TEXT("Shore"), ShoreTexture);
+		if (FoamMaterial) FoamMaterial->SetTextureParameterValue(TEXT("Shore"), ShoreTexture);
 	}
 	else Fill(ShoreTexture, Data.GetData(), Data.Num());
-	Material->SetVectorParameterValue(TEXT("ShoreBox"), FLinearColor(MinX, MinZ, kShoreSpan, kShoreSpan));
+	ShoreBoxValue = FLinearColor(MinX, MinZ, kShoreSpan, kShoreSpan);
+	Material->SetVectorParameterValue(TEXT("ShoreBox"), ShoreBoxValue);
 }
 
 void AShipOcean::SetUnder(UTexture* Picture, bool bOn)
@@ -357,7 +401,8 @@ void AShipOcean::Show(ss::WaveSea& Sea, double X, double Z, double Shelter, cons
 	double Blend[2] = {0, 0};
 	Blend[Pair.a->index & 1] += 1 - Pair.f;
 	Blend[Pair.b->index & 1] += Pair.f;
-	Material->SetVectorParameterValue(TEXT("SeaBlend"), FLinearColor(Blend[0], Blend[1], 0, 0));
+	const FLinearColor SeaBlend(Blend[0], Blend[1], 0, 0);
+	Material->SetVectorParameterValue(TEXT("SeaBlend"), SeaBlend);
 
 	// Each tile and where the mesh's middle sits within it (wrapped, in doubles).
 	const auto Wrap = [](double V, double Period) { return V - FMath::FloorToDouble(V / Period) * Period; };
@@ -396,6 +441,7 @@ void AShipOcean::Show(ss::WaveSea& Sea, double X, double Z, double Shelter, cons
 	Material->SetScalarParameterValue(TEXT("SimTime"), static_cast<float>(FMath::Fmod(Sea.time, 3600.0)));
 	Material->SetScalarParameterValue(TEXT("Wind"), static_cast<float>(Sea.windKts));
 	Material->SetScalarParameterValue(TEXT("SigHeight"), static_cast<float>(Spec->sigHeight));
+	Material->SetVectorParameterValue(TEXT("JParts"), FLinearColor(Spec->jPart[0], Spec->jPart[1], Spec->sigmaJ, 0));
 	// Whitecaps cover about 3.84e-6 U^3.41 of the sea (Monahan and O'Muircheartaigh); a
 	// crest breaks where the surface is squeezed that far into the tail (J low).
 	const double U = FMath::Max(Sea.windSpeed, 0.3);
@@ -408,6 +454,13 @@ void AShipOcean::Show(ss::WaveSea& Sea, double X, double Z, double Shelter, cons
 	// The way the wind blows to, Unreal axes.
 	const double Toward = FMath::DegreesToRadians(Sea.windFrom + 180);
 	Material->SetVectorParameterValue(TEXT("WindDir"), FLinearColor(FMath::Cos(Toward), FMath::Sin(Toward), 0, 0));
+
+	// The foam map, a frame on (sea time, so it stops when the game pauses).
+	const double FoamDt = Sea.time - FoamTime;
+	FoamTime = Sea.time;
+	if (bFoamMap && FoamMaterial && FoamTargets[0] && FoamTargets[1])
+		StepFoam(Sea, *Spec, SeaBlend, X, Z, FoamDt);
+	else Material->SetVectorParameterValue(TEXT("FoamBox"), FLinearColor(0, 0, kFoamSpan, 0));
 
 	// The waves, foam and bubbles of your boat's wake.
 	const std::shared_ptr<const ss::WakeFrame> Frame = Wake ? Wake->Latest() : nullptr;
@@ -426,3 +479,77 @@ void AShipOcean::Show(ss::WaveSea& Sea, double X, double Z, double Shelter, cons
 	}
 	else Material->SetVectorParameterValue(TEXT("WakeBox"), FLinearColor(0, 0, 0, 1.0 / ss::kWakeN));
 }
+
+void AShipOcean::StepFoam(const ss::WaveSea& Sea, const ss::FftSpectrum& Spec, const FLinearColor& Blend, double X, double Z, double Dt)
+{
+	// The box moves in whole texels, so what it remembers stays put on the sea.
+	const double Texel = kFoamSpan / kFoamN;
+	const double CX = FMath::RoundToDouble(X / Texel) * Texel, CZ = FMath::RoundToDouble(Z / Texel) * Texel;
+	// A jump (a new boat, a new place, time skipped): start afresh.
+	if (!bFoamLive || Dt < 0 || Dt > 1 || FMath::Abs(CX - FoamX) > kFoamSpan * 0.5 || FMath::Abs(CZ - FoamZ) > kFoamSpan * 0.5)
+	{
+		for (UTextureRenderTarget2D* T : FoamTargets) UKismetRenderingLibrary::ClearRenderTarget2D(this, T, FLinearColor(0, 0, 0, 0));
+		FoamX = CX;
+		FoamZ = CZ;
+		bFoamLive = true;
+		Dt = 0;
+	}
+	Dt = FMath::Min(Dt, 0.1);
+	const auto Wrap = [](double V, double Period) { return V - FMath::FloorToDouble(V / Period) * Period; };
+	UMaterialInstanceDynamic* M = FoamMaterial;
+
+	// Foam drifts down the wind at about 3% of its speed; each frame it is
+	// smeared half a texel either way along the wind (more for a longer frame).
+	const double From = FMath::DegreesToRadians(Sea.windFrom);
+	const double WX = -FMath::Sin(From), WZ = FMath::Cos(From);  // the way it blows to, sim x and z
+	const double Drift = 0.03 * Sea.windSpeed * Dt;
+	const double Tap = Dt > 0 ? 0.6 * FMath::Sqrt(Dt * 60) * Texel / kFoamSpan * FMath::Clamp(Sea.windSpeed / 10, 0.3, 1.5) : 0;
+	M->SetVectorParameterValue(TEXT("Streak"), FLinearColor(WX, WZ, Tap, kHullFoamFade));
+	M->SetVectorParameterValue(TEXT("Box"), FLinearColor(CX, CZ, kFoamSpan, Dt));
+	M->SetVectorParameterValue(TEXT("BoxWrap"), FLinearColor(Wrap(CX, 1024), Wrap(CZ, 1024),
+		(CX - FoamX - WX * Drift) / kFoamSpan, (CZ - FoamZ - WZ * Drift) / kFoamSpan));
+	M->SetVectorParameterValue(TEXT("BoxOff"), FLinearColor(Wrap(CX, Spec.L[0]), Wrap(CZ, Spec.L[0]), Wrap(CX, Spec.L[1]), Wrap(CZ, Spec.L[1])));
+	M->SetVectorParameterValue(TEXT("TileSize"), FLinearColor(Spec.L[0], Spec.L[1], Spec.L[2], 0));
+	M->SetVectorParameterValue(TEXT("SeaBlend"), Blend);
+	M->SetVectorParameterValue(TEXT("ShoreBox"), ShoreBoxValue);
+	FLinearColor FoamP;
+	Material->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("FoamP")), FoamP);
+	M->SetVectorParameterValue(TEXT("FoamP"), FoamP);
+	M->SetVectorParameterValue(TEXT("JParts"), FLinearColor(Spec.jPart[0], Spec.jPart[1], Spec.sigmaJ, 0));
+	float ShelterNow = 1;
+	Material->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Shelter")), ShelterNow);
+	M->SetScalarParameterValue(TEXT("Shelter"), ShelterNow);
+	if (CurveTexture) M->SetTextureParameterValue(TEXT("ShelterCurve"), CurveTexture);
+
+	// The eight hulls nearest the middle of the box, within it.
+	TArray<const FFoamHull*> Near;
+	for (const FFoamHull& H : Hulls)
+		if (H.Strength > 0 && FMath::Abs(H.X - CX) < kFoamSpan * 0.5 + H.HalfLength && FMath::Abs(H.Z - CZ) < kFoamSpan * 0.5 + H.HalfLength) Near.Add(&H);
+	Near.Sort([&](const FFoamHull& A, const FFoamHull& B) { return FMath::Square(A.X - CX) + FMath::Square(A.Z - CZ) < FMath::Square(B.X - CX) + FMath::Square(B.Z - CZ); });
+	for (int32 K = 0; K < 8; K++)
+	{
+		FLinearColor Pose(0, 0, 1, 0), Dims(1, 1, 0, 1);
+		if (K < Near.Num())
+		{
+			const FFoamHull& H = *Near[K];
+			const double A = FMath::DegreesToRadians(H.Heading);
+			Pose = FLinearColor(H.X - CX, H.Z - CZ, FMath::Cos(A), FMath::Sin(A));
+			// The band of foam: wider for a big ship.
+			Dims = FLinearColor(H.HalfLength, H.HalfBeam, H.Strength, 0.35 + 0.012 * H.HalfLength * 2);
+		}
+		M->SetVectorParameterValue(*FString::Printf(TEXT("Hull%d"), K), Pose);
+		M->SetVectorParameterValue(*FString::Printf(TEXT("HullDim%d"), K), Dims);
+	}
+
+	UTextureRenderTarget2D* Source = FoamTargets[FoamFront];
+	UTextureRenderTarget2D* To = FoamTargets[1 - FoamFront];
+	M->SetTextureParameterValue(TEXT("Prev"), Source);
+	UKismetRenderingLibrary::DrawMaterialToRenderTarget(this, To, M);
+	FoamFront = 1 - FoamFront;
+	FoamX = CX;
+	FoamZ = CZ;
+	Material->SetTextureParameterValue(TEXT("FoamMap"), To);
+	static const bool bDebug = FParse::Param(FCommandLine::Get(), TEXT("ShipFoamDebug"));
+	Material->SetVectorParameterValue(TEXT("FoamBox"), FLinearColor(CX, CZ, kFoamSpan, bDebug ? 2 : 1));
+}
+

@@ -142,21 +142,29 @@ float F = 0.02 + 0.98 * pow(1 - saturate(dot(V, H)), 5);
 colour += SunColour.rgb * 3.14159 * min(D * F / (4 * max(NdV, 0.25)), 1.6) * 0.55 * saturate(L.z * 4);
 
 // --- Whitecaps ---
-// A crest breaks where the surface is squeezed hardest (J low), in stretches
-// tens of metres long; the foam it throws stays on the water while the wave
-// runs on, trailing behind it, thinning into lace. To find it, look back in
-// time at this very spot: was a crest breaking here a few seconds ago?
+// A crest breaks where the surface is squeezed hardest (J low, the Jacobian of
+// the waves' sideways motion), in stretches tens of metres long; the foam it
+// throws stays on the water while the wave runs on, trailing behind it,
+// thinning into lace and drawn out into streaks down the wind. Near the camera
+// the foam map remembers it (FoamMap, Tools/unreal/foam_accum.hlsl: decaying
+// from frame to frame, drifting and smeared along the wind); beyond it, look
+// back in time at this very spot: was a crest breaking here a few seconds ago?
 float2 gp = float2(P.x - Origin.w, P.y + Origin.z); // metres, fixed to the sea
 float2 wd = WindDir.xy;
 float along = dot(gp, wd);
 float across = dot(gp, float2(-wd.y, wd.x));
 float seg = noise.Value(float2(across / 22.0, along / 7.0)) * 0.7 + noise.Value(float2(across / 9.0, along / 3.0) + 7.0) * 0.3;
 float segMask = smoothstep(0.62 - 0.32 * FoamP.w, 0.82 - 0.3 * FoamP.w, seg);
-float rag = noise.Value(gp * 0.7) * 0.6 + noise.Value(gp * 2.1 + 9.0) * 0.4;
+// (Frequencies whose period divides 1024 m, so foam_accum.hlsl, centred elsewhere, gets the same rag.)
+float rag = noise.Value(gp * 0.75) * 0.6 + noise.Value(gp * 2.25 + 9.0) * 0.4;
 float thr = FoamP.x + (rag - 0.5) * FoamP.y * 3.0;
 float brk0 = smoothstep(thr, thr - FoamP.y, J) * segMask;
+// The foam map, faded out over the last tenth of the box.
+float2 fuv = (sim - FoamBox.xy) / FoamBox.z + 0.5;
+float inMap = FoamBox.w > 0.5 ? 1 - smoothstep(0.4, 0.5, max(abs(fuv.x - 0.5), abs(fuv.y - 0.5))) : 0;
+float3 fm = inMap > 0 ? FoamMap.SampleLevel(FoamMapSampler, fuv, 0).rgb : float3(0, 0, 0);
 float resid = 0, age = 0;
-if (FoamP.x > -0.5)
+if (FoamP.x > -0.5 && inMap < 1)
 {
 	for (int h = 0; h < 3; h++)
 	{
@@ -165,8 +173,18 @@ if (FoamP.x > -0.5)
 		float bh = smoothstep(thr + FoamP.y * 2.0, thr - FoamP.y, jh) * exp(-tau / FoamP.z);
 		if (bh > resid) { resid = bh; age = tau; }
 	}
-	resid = pow(resid, 0.7) * segMask;
 }
+resid = lerp(resid, fm.r, inMap);
+age = lerp(age, fm.g, inMap);
+resid = pow(resid, 0.7) * segMask;
+// The detail texture (FoamDetail: R bubbles, G lumps, B streaks, A speckle),
+// with its slopes worked out here, outside the branches below.
+float2 dgx = ddx(gp), dgy = ddy(gp);
+float2 rot = float2(dot(dgx, float2(-wd.y, wd.x)), dot(dgx, wd));
+float2 roty = float2(dot(dgy, float2(-wd.y, wd.x)), dot(dgy, wd));
+#define DETAIL(at, scale) FoamDetail.SampleGrad(FoamDetailSampler, (at) / (scale), dgx / (scale), dgy / (scale))
+// Streaks: the texture's v down the wind, 60 m by 125 m a repeat (ridges 1.5 m apart, 25 m long).
+float4 streakT = FoamDetail.SampleGrad(FoamDetailSampler, float2(across / 60.0, along / 125.0), rot / float2(60, 125), roty / float2(60, 125));
 // Gale: foam blown into long thin streaks down the wind.
 float wob = (noise.Value(float2(across / 25.0, along / 40.0)) - 0.5) * 14.0;
 float ridge = 1 - abs(noise.Value(float2((across + wob) / 5.0, along / 45.0)) * 2.0 - 1.0);
@@ -175,38 +193,54 @@ float lineBreak = smoothstep(0.55, 0.8, noise.Value(float2(across / 18.0, along 
 float windrow = lines * lineBreak * smoothstep(0.6, 1.0, FoamP.w) * (0.3 + 0.7 * saturate(resid * 3.0));
 resid = max(resid, windrow * 0.7);
 float whiteAmt = max(brk0, resid);
+// Close up, foam is heaped bubbles, not a sheet of snow.
+float nearF = 1 - smoothstep(0.03, 0.2, fw);
+float4 dBig = DETAIL(gp, 22.0), dMid = DETAIL(gp + 31.0, 7.0), dSmall = DETAIL(gp + 57.0, 2.6);
 if (whiteAmt > 0.002)
 {
-	float2 fp = gp;
 	float halo = smoothstep(0, 0.7, whiteAmt);
 	colour = lerp(colour, scatter * 0.7 * light + Ambient * 0.12, halo * 0.35);  // lit by what lights the water, so it does not glow at dusk
 	// Fresh: the tumbling white mass on the crest, lumpy, fraying into bubbles.
-	float2 warp = float2(noise.Value(fp * 0.19), noise.Value(fp * 0.19 + 17.0)) - 0.5;
-	float lump = noise.Value(fp * 0.9 + warp * 2.0) * 0.5 + noise.Value(fp * 2.3 + warp) * 0.3 + noise.Value(fp * 6.0 + warp * 3.0) * 0.2;
-	float fine = noise.Value(fp * 4.5 + warp * 4.0) * 0.6 + noise.Value(fp * 11.0) * 0.4;
+	float lump = dBig.g * 0.55 + dMid.g * 0.3 + dSmall.g * 0.15;
+	float fine = dMid.r * 0.45 + dSmall.g * 0.35 + dSmall.a * 0.2;
 	float freshCov = smoothstep(0, 0.35, brk0 * 1.2 - (1 - lump) * 0.5 - (1 - fine) * 0.25 + 0.2);
-	// Old: marbled streaks drawn out downwind, opening into lace and thinning.
-	float ageF = saturate(age / max(FoamTau.z, 0.1));
-	float2 sp = float2(across, along * 0.35);
-	float2 sw = float2(noise.Value(sp * 0.15), noise.Value(sp * 0.15 + 17.0)) - 0.5;
-	float m1 = 1 - abs(noise.Value(sp * 0.35 + sw * 3.0) * 2.0 - 1.0);
-	float m2 = 1 - abs(noise.Value(sp * 0.9 + sw * 2.0 + 5.0) * 2.0 - 1.0);
-	float marb = m1 * 0.5 + m2 * 0.3 + fine * 0.2 + noise.Value(fp * 0.25 + 3.0) * 0.2;
+	// Holes torn in it where the lumps thin, so even a big patch is not a sheet.
+	float tear = smoothstep(0.5, 0.8, (1 - dBig.g) * 0.6 + (1 - dMid.g) * 0.4);
+	// Old: drawn out downwind into streaks, opening into lace and thinning.
+	float ageF = saturate(age / max(FoamP.z * 1.6, 0.1));
+	float marb = streakT.b * (0.45 + 0.35 * ageF) + dMid.g * 0.25 + dBig.g * 0.2 + dMid.r * (0.25 - 0.15 * ageF);
 	float th = 1.05 - 0.75 * saturate(resid);
 	float lace = smoothstep(th - 0.06, th + 0.22, marb);
 	lace *= (0.85 - 0.45 * ageF) * smoothstep(0, 0.25, resid);
-	float wc = max(freshCov, lace);
-	// Close up, even thick foam is heaped bubbles, not a sheet of snow.
-	float nearF = 1 - smoothstep(0.03, 0.2, fw);
-	float bub = noise.Value(fp * 3.0 + warp * 3.0) * 0.5 + noise.Value(fp * 7.5 + 4.0) * 0.3 + noise.Value(fp * 17.0 + 9.0) * 0.2;
-	wc *= lerp(1, smoothstep(0.12, 0.55, bub + wc * 0.3 - 0.12), nearF * 0.75);
+	float wc = max(freshCov, lace) * (1 - 0.55 * tear);
+	// Bubbles at the size the eye can make out from here: the bigger froth further off.
+	float bub = lerp(dMid.r * 0.6 + dBig.r * 0.25 + dMid.a * 0.25, dSmall.r * 0.55 + dMid.r * 0.3 + dSmall.a * 0.25, nearF);
+	wc *= lerp(1, smoothstep(0.12, 0.55, bub + wc * 0.3 - 0.12), 0.35 + 0.4 * nearF);
 	// Far away the pattern is finer than a pixel: just a light veil.
 	wc = lerp(wc, whiteAmt * 0.4, smoothstep(0.4, 4.0, fw));
 	float3 wcol = float3(0.78, 0.80, 0.82) * (Ambient + SunColour.rgb * (0.1 + 0.35 * diffuse) * saturate(L.z));
 	wcol *= lerp(float3(0.8, 0.88, 0.94), float3(1.04, 1.04, 1.04), smoothstep(0.2, 0.75, lump * 0.6 + fine * 0.2 + marb * 0.2));
-	wcol *= lerp(1, 0.8 + 0.3 * bub, nearF);
+	wcol *= lerp(0.84, 1.06, smoothstep(0.1, 0.8, lump * 0.5 + bub * 0.5));
 	colour = lerp(colour, wcol, saturate(wc));
 }
+
+// --- Foam against the hulls (the foam map's B, its own mask) ---
+// Thick and bubbly where the hull meets the water, fraying outward; what the
+// hull leaves behind as it moves fades in a few seconds.
+float hullF = fm.b * inMap;
+if (hullF > 0.01)
+{
+	float cover = dSmall.r * 0.4 + dMid.g * 0.35 + dBig.g * 0.2 + dSmall.a * 0.2;
+	float th = 1 - 0.95 * saturate(hullF);
+	float surf = smoothstep(th, th + 0.25, cover);
+	surf = max(surf, smoothstep(0.75, 1.0, hullF) * smoothstep(0.25, 0.6, dMid.g * 0.6 + dSmall.r * 0.4));
+	surf *= 0.55 + 0.45 * saturate(hullF * 1.5);  // thin foam is see-through
+	surf = lerp(surf, saturate(hullF) * 0.55, smoothstep(0.3, 3.0, fw));
+	float3 hcol = float3(0.9, 0.92, 0.94) * (Ambient * 1.1 + SunColour.rgb * (0.15 + 0.85 * diffuse) * saturate(L.z) * 0.5);
+	hcol *= lerp(float3(0.76, 0.84, 0.92), float3(1.06, 1.06, 1.06), smoothstep(0.2, 0.75, cover));
+	colour = lerp(colour, hcol, saturate(surf));
+}
+#undef DETAIL
 
 // --- The wake's foam ---
 // White on top of the bubble cloud, in marbled streaks that are solid where
@@ -246,4 +280,6 @@ if (all(suv > 0) && all(suv < 1)) shore = Shore.SampleLevel(ShoreSampler, suv, 0
 float lace2 = noise.Value(gp * 0.5) * 0.4 + noise.Value(gp * 1.5) * 0.35 + noise.Value(gp * 4) * 0.25;
 float surfLine = saturate(1 - shore * 7) * smoothstep(0.45, 0.8, lace2) * 0.6;
 float3 froth = float3(0.75, 0.78, 0.8) * (Ambient + SunColour.rgb * diffuse);
+// Testing (-ShipFoamDebug): the foam map itself, whitecap foam red, hull foam blue, the box faint green.
+if (FoamBox.w > 1.5) return float3(fm.r * 2, inMap * 0.15, fm.b * 2);
 return lerp(colour, froth, saturate(surfLine));

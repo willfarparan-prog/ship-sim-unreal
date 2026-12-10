@@ -160,6 +160,8 @@ void AShipGameMode::BeginPlay()
 	GEngine->Exec(World, TEXT("t.MaxFPS 60"));
 	// Testing: -ShipBowWaves=0 draws no water against the hulls.
 	if (FParse::Value(FCommandLine::Get(), TEXT("ShipBowWaves="), Value)) Settings.bBowWaves = Value != 0;
+	// Testing: -ShipFoamMap=0 keeps no foam map (whitecaps from the squeeze history alone, no foam against the hulls).
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipFoamMap="), Value) && Ocean) Ocean->bFoamMap = Value != 0;
 	// -ShipUnderwater=0: the hulls don't show through the water.
 	if (FParse::Value(FCommandLine::Get(), TEXT("ShipUnderwater="), Value)) Settings.bUnderwater = Value != 0;
 	Settings.Apply(*this);
@@ -833,6 +835,25 @@ void AShipGameMode::PlaceCamera(float Dt)
 		ShelterTimer = 0.5;
 		CameraShelter = CameraMode == EShipCamera::Top ? Boat.Shelter : Sea.ShelterAt(CameraPos.x, CameraPos.z);
 		if (CameraShelter <= 0) CameraShelter = Boat.Shelter;
+	}
+	// The hulls, for the foam where they meet the water: thicker the faster
+	// they go through it and the harder the sea works on them.
+	if (Ocean)
+	{
+		const std::shared_ptr<const ss::FftSpectrum> SeaSpec = Sea.Spectrum();
+		const double Hs = SeaSpec ? SeaSpec->sigHeight : 0;
+		TArray<FFoamHull> Hulls;
+		for (const auto& Each : Session.Boats)
+		{
+			const ss::Vessel& Hull = *Each.Vessel;
+			const double Work = FMath::Clamp(0.12 + 0.25 * FMath::Clamp(Hs * Each.Shelter / 2, 0.0, 1.0) + Hull.speed / 7 + FMath::Abs(Hull.vel.y) / 2, 0.0, 1.0);
+			Hulls.Add({Hull.pos.x, Hull.pos.z, Hull.Heading(), Hull.def->L * 0.48, Hull.def->B * 0.5, Work});
+		}
+		for (const auto& Ship : Session.Traffic.ships)
+			if (Ship && Ship->T)
+				Hulls.Add({Ship->x, Ship->z, Ship->heading, Ship->T->L * 0.48, Ship->T->B * 0.5,
+					FMath::Clamp(0.12 + 0.25 * FMath::Clamp(Hs / 2, 0.0, 1.0) + Ship->speed / 7, 0.0, 1.0)});
+		Ocean->SetHulls(MoveTemp(Hulls));
 	}
 	// The water round the player's boat is what it floats on.
 	if (Ocean) Ocean->Show(Sea, CameraPos.x, CameraPos.z, Boat.Shelter, Session.bWakeSim ? &Session.Wake : nullptr);

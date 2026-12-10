@@ -93,6 +93,8 @@ struct FftSpectrum
 	double chop[kFftCascades] = {1, 1, 1};
 	double kc[kFftCascades] = {0.05, 0.3, 2};   // typical wavenumber of each band
 	double sigHeight = 0, sigmaJ = 1e-3, shortest = 0.2, peakLength = 100, peakPeriod = 6;
+	/** Tiles 0 and 1's shares of sigmaJ squared, so a sheltered spot (each tile scaled) can work out its own. */
+	double jPart[2] = {0, 0};
 	int maxM = 0;
 	int histEvery = 8;                          // keep a squeeze copy every this many snapshots
 	int halfWidth[kFftCascades] = {0, 0, 0};    // widest column holding any wave

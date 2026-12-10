@@ -367,7 +367,9 @@ std::shared_ptr<const FftSpectrum> BuildSpectrum(const FftParams& p, uint32_t ge
 		sp->chop[c] = Clamp(p.choppiness / (3.2 * std::sqrt(std::max(cum, 1e-10))), 0, 1.5);
 		sp->kc[c] = varC[c] > 0 ? kC[c] / varC[c] : (kEdge[c] + kEdge[c + 1]) / 2;
 	}
-	sp->sigmaJ = std::max(std::sqrt(sp->chop[0] * sp->chop[0] * k2C[0] + sp->chop[1] * sp->chop[1] * k2C[1]), 1e-3);
+	sp->jPart[0] = sp->chop[0] * sp->chop[0] * k2C[0];
+	sp->jPart[1] = sp->chop[1] * sp->chop[1] * k2C[1];
+	sp->sigmaJ = std::max(std::sqrt(sp->jPart[0] + sp->jPart[1]), 1e-3);
 	sp->sigHeight = 4 * std::sqrt(varC[0] + varC[1] + varC[2]);
 	sp->shortest = kTau / kEdge[3];
 	sp->peakLength = lp;
