@@ -1,0 +1,428 @@
+#include "ShipOcean.h"
+
+#include "ShipData.h"
+
+#include "Engine/Texture2D.h"
+#include "Engine/Texture2DDynamic.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "ProceduralMeshComponent.h"
+#include "RHI.h"
+#include "RHICommandList.h"
+#include "RenderingThread.h"
+
+namespace
+{
+	constexpr int32 kAngles = 256;       // points round the disc
+	constexpr double kMaxRadius = 40000; // m
+	constexpr int32 kShoreSize = 512;    // shore map, cells a side
+	constexpr double kShoreSpan = 12000; // m covered by it
+	constexpr double kShoreFade = 180;   // m over which waves die at a beach
+
+	UTexture2D* MakeTexture(int32 W, int32 H, EPixelFormat Format, TextureFilter Filter)
+	{
+		UTexture2D* T = UTexture2D::CreateTransient(W, H, Format);
+		T->SRGB = false;
+		T->Filter = Filter;
+		T->AddressX = TA_Clamp;
+		T->AddressY = TA_Clamp;
+		T->NeverStream = true;
+		return T;
+	}
+
+	/** The z below which a fraction p (< 0.5) of a normal distribution lies. */
+	double Probit(double P)
+	{
+		const double T = FMath::Sqrt(-2 * FMath::Loge(P));
+		return -(T - (2.515517 + T * (0.802853 + T * 0.010328)) / (1 + T * (1.432788 + T * (0.189269 + T * 0.001308))));
+	}
+
+	void Fill(UTexture2D* T, const void* Data, int64 Size)
+	{
+		FTexture2DMipMap& Mip = T->GetPlatformData()->Mips[0];
+		void* Dest = Mip.BulkData.Lock(LOCK_READ_WRITE);
+		FMemory::Memcpy(Dest, Data, Size);
+		Mip.BulkData.Unlock();
+		T->UpdateResource();
+	}
+}
+
+namespace
+{
+	/** Half-float RGBA data for one mip of a dynamic texture. */
+	struct FMipSpan
+	{
+		const uint16* Data;
+		int32 W, H;
+	};
+
+	/** A texture the CPU fills now and then: half-float RGBA, `Mips` levels, all zero at first. */
+	UTexture2DDynamic* MakeDynamic(int32 W, int32 H, int32 Mips, bool bClamp)
+	{
+		FTexture2DDynamicCreateInfo Info(PF_FloatRGBA, false, false, TF_Bilinear, bClamp ? AM_Clamp : AM_Wrap);
+		Info.bSRGB = false;
+		UTexture2DDynamic* T = UTexture2DDynamic::Create(W, H, Info);
+		if (!T) return nullptr;
+		T->NumMips = Mips;
+		T->UpdateResource();
+		return T;
+	}
+
+	/** Copy half-float levels into a dynamic texture on the render thread; `Keep` holds the data until then. */
+	void UploadLevels(UTexture2DDynamic* T, TArray<FMipSpan> Levels, std::shared_ptr<const void> Keep)
+	{
+		FTextureResource* Resource = T ? T->GetResource() : nullptr;
+		if (!Resource) return;
+		ENQUEUE_RENDER_COMMAND(ShipOceanUpload)([Resource, Levels = MoveTemp(Levels), Keep](FRHICommandListImmediate& RHICmdList) {
+			FRHITexture* Texture = Resource->TextureRHI.GetReference();
+			if (!Texture) return;
+			for (int32 M = 0; M < Levels.Num(); M++)
+			{
+				const FUpdateTextureRegion2D Region(0, 0, 0, 0, Levels[M].W, Levels[M].H);
+				RHICmdList.UpdateTexture2D(Texture, M, Region, Levels[M].W * 8, reinterpret_cast<const uint8*>(Levels[M].Data));
+			}
+		});
+	}
+
+	/** Zeros for every level of a texture, so nothing but a valid number is ever read. */
+	void ClearLevels(UTexture2DDynamic* T, int32 W, int32 H, int32 Mips)
+	{
+		static const std::shared_ptr<std::vector<uint16_t>> Zeros = std::make_shared<std::vector<uint16_t>>(static_cast<size_t>(512) * 512 * 4, 0);
+		TArray<FMipSpan> Levels;
+		for (int32 M = 0; M < Mips; M++) Levels.Add({Zeros->data(), FMath::Max(W >> M, 1), FMath::Max(H >> M, 1)});
+		UploadLevels(T, MoveTemp(Levels), Zeros);
+	}
+}
+
+AShipOcean::AShipOcean()
+{
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+// Built whenever the actor appears (loaded or spawned), never saved.
+void AShipOcean::PostRegisterAllComponents()
+{
+	Super::PostRegisterAllComponents();
+	if (!GetWorld() || IsTemplate() || Surface) return;
+	Build();
+	// A still picture of a moderate sea for the editor's viewport.
+	ss::WaveSea Sea;
+	Sea.SetVisuals(true);
+	Sea.Build();
+	const ss::Vec3 At = ShipData::FromUE(GetActorLocation());
+	Show(Sea, At.x, At.z, 0.8);
+}
+
+void AShipOcean::Build()
+{
+	// Rings outward: about 1 m apart near the middle, wider with distance.
+	TArray<double> Radii;
+	const double Step = 2 * PI / kAngles;
+	for (double R = 1; R < kMaxRadius; R += FMath::Max(1.0, R * Step)) Radii.Add(R);
+	Radii.Add(kMaxRadius);
+
+	TArray<FVector> Verts, Normals;
+	TArray<FVector2D> UV0, UV1, UV2, UV3;
+	TArray<int32> Index;
+	const auto Add = [&](double X, double Y, double Spacing) {
+		Verts.Add(FVector(X * 100, Y * 100, 0));
+		Normals.Add(FVector::UpVector);
+		UV0.Add(FVector2D(X, Y));  // metres from the middle
+		UV1.Add(FVector2D(Spacing, 0));
+	};
+	Add(0, 0, 1);
+	for (int32 I = 0; I < Radii.Num(); I++)
+	{
+		const double R = Radii[I];
+		const double Spacing = FMath::Max(1.0, R * Step);
+		for (int32 A = 0; A < kAngles; A++)
+		{
+			const double Angle = (A + (I % 2) * 0.5) * Step;
+			Add(R * FMath::Cos(Angle), R * FMath::Sin(Angle), Spacing);
+		}
+	}
+	// Triangles facing up: Unreal's front is (0, 2, 1) for a left-to-right,
+	// then front-to-back walk.
+	const auto Tri = [&](int32 A, int32 B, int32 C) {
+		const FVector N = FVector::CrossProduct(Verts[B] - Verts[C], Verts[A] - Verts[C]);
+		if (N.Z >= 0) Index.Append({A, B, C});
+		else Index.Append({A, C, B});
+	};
+	for (int32 A = 0; A < kAngles; A++) Tri(0, 1 + A, 1 + (A + 1) % kAngles);
+	for (int32 I = 0; I + 1 < Radii.Num(); I++)
+	{
+		const int32 In = 1 + I * kAngles, Out = In + kAngles;
+		for (int32 A = 0; A < kAngles; A++)
+		{
+			const int32 B = (A + 1) % kAngles;
+			Tri(In + A, Out + A, In + B);
+			Tri(In + B, Out + A, Out + B);
+		}
+	}
+	Surface = NewObject<UProceduralMeshComponent>(this, NAME_None, RF_Transient);
+	Surface->SetupAttachment(RootComponent);
+	Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Surface->SetCastShadow(false);
+	Surface->SetBoundsScale(1.2f);
+	Surface->RegisterComponent();
+	Surface->CreateMeshSection_LinearColor(0, Verts, Index, Normals, UV0, UV1, UV2, UV3, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false, false);
+
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Ocean.M_Ocean"));
+	if (!Base) return;
+	Material = UMaterialInstanceDynamic::Create(Base, this);
+	Surface->SetMaterial(0, Material);
+
+	// The sea: two snapshots (slots) of three tiles, as heights and slopes.
+	SeaX.Reset();
+	SeaD.Reset();
+	for (int32 Slot = 0; Slot < 2; Slot++)
+		for (int32 Tile = 0; Tile < ss::kFftCascades; Tile++)
+		{
+			const FString Name = FString::Printf(TEXT("%d%d"), Slot, Tile);
+			UTexture2DDynamic* X = MakeDynamic(ss::kFftN, ss::kFftN, ss::kFftMips, false);
+			UTexture2DDynamic* D = MakeDynamic(ss::kFftN, ss::kFftN, ss::kFftMips, false);
+			ClearLevels(X, ss::kFftN, ss::kFftN, ss::kFftMips);
+			ClearLevels(D, ss::kFftN, ss::kFftN, ss::kFftMips);
+			SeaX.Add(X);
+			SeaD.Add(D);
+			Material->SetTextureParameterValue(*(TEXT("X") + Name), X);
+			Material->SetTextureParameterValue(*(TEXT("D") + Name), D);
+		}
+	HistoryTex.Reset();
+	for (int32 H = 0; H < 3; H++)
+	{
+		UTexture2DDynamic* T = MakeDynamic(2 * ss::kFftN, ss::kFftN, 1, false);
+		ClearLevels(T, 2 * ss::kFftN, ss::kFftN, 1);
+		HistoryTex.Add(T);
+		Material->SetTextureParameterValue(*FString::Printf(TEXT("Hist%d"), H), T);
+	}
+	WakeTexture = MakeDynamic(512, 512, 1, true);
+	ClearLevels(WakeTexture, 512, 512, 1);
+	Material->SetTextureParameterValue(TEXT("Wake"), WakeTexture);
+	HeldIndex[0] = HeldIndex[1] = -1;
+	HistoryHeld[0] = HistoryHeld[1] = HistoryHeld[2] = nullptr;
+
+	const ss::World& World = ShipData::World();
+	if (!World.depths.empty())
+	{
+		TArray<float> Data;
+		Data.SetNumUninitialized(World.gridW * World.gridH * 4);
+		for (int32 K = 0; K < World.gridW * World.gridH; K++)
+		{
+			Data[4 * K] = World.depths[K];
+			Data[4 * K + 1] = World.murk[K];
+			Data[4 * K + 2] = 0;
+			Data[4 * K + 3] = 1;
+		}
+		DepthTexture = MakeTexture(World.gridW, World.gridH, PF_A32B32G32R32F, TF_Bilinear);
+		Fill(DepthTexture, Data.GetData(), Data.Num() * sizeof(float));
+		Material->SetTextureParameterValue(TEXT("Depth"), DepthTexture);
+		Material->SetVectorParameterValue(TEXT("DepthBox"), FLinearColor(World.gridMinX, World.gridMinZ, World.gridSizeX, World.gridSizeZ));
+	}
+	ShoreTexture = nullptr;
+	ShoreX = ShoreZ = 1e12;
+}
+
+// How far each patch of water is from land, so the drawn waves die away at
+// the beaches instead of washing over them.
+void AShipOcean::UpdateShoreMap(double X, double Z)
+{
+	if (!Material || (FMath::Abs(X - ShoreX) < kShoreSpan / 6 && FMath::Abs(Z - ShoreZ) < kShoreSpan / 6)) return;
+	ShoreX = X;
+	ShoreZ = Z;
+	const ss::World& World = ShipData::World();
+	const double Cell = kShoreSpan / kShoreSize;
+	const double MinX = X - kShoreSpan / 2, MinZ = Z - kShoreSpan / 2;
+
+	TArray<float> Dist;
+	Dist.Init(1e9f, kShoreSize * kShoreSize);
+	std::vector<double> Cross;
+	for (const ss::CoastPoly& P : World.coast)
+	{
+		if (P.maxX < MinX || P.minX > MinX + kShoreSpan || P.maxZ < MinZ || P.minZ > MinZ + kShoreSpan) continue;
+		const int32 N = static_cast<int32>(P.pts.size() / 2);
+		// Fill the island, row by row.
+		for (int32 Row = 0; Row < kShoreSize; Row++)
+		{
+			const double RZ = MinZ + (Row + 0.5) * Cell;
+			if (RZ < P.minZ || RZ > P.maxZ) continue;
+			Cross.clear();
+			for (int32 I = 0, J = N - 1; I < N; J = I++)
+			{
+				const double XI = P.pts[2 * I], ZI = P.pts[2 * I + 1], XJ = P.pts[2 * J], ZJ = P.pts[2 * J + 1];
+				if ((ZI > RZ) != (ZJ > RZ)) Cross.push_back(((XJ - XI) * (RZ - ZI)) / (ZJ - ZI) + XI);
+			}
+			std::sort(Cross.begin(), Cross.end());
+			for (size_t K = 0; K + 1 < Cross.size(); K += 2)
+			{
+				const int32 C0 = FMath::Max(0, FMath::CeilToInt32((Cross[K] - MinX) / Cell - 0.5));
+				const int32 C1 = FMath::Min(kShoreSize - 1, FMath::FloorToInt32((Cross[K + 1] - MinX) / Cell - 0.5));
+				for (int32 C = C0; C <= C1; C++) Dist[Row * kShoreSize + C] = 0;
+			}
+		}
+	}
+	// Distance to the nearest land cell (two sweeps).
+	const float A = 1.f, B = 1.4142f;
+	const auto Relax = [&](int32 I, int32 J, int32 DI, int32 DJ, float Step) {
+		const int32 II = I + DI, JJ = J + DJ;
+		if (II < 0 || JJ < 0 || II >= kShoreSize || JJ >= kShoreSize) return;
+		float& V = Dist[J * kShoreSize + I];
+		V = FMath::Min(V, Dist[JJ * kShoreSize + II] + Step);
+	};
+	for (int32 J = 0; J < kShoreSize; J++)
+		for (int32 I = 0; I < kShoreSize; I++)
+		{
+			Relax(I, J, -1, 0, A);
+			Relax(I, J, 0, -1, A);
+			Relax(I, J, -1, -1, B);
+			Relax(I, J, 1, -1, B);
+		}
+	for (int32 J = kShoreSize - 1; J >= 0; J--)
+		for (int32 I = kShoreSize - 1; I >= 0; I--)
+		{
+			Relax(I, J, 1, 0, A);
+			Relax(I, J, 0, 1, A);
+			Relax(I, J, 1, 1, B);
+			Relax(I, J, -1, 1, B);
+		}
+
+	TArray<uint8> Data;
+	Data.SetNumUninitialized(kShoreSize * kShoreSize * 4);
+	for (int32 K = 0; K < kShoreSize * kShoreSize; K++)
+	{
+		const uint8 V = static_cast<uint8>(FMath::Clamp(Dist[K] * Cell / kShoreFade, 0.0, 1.0) * 255);
+		Data[4 * K] = Data[4 * K + 1] = Data[4 * K + 2] = V;
+		Data[4 * K + 3] = 255;
+	}
+	if (!ShoreTexture)
+	{
+		ShoreTexture = MakeTexture(kShoreSize, kShoreSize, PF_B8G8R8A8, TF_Bilinear);
+		Fill(ShoreTexture, Data.GetData(), Data.Num());
+		Material->SetTextureParameterValue(TEXT("Shore"), ShoreTexture);
+	}
+	else Fill(ShoreTexture, Data.GetData(), Data.Num());
+	Material->SetVectorParameterValue(TEXT("ShoreBox"), FLinearColor(MinX, MinZ, kShoreSpan, kShoreSpan));
+}
+
+void AShipOcean::SetUnder(UTexture* Picture, bool bOn)
+{
+	if (!Material) return;
+	if (Picture) Material->SetTextureParameterValue(TEXT("Under"), Picture);
+	// Testing: -ShipUnderDebug paints where the water sees a hull behind it.
+	static const bool bDebug = FParse::Param(FCommandLine::Get(), TEXT("ShipUnderDebug"));
+	Material->SetScalarParameterValue(TEXT("UnderOn"), bOn && Picture ? (bDebug ? 2.f : 1.f) : 0.f);
+}
+
+void AShipOcean::SetSun(const FVector& Toward, const FLinearColor& Colour)
+{
+	SunToward = Toward;
+	SunColour = FLinearColor(Colour.R, Colour.G, Colour.B, 0);
+	if (!Material) return;
+	Material->SetVectorParameterValue(TEXT("SunDirection"), FLinearColor(Toward.X, Toward.Y, Toward.Z, 0));
+	Material->SetVectorParameterValue(TEXT("SunColour"), FLinearColor(Colour.R, Colour.G, Colour.B, 0));
+}
+
+void AShipOcean::Show(ss::WaveSea& Sea, double X, double Z, double Shelter, const ss::WakeSim* Wake)
+{
+	// Move in whole metres so the mesh points don't crawl over the waves.
+	const double OX = FMath::RoundToDouble(X), OZ = FMath::RoundToDouble(Z);
+	SetActorLocation(ShipData::ToUE(OX, 0, OZ));
+	if (!Material) return;
+	UpdateShoreMap(OX, OZ);
+
+	// The two snapshots round now.
+	ss::SeaPair Pair;
+	const std::shared_ptr<const ss::FftSpectrum> Spec = Sea.Spectrum();
+	if (!Spec || !Sea.Frame(Sea.time, Pair) || !Pair.a || !Pair.b) return;
+	constexpr int32 N = ss::kFftN;
+	const auto Ensure = [&](const std::shared_ptr<const ss::SeaSnapshot>& S) {
+		const int32 Slot = static_cast<int32>(S->index & 1);
+		if (!S->hasGpu || (HeldIndex[Slot] == S->index && HeldGeneration[Slot] == S->generation)) return;
+		for (int32 Tile = 0; Tile < ss::kFftCascades; Tile++)
+		{
+			TArray<FMipSpan> LevelsX, LevelsD;
+			for (int32 M = 0; M < ss::kFftMips; M++)
+			{
+				LevelsX.Add({S->x[Tile].data() + 4 * ss::FftMipStart(M), N >> M, N >> M});
+				LevelsD.Add({S->d[Tile].data() + 4 * ss::FftMipStart(M), N >> M, N >> M});
+			}
+			UploadLevels(SeaX[Slot * 3 + Tile], MoveTemp(LevelsX), S);
+			UploadLevels(SeaD[Slot * 3 + Tile], MoveTemp(LevelsD), S);
+		}
+		HeldIndex[Slot] = S->index;
+		HeldGeneration[Slot] = S->generation;
+	};
+	Ensure(Pair.a);
+	Ensure(Pair.b);
+	double Blend[2] = {0, 0};
+	Blend[Pair.a->index & 1] += 1 - Pair.f;
+	Blend[Pair.b->index & 1] += Pair.f;
+	Material->SetVectorParameterValue(TEXT("SeaBlend"), FLinearColor(Blend[0], Blend[1], 0, 0));
+
+	// Each tile and where the mesh's middle sits within it (wrapped, in doubles).
+	const auto Wrap = [](double V, double Period) { return V - FMath::FloorToDouble(V / Period) * Period; };
+	Material->SetVectorParameterValue(TEXT("TileSize"), FLinearColor(Spec->L[0], Spec->L[1], Spec->L[2], 0));
+	Material->SetVectorParameterValue(TEXT("TileOff01"), FLinearColor(Wrap(OX, Spec->L[0]), Wrap(OZ, Spec->L[0]), Wrap(OX, Spec->L[1]), Wrap(OZ, Spec->L[1])));
+	Material->SetVectorParameterValue(TEXT("TileOff2"), FLinearColor(Wrap(OX, Spec->L[2]), Wrap(OZ, Spec->L[2]), 0, 0));
+	if (!CurveTexture || CurveGeneration != Spec->generation)
+	{
+		TArray<FLinearColor> Curve;
+		for (int32 I = 0; I < ss::kShelterSteps; I++)
+			Curve.Add(FLinearColor(Spec->shelterCurve[0][I], Spec->shelterCurve[1][I], Spec->shelterCurve[2][I], 1));
+		CurveTexture = MakeTexture(ss::kShelterSteps, 1, PF_A32B32G32R32F, TF_Bilinear);
+		Fill(CurveTexture, Curve.GetData(), Curve.Num() * sizeof(FLinearColor));
+		Material->SetTextureParameterValue(TEXT("ShelterCurve"), CurveTexture);
+		CurveGeneration = Spec->generation;
+	}
+
+	// The squeeze a few seconds ago, for the foam left by breaking crests.
+	const double Tp = Spec->peakPeriod;
+	const double Lags[3] = {Tp * 0.15, Tp * 0.35, Tp * 0.6};
+	std::shared_ptr<const std::vector<uint16_t>> Copies[3];
+	double Ages[3];
+	Sea.History(Sea.time, Lags, Copies, Ages);
+	for (int32 H = 0; H < 3; H++)
+		if (Copies[H] && Copies[H].get() != HistoryHeld[H])
+		{
+			TArray<FMipSpan> Level;
+			Level.Add({Copies[H]->data(), 2 * N, N});
+			UploadLevels(HistoryTex[H], MoveTemp(Level), Copies[H]);
+			HistoryHeld[H] = Copies[H].get();
+		}
+	Material->SetVectorParameterValue(TEXT("FoamTau"), FLinearColor(Ages[0], Ages[1], Ages[2], 0));
+
+	Material->SetVectorParameterValue(TEXT("Origin"), FLinearColor(OX, OZ, Wrap(OX, 1024), Wrap(OZ, 1024)));
+	Material->SetScalarParameterValue(TEXT("Shelter"), static_cast<float>(Shelter));
+	Material->SetScalarParameterValue(TEXT("SimTime"), static_cast<float>(FMath::Fmod(Sea.time, 3600.0)));
+	Material->SetScalarParameterValue(TEXT("Wind"), static_cast<float>(Sea.windKts));
+	Material->SetScalarParameterValue(TEXT("SigHeight"), static_cast<float>(Spec->sigHeight));
+	// Whitecaps cover about 3.84e-6 U^3.41 of the sea (Monahan and O'Muircheartaigh); a
+	// crest breaks where the surface is squeezed that far into the tail (J low).
+	const double U = FMath::Max(Sea.windSpeed, 0.3);
+	const double Breaking = FMath::Clamp((U - 3) / 20, 0.0, 1.0);
+	const double Cover = FMath::Min(3.84e-6 * FMath::Pow(U, 3.41), 0.3);
+	const double Fresh = FMath::Min(Cover * 0.6, 0.14);
+	const double Threshold = U < 3 || Fresh < 1e-5 ? -1 : 1 + Spec->sigmaJ * Probit(Fresh);
+	Material->SetVectorParameterValue(TEXT("FoamP"), FLinearColor(Threshold, Spec->sigmaJ * 0.45, FMath::Clamp(Tp * 0.45, 2.5, 9.0), Breaking));
+
+	// The way the wind blows to, Unreal axes.
+	const double Toward = FMath::DegreesToRadians(Sea.windFrom + 180);
+	Material->SetVectorParameterValue(TEXT("WindDir"), FLinearColor(FMath::Cos(Toward), FMath::Sin(Toward), 0, 0));
+
+	// The waves, foam and bubbles of your boat's wake.
+	const std::shared_ptr<const ss::WakeFrame> Frame = Wake ? Wake->Latest() : nullptr;
+	if (Frame && Frame->extent > 0 && Frame->tex.size() == static_cast<size_t>(ss::kWakeN) * ss::kWakeN * 4)
+	{
+		if (Frame->number != WakeHeld)
+		{
+			TArray<FMipSpan> Level;
+			Level.Add({Frame->tex.data(), ss::kWakeN, ss::kWakeN});
+			UploadLevels(WakeTexture, MoveTemp(Level), Frame);
+			WakeHeld = Frame->number;
+		}
+		Material->SetVectorParameterValue(TEXT("WakeBox"), FLinearColor(Frame->cx, Frame->cz, Frame->extent, 1.0 / ss::kWakeN));
+		Material->SetVectorParameterValue(TEXT("WakeAnchor"), FLinearColor(Frame->ax, Frame->az, 0, 0));
+		Material->SetScalarParameterValue(TEXT("BoilScale"), static_cast<float>(Frame->boilScale));
+	}
+	else Material->SetVectorParameterValue(TEXT("WakeBox"), FLinearColor(0, 0, 0, 1.0 / ss::kWakeN));
+}

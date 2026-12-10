@@ -1,0 +1,69 @@
+// The water: a disc of mesh that follows the camera, shaped and lit by the
+// material M_Ocean from the same FFT snapshots the boats float on.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+
+#include "WakeSim.h"
+#include "WaveSea.h"
+
+#include "ShipOcean.generated.h"
+
+class UMaterialInstanceDynamic;
+class UProceduralMeshComponent;
+class UTexture2D;
+class UTexture2DDynamic;
+
+UCLASS()
+class AShipOcean : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AShipOcean();
+	virtual void PostRegisterAllComponents() override;
+
+	/** Centre the water on sim (X, Z) and set the waves as at Sea.time. */
+	void Show(ss::WaveSea& Sea, double X, double Z, double Shelter, const ss::WakeSim* Wake = nullptr);
+	/** The boats drawn on their own with their depth (AShipUnderwater), to show through the water; null: none. */
+	void SetUnder(class UTexture* Picture, bool bOn);
+	/** The light the water is drawn in (SetSun), for the bow waves and trails. */
+	FVector SunToward = FVector(-0.469, -0.611, 0.637);
+	FLinearColor SunColour = FLinearColor(2.5f, 2.3f, 2.05f, 0.f);
+	/** Where the light comes from (Unreal axes, toward the sun or moon) and its colour. */
+	void SetSun(const FVector& Toward, const FLinearColor& Colour);
+
+private:
+	void Build();
+	void UpdateShoreMap(double X, double Z);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UProceduralMeshComponent> Surface;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Material;
+	/** The sea's snapshots as the material reads them: [slot * 3 + tile]. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTexture2DDynamic>> SeaX;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTexture2DDynamic>> SeaD;
+	/** The squeeze a few seconds ago, for the foam. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTexture2DDynamic>> HistoryTex;
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2DDynamic> WakeTexture;
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> DepthTexture;
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> ShoreTexture;
+	/** Each tile's share of the waves against shelter, for the sea being drawn (FftSpectrum::shelterCurve). */
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> CurveTexture;
+	uint32 CurveGeneration = 0;
+
+	double ShoreX = 1e12, ShoreZ = 1e12;
+	int64 HeldIndex[2] = {-1, -1};   // the snapshot each slot holds
+	uint32 HeldGeneration[2] = {0, 0};
+	const void* HistoryHeld[3] = {nullptr, nullptr, nullptr};
+	uint32 WakeHeld = 0;
+};

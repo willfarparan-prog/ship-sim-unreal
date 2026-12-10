@@ -1,0 +1,61 @@
+{
+  "scopes": [
+    { "name": "radar-cut", "mode": "radar", "x": 900, "z": 40, "heading": 100, "range": 1, "sweep": 1.0, "hs": 0.8, "seed": 7, "vx": 3.0, "vz": 0.5,
+      "ships": [ { "x": 1250, "z": -20, "heading": 270, "speed": 4, "L": 60, "B": 12, "traffic": true },
+                 { "x": 600, "z": 300, "heading": 30, "speed": 0, "L": 12, "B": 4, "traffic": false } ],
+      "rain": [] },
+    { "name": "radar-squall", "mode": "radar", "x": 20000, "z": -8000, "heading": 45, "range": 4, "sweep": 4.0, "hs": 2.4, "seed": 11, "vx": 4, "vz": -4,
+      "ships": [ { "x": 23000, "z": -11000, "heading": 200, "speed": 8, "L": 190, "B": 30, "traffic": true },
+                 { "x": 18500, "z": -7000, "heading": 90, "speed": 5, "L": 40, "B": 9, "traffic": true } ],
+      "rain": [ { "x": 22000, "z": -9500, "r": 900, "rain": 40, "I": 0.9 }, { "x": 18000, "z": -5000, "r": 600, "rain": 12, "I": 0.5 } ] },
+    { "name": "radar-wide", "mode": "radar", "x": 8000, "z": -20000, "heading": 260, "range": 6, "sweep": 0.3, "hs": 1.2, "seed": 3, "vx": 0, "vz": 0,
+      "ships": [ { "x": 15000, "z": -30000, "heading": 10, "speed": 7, "L": 250, "B": 40, "traffic": true } ],
+      "rain": [] },
+    { "name": "chart-city", "mode": "chart", "x": -6600, "z": -1500, "heading": 80, "range": 2, "vx": 2, "vz": -0.3,
+      "ships": [ { "x": -6200, "z": -1300, "heading": 260, "speed": 3, "L": 30, "B": 8, "traffic": true } ],
+      "rain": [], "anchor": { "x": -6850, "z": -1350, "depth": 8, "chain": 120, "dragging": false } },
+    { "name": "chart-cut", "mode": "chart", "x": 900, "z": 40, "heading": 100, "range": 1, "vx": 3.0, "vz": 0.5,
+      "ships": [ { "x": 1250, "z": -20, "heading": 270, "speed": 4, "L": 60, "B": 12, "traffic": true },
+                 { "x": 600, "z": 300, "heading": 30, "speed": 0, "L": 12, "B": 4, "traffic": false } ],
+      "rain": [] },
+    { "name": "chart-wide", "mode": "chart", "x": 3000, "z": -12000, "heading": 355, "range": 5, "vx": 0, "vz": -6,
+      "ships": [ { "x": 9000, "z": -22000, "heading": 180, "speed": 8, "L": 190, "B": 30, "traffic": true } ],
+      "rain": [] }
+  ],
+  "telegraph": [ { "name": "telegraph-half", "order": 6, "engine": 0.31 }, { "name": "telegraph-astern", "order": 2, "engine": -0.1 } ],
+  "rpm": [
+    { "name": "rpm-ship", "size": 74, "rpm": 62, "engine": -0.4, "max": 100, "label": "RPM", "twoWay": true },
+    { "name": "rpm-twin", "size": 74, "rpm": 3150, "engine": 0.8, "max": 6000, "label": "Port RPM", "twoWay": false },
+    { "name": "rpm-single", "size": 92, "rpm": 1480, "engine": 0.5, "max": 2300, "label": "RPM", "twoWay": false }
+  ],
+  "steering": [
+    { "name": "steer-rudder", "control": "rudder", "steer": 0.21, "steerCmd": 0.6, "engine": 0.5, "maxSteer": 35 },
+    { "name": "steer-drives", "control": "outboards", "steer": -0.3, "steerCmd": -1, "engine": 0.7, "maxSteer": 28 },
+    { "name": "steer-pods", "control": "azimuth", "steer": 0.7, "steerCmd": 0.8, "engine": -0.6, "maxSteer": 90 }
+  ],
+  "compass": [
+    { "name": "compass", "heading": 247.3, "sog": 4, "cog": 256, "ap": true, "course": 238 },
+    { "name": "compass-stopped", "heading": 4.6, "sog": 0.1, "cog": 90, "ap": false, "course": 0 }
+  ],
+  "rot": [ { "name": "rot-ship", "rot": -34, "L": 150 }, { "name": "rot-boat", "rot": 190, "L": 12 } ],
+  "depth": [
+    { "name": "depth-shoaling", "from": 24, "step": -0.19, "count": 120, "underKeel": 1.4, "L": 40 },
+    { "name": "depth-deep", "from": 240, "step": -1.1, "count": 45, "underKeel": 191.6, "L": 150 }
+  ],
+  "wind": [
+    { "name": "wind-bow", "x": 2.5, "z": 9.0, "speed": 8.2, "from": 231 },
+    { "name": "wind-quarter", "x": -6.1, "z": -3.2, "speed": 12.4, "from": 87 }
+  ],
+  "words": [
+    { "name": "tanker", "boat": "tanker", "order": 7, "throttle": 0.6, "fuel": 0.64, "burn": 4100, "speed": 6.4, "sog": 7.1, "cog": 87.2, "x": 5000, "z": -3000, "cx": 0.2, "cz": -1.5 },
+    { "name": "speedboat", "boat": "speedboat", "order": 4, "throttle": -0.35, "fuel": 0.8, "burn": 52, "speed": 11.2, "sog": 11.2, "cog": 301.9, "x": -2000, "z": 800, "cx": 0, "cz": 0 },
+    { "name": "tug", "boat": "tug", "order": 4, "throttle": 0.45, "fuel": 0.97, "burn": 0.4, "speed": 0.1, "sog": 0.05, "cog": 2, "x": 81000, "z": 5000, "cx": 0.01, "cz": 0.01 }
+  ],
+  "targets": [
+    { "name": "head-on", "own": { "x": 0, "z": 0, "heading": 90, "speed": 6 }, "other": { "x": 1500, "z": 10, "heading": 270, "speed": 5 }, "visibility": 20000, "range": 3 },
+    { "name": "crossing", "own": { "x": 0, "z": 0, "heading": 0, "speed": 6 }, "other": { "x": 1200, "z": -1200, "heading": 270, "speed": 6 }, "visibility": 20000, "range": 3 },
+    { "name": "fog", "own": { "x": 0, "z": 0, "heading": 0, "speed": 5 }, "other": { "x": 200, "z": -2500, "heading": 180, "speed": 5 }, "visibility": 600, "range": 3 },
+    { "name": "opening", "own": { "x": 0, "z": 0, "heading": 0, "speed": 5 }, "other": { "x": 900, "z": 900, "heading": 135, "speed": 4 }, "visibility": 20000, "range": 3 },
+    { "name": "out-of-range", "own": { "x": 0, "z": 0, "heading": 0, "speed": 5 }, "other": { "x": 9000, "z": 0, "heading": 135, "speed": 4 }, "visibility": 20000, "range": 1.5 }
+  ]
+}

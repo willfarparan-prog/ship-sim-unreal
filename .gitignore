@@ -1,0 +1,20 @@
+# Made by Unreal or the build: rebuilt from Source, Config and Content.
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# Editors and the Mac.
+*.xcworkspace
+*.xcodeproj
+*.code-workspace
+.vscode/
+.idea/
+.DS_Store
+
+# Scratch from the tools.
+Tools/export/node_modules/
+*.log

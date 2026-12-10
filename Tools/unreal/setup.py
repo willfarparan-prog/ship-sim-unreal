@@ -1,0 +1,727 @@
+"""Build the game's assets: boat meshes, materials and the Miami level.
+
+Run from the project folder:
+  UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
+or inside the editor: Tools > Execute Python Script.
+Pass the words boats, cockpits, materials, ocean, wakes or level in the SHIPSIM_STEPS
+environment variable to redo only part of it (boats brings in the helms too;
+cockpits brings in only the helms: Tools/export/models/cockpit_*.glb).
+"""
+import json
+import os
+import struct
+import zlib
+
+import unreal
+
+PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+MODELS = os.path.join(PROJECT, "Tools", "export", "models")
+WORK = os.path.join(PROJECT, "Saved", "Import")
+STEPS = os.environ.get("SHIPSIM_STEPS", "boats materials level").split()
+
+assets = unreal.AssetToolsHelpers.get_asset_tools()
+library = unreal.EditorAssetLibrary
+mel = unreal.MaterialEditingLibrary
+
+
+def log(text):
+    unreal.log("SHIPSIM " + text)
+
+
+# --- Boats and buoys ---------------------------------------------------------
+
+def one_mesh(source, target):
+    """Rewrite a GLB so every part belongs to one mesh (one Unreal asset)."""
+    data = open(source, "rb").read()
+    size = struct.unpack("<I", data[12:16])[0]
+    doc = json.loads(data[20:20 + size])
+    parts = [p for m in doc["meshes"] for p in m["primitives"]]
+    name = os.path.splitext(os.path.basename(target))[0]
+    doc["meshes"] = [{"name": name, "primitives": parts}]
+    doc["nodes"] = [{"name": name, "mesh": 0}]
+    doc["scenes"] = [{"nodes": [0]}]
+    doc["scene"] = 0
+    text = json.dumps(doc, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    rest = data[20 + size:]
+    with open(target, "wb") as out:
+        out.write(struct.pack("<4sII", b"glTF", 2, 20 + len(text) + len(rest)))
+        out.write(struct.pack("<I4s", len(text), b"JSON") + text + rest)
+
+
+def import_file(path, folder):
+    task = unreal.AssetImportTask()
+    task.filename = path
+    task.destination_path = folder
+    task.automated = True
+    task.replace_existing = True
+    task.save = True
+    assets.import_asset_tasks([task])
+
+
+def import_boats(prefix=""):
+    os.makedirs(WORK, exist_ok=True)
+    for file in sorted(os.listdir(MODELS)):
+        if not file.endswith(".glb") or not file.startswith(prefix):
+            continue
+        name = os.path.splitext(file)[0]
+        merged = os.path.join(WORK, file)
+        one_mesh(os.path.join(MODELS, file), merged)
+        folder = "/Game/Boats/" + name
+        final = "/Game/Boats/SM_" + name
+        if library.does_asset_exist(final):
+            library.delete_asset(final)
+        if library.does_directory_exist(folder):
+            library.delete_directory(folder)
+        import_file(merged, folder)
+        meshes = [a for a in library.list_assets(folder, recursive=True)
+                  if isinstance(library.load_asset(a), unreal.StaticMesh)]
+        if len(meshes) != 1:
+            unreal.log_error("SHIPSIM %s: %d meshes imported" % (name, len(meshes)))
+            continue
+        library.rename_asset(meshes[0], final)
+        mesh = library.load_asset(final)
+        # Nanite can't draw the see-through glass; plain meshes are enough.
+        nanite = mesh.get_editor_property("nanite_settings")
+        if nanite.get_editor_property("enabled"):
+            nanite.set_editor_property("enabled", False)
+            mesh.set_editor_property("nanite_settings", nanite)
+        library.save_directory("/Game/Boats", only_if_is_dirty=True, recursive=True)
+        box = mesh.get_bounding_box()
+        log("%s X %.1f..%.1f Y %.1f..%.1f Z %.1f..%.1f m" % (
+            name, box.min.x / 100, box.max.x / 100, box.min.y / 100, box.max.y / 100,
+            box.min.z / 100, box.max.z / 100))
+
+
+# --- Materials ---------------------------------------------------------------
+
+def linear_default():
+    """A tiny white texture: the stand-in until the game supplies the data."""
+    path = "/Game/Materials/T_Linear"
+    if not library.does_asset_exist(path):
+        os.makedirs(WORK, exist_ok=True)
+
+        def chunk(kind, body):
+            return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+        png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 6, 0, 0, 0))
+        png += chunk(b"IDAT", zlib.compress((b"\x00" + b"\xff" * 16) * 4)) + chunk(b"IEND", b"")
+        file = os.path.join(WORK, "T_Linear.png")
+        open(file, "wb").write(png)
+        import_file(file, "/Game/Materials")
+    texture = library.load_asset(path)
+    texture.set_editor_property("srgb", False)
+    texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP)
+    library.save_asset(path)
+    return texture
+
+
+def new_material(name):
+    path = "/Game/Materials/" + name
+    if library.does_asset_exist(path):
+        material = library.load_asset(path)
+        mel.delete_all_material_expressions(material)
+        return material
+    return assets.create_asset(name, "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
+
+
+def node(material, kind, x, y, **properties):
+    expression = mel.create_material_expression(material, kind, x, y)
+    for key, value in properties.items():
+        expression.set_editor_property(key, value)
+    return expression
+
+
+def link(source, target, pin, output=""):
+    if not mel.connect_material_expressions(source, output, target, pin):
+        raise RuntimeError("could not connect %s %s -> %s" % (source.get_name(), output, pin))
+
+
+def custom(material, x, y, title, code, inputs, kind, extra=()):
+    expression = node(material, unreal.MaterialExpressionCustom, x, y, description=title, code=code, output_type=kind)
+    pins = []
+    for name, _ in inputs:
+        pin = unreal.CustomInput()
+        pin.set_editor_property("input_name", name)
+        pins.append(pin)
+    expression.set_editor_property("inputs", pins)
+    outputs = []
+    for name, output_kind in extra:
+        output = unreal.CustomOutput()
+        output.set_editor_property("output_name", name)
+        output.set_editor_property("output_type", output_kind)
+        outputs.append(output)
+    expression.set_editor_property("additional_outputs", outputs)
+    for name, source in inputs:
+        if isinstance(source, tuple):
+            link(source[0], expression, name, source[1])
+        else:
+            link(source, expression, name)
+    return expression
+
+
+def land_material():
+    material = new_material("M_Land")
+    colour = node(material, unreal.MaterialExpressionVertexColor, -400, 0)
+    mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    rough = node(material, unreal.MaterialExpressionConstant, -400, 200, r=0.95)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    shine = node(material, unreal.MaterialExpressionConstant, -400, 300, r=0.2)
+    mel.connect_material_property(shine, "", unreal.MaterialProperty.MP_SPECULAR)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Land")
+
+
+def clear_material():
+    """Nothing at all: stands in for the window glass in the helm view."""
+    material = new_material("M_Clear")
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    nothing = node(material, unreal.MaterialExpressionConstant, -300, 0, r=0.0)
+    mel.connect_material_property(nothing, "", unreal.MaterialProperty.MP_OPACITY_MASK)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Clear")
+
+
+def screen_material():
+    """A cockpit display or dial face: the picture the game paints (Face, a linear
+    render target) at its own brightness (Brightness: dimmer at night, as the
+    instruments' night modes are). Gain takes out the camera's night exposure, as
+    for the lamps."""
+    material = new_material("M_Screen")
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+    face = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -700, 0,
+                parameter_name="Face", texture=linear_default())
+    face.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    brightness = param(material, "scalar", "Brightness", 1.0, -700, 250)
+    gain = param(material, "scalar", "Gain", 1.0, -700, 330)
+    lit = node(material, unreal.MaterialExpressionMultiply, -400, 100)
+    link(face, lit, "A", "RGB")
+    link(brightness, lit, "B")
+    out = node(material, unreal.MaterialExpressionMultiply, -200, 150)
+    link(lit, out, "A")
+    link(gain, out, "B")
+    mel.connect_material_property(out, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Screen")
+
+
+def param(material, kind, name, value, x, y):
+    if kind == "scalar":
+        return node(material, unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=value)
+    return node(material, unreal.MaterialExpressionVectorParameter, x, y, parameter_name=name, default_value=unreal.LinearColor(*value))
+
+
+def sky_layer(material):
+    """A material drawn over the sky behind everything: no fog of its own (the fog is
+    applied by the game, by weather)."""
+    for key in ("use_translucency_vertex_fog", "apply_cloud_fogging"):
+        try:
+            material.set_editor_property(key, False)
+        except Exception as error:
+            log("could not set %s: %s" % (key, error))
+
+
+def shaft_material():
+    """The grey curtain of rain under a squall: thickest through its middle, soft at the edges
+    and where it meets the cloud, in uneven streaks (the browser's shaftFS)."""
+    material = new_material("M_Shaft")
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+    sky_layer(material)  # the game fades it by the air between; the level fog would wash it out
+    normal = node(material, unreal.MaterialExpressionVertexNormalWS, -800, 0)
+    view = node(material, unreal.MaterialExpressionCameraVectorWS, -800, 120)
+    where = node(material, unreal.MaterialExpressionWorldPosition, -800, 240)
+    opacity = param(material, "scalar", "Opacity", 0.5, -800, 360)
+    cx = param(material, "scalar", "CentreX", 0.0, -800, 440)
+    cy = param(material, "scalar", "CentreY", 0.0, -800, 520)
+    colour = param(material, "vector", "Colour", (0.4, 0.44, 0.5, 1.0), -500, -150)
+    code = ("float3 n = normalize(N); float3 v = normalize(V);"
+            "float through = pow(abs(dot(n, v)), 0.6);"
+            "float ang = atan2(P.y - Cy, P.x - Cx);"
+            "float h = saturate((P.z + 200.0) / 140000.0);"
+            "float streak = 0.72 + 0.16 * sin(ang * 23.0 + h * 2.0) + 0.12 * sin(ang * 57.0 - h * 5.0);"
+            "return O * through * streak * (1.0 - smoothstep(0.6, 1.0, h));")
+    shape = custom(material, -400, 150, "Shaft", code, [("N", normal), ("V", view), ("P", where), ("O", opacity), ("Cx", cx), ("Cy", cy)],
+                   unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    mel.connect_material_property(shape, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Shaft")
+
+
+def rain_material():
+    """Rain falling past the lens: streaks in three layers, slanted by the wind, drawn over
+    everything on a quad in front of the camera."""
+    material = new_material("M_Rain")
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+    material.set_editor_property("disable_depth_test", True)
+    uv = node(material, unreal.MaterialExpressionTextureCoordinate, -900, 0)
+    amount = param(material, "scalar", "Amount", 0.5, -900, 150)
+    slant = param(material, "scalar", "Slant", 0.2, -900, 230)
+    clock = param(material, "scalar", "Clock", 0.0, -900, 310)
+    aspect = param(material, "scalar", "Aspect", 1.6, -900, 390)
+    colour = param(material, "vector", "Colour", (0.7, 0.72, 0.76, 1.0), -500, -150)
+    code = ("float2 p = float2((UV.x - 0.5) * Aspect, UV.y - 0.5);"
+            "float total = 0.0;"
+            "for (int L = 0; L < 3; L++) {"
+            "  float scale = L == 0 ? 26.0 : (L == 1 ? 46.0 : 82.0);"
+            "  float speed = L == 0 ? 2.6 : (L == 1 ? 1.9 : 1.4);"
+            "  float len = L == 0 ? 2.6 : (L == 1 ? 2.2 : 1.8);"
+            "  float w = L == 0 ? 0.05 : (L == 1 ? 0.06 : 0.08);"
+            "  float2 q = p * scale;"
+            "  q.x += q.y * Slant;"
+            "  q.y -= Clock * speed * scale;"
+            "  float cell = floor(q.x);"
+            "  float fx = frac(q.x) - 0.5;"
+            "  float h = frac(sin(cell * 12.9898 + L * 78.233) * 43758.5453);"
+            "  float h2 = frac(sin(cell * 39.346 + L * 11.135) * 24634.6345);"
+            "  float period = 6.0 + 7.0 * h2;"
+            "  float yy = frac(q.y / period + h) * period;"
+            "  float on = step(1.0 - Amount, frac(h * 7.31 + h2 * 3.17));"
+            "  float along = saturate(1.0 - yy / len);"
+            "  float edge = 1.0 - smoothstep(w * 0.5, w, abs(fx));"
+            "  total += on * along * edge * (L == 0 ? 1.0 : (L == 1 ? 0.8 : 0.6));"
+            "}"
+            "return saturate(total) * (0.35 + 0.35 * Amount);")
+    shape = custom(material, -400, 150, "Rain", code, [("UV", uv), ("Amount", amount), ("Slant", slant), ("Clock", clock), ("Aspect", aspect)],
+                   unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    mel.connect_material_property(shape, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Rain")
+
+
+def clouds_material():
+    """Cumulus on a layer 2 km up: value-noise cover that thickens with the coverage, lit from
+    the sun's side (a second sample toward the sun says which edges face it), grey underneath."""
+    material = new_material("M_Clouds")
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+    sky_layer(material)
+    where = node(material, unreal.MaterialExpressionWorldPosition, -1100, 0)
+    camera = node(material, unreal.MaterialExpressionCameraPositionWS, -1100, 120)
+    cover = param(material, "scalar", "Cover", 0.4, -1100, 240)
+    ox = param(material, "scalar", "OffsetX", 0.0, -1100, 320)
+    oy = param(material, "scalar", "OffsetY", 0.0, -1100, 400)
+    sx = param(material, "scalar", "SunX", 0.0, -1100, 480)
+    sy = param(material, "scalar", "SunY", 0.0, -1100, 560)
+    light = param(material, "scalar", "Light", 2.0, -1100, 640)
+    fade = param(material, "scalar", "Fade", 1.0, -1100, 720)
+    tint = param(material, "vector", "Tint", (1.0, 0.98, 0.94, 1.0), -1100, 800)
+    code = ("float3 d = normalize(P - C);"
+            "float up = d.z;"
+            "float horizon = smoothstep(0.02, 0.2, up);"
+            "float2 uv = d.xy / max(up, 0.03) * 2.0 + float2(Ox, Oy);"
+            "float cv = saturate(Cover);"
+            "float thr = lerp(0.80, 0.2, cv);"
+            "float soft = lerp(0.12, 0.3, cv);"
+            "float nn[2];"
+            "nn[0] = 0.0; nn[1] = 0.0;"
+            "for (int k = 0; k < 2; k++) {"
+            "  if (k == 1 && smoothstep(thr, thr + soft, nn[0]) < 0.004) break;"
+            "  float2 q = (uv + float2(Sx, Sy) * (0.12 * k)) * 0.8;"
+            "  float n = 0.0; float amp = 0.5;"
+            "  for (int i = 0; i < 5 - 2 * k; i++) {"
+            "    float2 ip = floor(q); float2 fp = frac(q); fp = fp * fp * (3.0 - 2.0 * fp);"
+            "    float a = frac(sin(dot(ip, float2(127.1, 311.7))) * 43758.5453);"
+            "    float b = frac(sin(dot(ip + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);"
+            "    float c = frac(sin(dot(ip + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);"
+            "    float e = frac(sin(dot(ip + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);"
+            "    n += amp * lerp(lerp(a, b, fp.x), lerp(c, e, fp.x), fp.y);"
+            "    q = q * 2.03 + 17.3; amp *= 0.5;"
+            "  }"
+            "  nn[k] = n / (k == 0 ? 0.96875 : 0.875);"
+            "}"
+            "float dens = smoothstep(thr, thr + soft, nn[0]);"
+            "float lit = saturate(0.55 + (nn[0] - nn[1]) * 3.0);"
+            "float thick = saturate((nn[0] - thr) / 0.4);"
+            "float3 shadow = float3(0.40, 0.44, 0.52);"
+            "float3 bright = Tint * 1.0;"
+            "float3 col = lerp(shadow, bright, saturate(lit * (1.0 - 0.45 * thick) + 0.15));"
+            "col = lerp(col, float3(0.5, 0.53, 0.58), saturate((cv - 0.7) * 2.0) * 0.6);"
+            "Alpha = dens * horizon * Fade * 0.92;"
+            "return col * L;")
+    shape = custom(material, -600, 150, "Clouds", code,
+                   [("P", where), ("C", camera), ("Cover", cover), ("Ox", ox), ("Oy", oy), ("Sx", sx), ("Sy", sy), ("L", light), ("Fade", fade), ("Tint", tint)],
+                   unreal.CustomMaterialOutputType.CMOT_FLOAT3, [("Alpha", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    mel.connect_material_property(shape, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(shape, "Alpha", unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Clouds")
+
+
+def glow_material():
+    """A lamp seen at night: a white-hot dot with a coloured halo, added to what is behind.
+    The vertex colour is the lamp's colour and brightness over 3; Gain takes out the
+    camera's night exposure. The game fades it by range, so no fog of its own."""
+    material = new_material("M_Glow")
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+    sky_layer(material)
+    uv = node(material, unreal.MaterialExpressionTextureCoordinate, -900, 0)
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 150)
+    gain = param(material, "scalar", "Gain", 1.0, -900, 300)
+    strength = param(material, "scalar", "Strength", 3.0, -900, 380)
+    code = ("float r = length(UV - 0.5) * 2.0;"
+            "float a = r < 0.18 ? lerp(1.0, 0.85, r / 0.18)"
+            " : (r < 0.45 ? lerp(0.85, 0.18, (r - 0.18) / 0.27) : lerp(0.18, 0.0, saturate((r - 0.45) / 0.55)));"
+            "return C * (a * 3.0 * G * S);")
+    shape = custom(material, -450, 100, "Glow", code, [("UV", uv), ("C", colour), ("G", gain), ("S", strength)],
+                   unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    mel.connect_material_property(shape, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Glow")
+
+
+def stars_material():
+    """The night sky's stars, added to the sky behind everything else."""
+    material = new_material("M_Stars")
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+    sky_layer(material)
+    where = node(material, unreal.MaterialExpressionWorldPosition, -900, 0)
+    camera = node(material, unreal.MaterialExpressionCameraPositionWS, -900, 120)
+    bright = param(material, "scalar", "Bright", 1.0, -900, 240)
+    clock = param(material, "scalar", "Clock", 0.0, -900, 320)
+    code = ("float3 d = normalize(P - C);"
+            "float3 g = d * 170.0;"
+            "float3 c = floor(g);"
+            "float3 f = frac(g) - 0.5;"
+            "float h = frac(sin(dot(c, float3(12.9898, 78.233, 37.719))) * 43758.5453);"
+            "float h2 = frac(sin(dot(c, float3(39.346, 11.135, 83.155))) * 24634.6345);"
+            "float3 jit = float3(frac(h * 91.7), frac(h * 57.3), frac(h * 23.1)) - 0.5;"
+            "float s = step(0.982, h) * smoothstep(0.34, 0.0, length(f - jit * 0.5)) * (0.35 + 0.65 * h2);"
+            "float tw = 0.85 + 0.15 * sin(T * (1.0 + 3.0 * h2) + h * 50.0);"
+            "return s * tw * B * smoothstep(0.0, 0.12, d.z);")
+    shape = custom(material, -500, 150, "Stars", code, [("P", where), ("C", camera), ("B", bright), ("T", clock)],
+                   unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    tint = node(material, unreal.MaterialExpressionConstant3Vector, -500, -100, constant=unreal.LinearColor(0.75, 0.88, 1.0, 1.0))
+    product = node(material, unreal.MaterialExpressionMultiply, -200, 0)
+    link(shape, product, "A")
+    link(tint, product, "B")
+    mel.connect_material_property(product, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Stars")
+
+
+def spray_material():
+    """White drops: a soft round mark, faded by the vertex alpha the game sets."""
+    material = new_material("M_Spray")
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+    uv = node(material, unreal.MaterialExpressionTextureCoordinate, -700, 0)
+    colour = node(material, unreal.MaterialExpressionVertexColor, -700, 200)
+    mark = custom(material, -400, 100, "Drop",
+                  "float2 c = UV * 2.0 - 1.0; float r2 = dot(c, c); float m = 1.0 - smoothstep(0.0, 1.0, r2); return m * m * A;",
+                  [("UV", uv), ("A", (colour, "A"))], unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    mel.connect_material_property(mark, "", unreal.MaterialProperty.MP_OPACITY)
+    white = node(material, unreal.MaterialExpressionConstant3Vector, -400, -150, constant=unreal.LinearColor(1.0, 1.04, 1.08, 1.0))
+    mel.connect_material_property(white, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Spray")
+
+
+def ocean_material():
+    shader = {}
+    folder = os.path.join(PROJECT, "Tools", "unreal")
+    for name in ("ocean_offset", "ocean_normal", "ocean_colour"):
+        shader[name] = open(os.path.join(folder, name + ".hlsl")).read()
+
+    material = new_material("M_Ocean")
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    white = linear_default()
+    f1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    f2 = unreal.CustomMaterialOutputType.CMOT_FLOAT2
+    f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    f4 = unreal.CustomMaterialOutputType.CMOT_FLOAT4
+    wrap = unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS
+    clamp = unreal.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS
+    row = [0]
+
+    def texture(name, shared=None):
+        # The game's own textures share two samplers (Metal allows sixteen).
+        row[0] += 1
+        expression = node(material, unreal.MaterialExpressionTextureObjectParameter, -1600, -400 + row[0] * 60,
+                          parameter_name=name, texture=white, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        if shared is not None:
+            expression.set_editor_property("sampler_source", shared)
+        return expression
+
+    def scalar(name, value):
+        row[0] += 1
+        return node(material, unreal.MaterialExpressionScalarParameter, -1400, -400 + row[0] * 60, parameter_name=name, default_value=value)
+
+    def vector(name, value):
+        row[0] += 1
+        y = -400 + row[0] * 60
+        source = node(material, unreal.MaterialExpressionVectorParameter, -1500, y, parameter_name=name,
+                      default_value=unreal.LinearColor(*value))
+        four = node(material, unreal.MaterialExpressionAppendVector, -1250, y)
+        link(source, four, "A")
+        link(source, four, "B", "A")
+        return four
+
+    metres = node(material, unreal.MaterialExpressionTextureCoordinate, -1400, -500, coordinate_index=0)
+    spacing = node(material, unreal.MaterialExpressionTextureCoordinate, -1400, -440, coordinate_index=1)
+    depth = texture("Depth")
+    shore = texture("Shore")
+    sea_x = {(s, t): texture("X%d%d" % (s, t), wrap) for s in range(2) for t in range(3)}
+    sea_d = {(s, t): texture("D%d%d" % (s, t), wrap) for s in range(2) for t in range(3)}
+    history = [texture("Hist%d" % h, wrap) for h in range(3)]
+    wake = texture("Wake", clamp)
+    under = texture("Under", clamp)  # the boats on their own (Game/ShipUnderwater)
+    shelter_curve = texture("ShelterCurve", clamp)  # each tile's share of the waves against shelter
+    depth_box = vector("DepthBox", (0.0, 0.0, 1.0, 1.0))
+    shore_box = vector("ShoreBox", (1e9, 1e9, 12000.0, 12000.0))
+    origin = vector("Origin", (0.0, 0.0, 0.0, 0.0))
+    wind_dir = vector("WindDir", (0.64, 0.77, 0.0, 0.0))
+    tile_size = vector("TileSize", (1134.0, 185.0, 29.4, 0.0))
+    tile_off01 = vector("TileOff01", (0.0, 0.0, 0.0, 0.0))
+    tile_off2 = vector("TileOff2", (0.0, 0.0, 0.0, 0.0))
+    blend = vector("SeaBlend", (1.0, 0.0, 0.0, 0.0))
+    foam_p = vector("FoamP", (-1.0, 0.1, 4.0, 0.0))
+    foam_tau = vector("FoamTau", (1.0, 2.0, 4.0, 0.0))
+    wake_box = vector("WakeBox", (0.0, 0.0, 0.0, 1.0 / 512))
+    wake_anchor = vector("WakeAnchor", (0.0, 0.0, 0.0, 0.0))
+    boil = scalar("BoilScale", 2.0)
+    shelter = scalar("Shelter", 0.8)
+    time = scalar("SimTime", 0.0)
+    wind = scalar("Wind", 18.0)
+    sig_height = scalar("SigHeight", 1.5)
+    under_on = scalar("UnderOn", 0.0)
+    under_gain = scalar("UnderGain", 1.0)
+    # Matches the level's sun (setup of the level, below).
+    sun = vector("SunDirection", (-0.469, -0.611, 0.637, 0.0))
+    sun_colour = vector("SunColour", (2.5, 2.3, 2.05, 0.0))
+
+    def tiles(kind):
+        return [("%s%d%d" % (kind, s, t), (sea_x if kind == "X" else sea_d)[(s, t)]) for s in range(2) for t in range(3)]
+
+    offset = custom(material, -700, -500, "Ocean waves", shader["ocean_offset"], [
+        ("P", metres), ("Spacing", spacing), ("Shore", shore), ("ShoreBox", shore_box), ("Origin", origin), ("Shelter", shelter),
+        ("TileSize", tile_size), ("TileOff01", tile_off01), ("TileOff2", tile_off2), ("ShelterCurve", shelter_curve),
+        ("SeaBlend", blend), ("Wake", wake), ("WakeBox", wake_box)] + tiles("X"), f3)
+    mel.connect_material_property(offset, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+
+    view = node(material, unreal.MaterialExpressionCameraVectorWS, -1000, -100)
+    normal = custom(material, -700, 100, "Ocean normal", shader["ocean_normal"], [
+        ("P", metres), ("V", view), ("Shore", shore), ("ShoreBox", shore_box), ("Origin", origin), ("Shelter", shelter),
+        ("SimTime", time), ("Wind", wind), ("WindDir", wind_dir), ("TileSize", tile_size), ("TileOff01", tile_off01),
+        ("TileOff2", tile_off2), ("ShelterCurve", shelter_curve), ("SeaBlend", blend), ("Wake", wake), ("WakeBox", wake_box),
+        ("WakeAnchor", wake_anchor), ("BoilScale", boil), ("FoamP", foam_p),
+        ("Hist0", history[0]), ("Hist1", history[1]), ("Hist2", history[2])] + tiles("X") + tiles("D"),
+        f3, [("Reflection", f3), ("Roughness", f1), ("Squeeze", f4), ("WakeData", f4), ("WakePos", f2), ("Height", f1)])
+
+    sky = node(material, unreal.MaterialExpressionSkyLightEnvMapSample, -300, 200)
+    link(normal, sky, "Direction", "Reflection")
+    link(normal, sky, "Roughness", "Roughness")
+    up = node(material, unreal.MaterialExpressionConstant3Vector, -500, 450, constant=unreal.LinearColor(0, 0, 1, 0))
+    full = node(material, unreal.MaterialExpressionConstant, -500, 550, r=1.0)
+    ambient = node(material, unreal.MaterialExpressionSkyLightEnvMapSample, -300, 450)
+    link(up, ambient, "Direction")
+    link(full, ambient, "Roughness")
+
+    screen = node(material, unreal.MaterialExpressionScreenPosition, -300, 650)
+    pixel_z = node(material, unreal.MaterialExpressionPixelDepth, -300, 750)
+    colour = custom(material, 100, 100, "Ocean colour", shader["ocean_colour"], [
+        ("P", metres), ("N", normal), ("V", view), ("Sky", sky), ("Ambient", ambient),
+        ("Roughness", (normal, "Roughness")), ("Squeeze", (normal, "Squeeze")), ("WakeData", (normal, "WakeData")),
+        ("WakePos", (normal, "WakePos")), ("Height", (normal, "Height")), ("Depth", depth), ("DepthBox", depth_box),
+        ("Shore", shore), ("ShoreBox", shore_box), ("Origin", origin), ("SunDirection", sun), ("SunColour", sun_colour),
+        ("FoamP", foam_p), ("FoamTau", foam_tau), ("WindDir", wind_dir), ("SigHeight", sig_height), ("SimTime", time),
+        ("Under", under), ("UnderOn", under_on), ("UnderGain", under_gain), ("ScreenUV", (screen, "ViewportUV")), ("PixelZ", pixel_z)], f3)
+    mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Ocean")
+
+
+def bowwave_material():
+    """The water piled against a hull (bowwave_*.hlsl): the game sets the vertex
+    colour (R the foam, A how much shows), UV0 (metres aft of the stem, metres
+    out) and the parameters, one instance a boat."""
+    folder = os.path.join(PROJECT, "Tools", "unreal")
+    normal_code = open(os.path.join(folder, "bowwave_normal.hlsl")).read()
+    colour_code = open(os.path.join(folder, "bowwave_colour.hlsl")).read()
+    material = new_material("M_BowWave")
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+    f1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+
+    def scalar(name, value, y):
+        return node(material, unreal.MaterialExpressionScalarParameter, -1400, y, parameter_name=name, default_value=value)
+
+    def vector(name, value, y):
+        source = node(material, unreal.MaterialExpressionVectorParameter, -1500, y, parameter_name=name,
+                      default_value=unreal.LinearColor(*value))
+        four = node(material, unreal.MaterialExpressionAppendVector, -1250, y)
+        link(source, four, "A")
+        link(source, four, "B", "A")
+        return four
+
+    flow = node(material, unreal.MaterialExpressionTextureCoordinate, -1400, -500, coordinate_index=0)
+    vertex = node(material, unreal.MaterialExpressionVertexColor, -1400, -400)
+    normal = node(material, unreal.MaterialExpressionVertexNormalWS, -1400, -300)
+    sign = node(material, unreal.MaterialExpressionTwoSidedSign, -1400, -250)
+    view = node(material, unreal.MaterialExpressionCameraVectorWS, -1400, -200)
+    flow_past = scalar("FlowPast", 0.0, -100)
+    time = scalar("Time", 0.0, -40)
+    scale = scalar("Scale", 1.0, 20)
+    murk = scalar("Murk", 0.0, 80)
+    sun = vector("SunDirection", (-0.469, -0.611, 0.637, 0.0), 160)
+    sun_colour = vector("SunColour", (2.5, 2.3, 2.05, 0.0), 240)
+
+    n = custom(material, -900, -300, "Bow wave normal", normal_code, [
+        ("N", normal), ("Sign", sign), ("V", view), ("Flow", flow), ("FlowPast", flow_past), ("Time", time), ("Scale", scale)],
+        f3, [("Reflection", f3)])
+    sky = node(material, unreal.MaterialExpressionSkyLightEnvMapSample, -600, -200)
+    link(n, sky, "Direction", "Reflection")
+    zero = node(material, unreal.MaterialExpressionConstant, -800, -100, r=0.0)
+    link(zero, sky, "Roughness")
+    up = node(material, unreal.MaterialExpressionConstant3Vector, -800, 0, constant=unreal.LinearColor(0, 0, 1, 0))
+    full = node(material, unreal.MaterialExpressionConstant, -800, 80, r=1.0)
+    ambient = node(material, unreal.MaterialExpressionSkyLightEnvMapSample, -600, 0)
+    link(up, ambient, "Direction")
+    link(full, ambient, "Roughness")
+    colour = custom(material, -300, -200, "Bow wave colour", colour_code, [
+        ("n", n), ("V", view), ("Sky", sky), ("Ambient", ambient), ("SunDirection", sun), ("SunColour", sun_colour),
+        ("Murk", murk), ("Flow", flow), ("FlowPast", flow_past), ("Time", time), ("Scale", scale),
+        ("Foam", (vertex, "R")), ("Alpha", (vertex, "A"))], f3, [("Opacity", f1)])
+    mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(colour, "Opacity", unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_BowWave")
+
+
+def ribbon_material():
+    """Foam trails behind the other boats and the traffic (ribbon_colour.hlsl):
+    UV0 across and along, the vertex alpha their age, lit by the sky and the sun."""
+    code = open(os.path.join(PROJECT, "Tools", "unreal", "ribbon_colour.hlsl")).read()
+    material = new_material("M_Ribbon")
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+    uv = node(material, unreal.MaterialExpressionTextureCoordinate, -900, -100, coordinate_index=0)
+    vertex = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    up = node(material, unreal.MaterialExpressionConstant3Vector, -1100, 150, constant=unreal.LinearColor(0, 0, 1, 0))
+    full = node(material, unreal.MaterialExpressionConstant, -1100, 250, r=1.0)
+    ambient = node(material, unreal.MaterialExpressionSkyLightEnvMapSample, -900, 150)
+    link(up, ambient, "Direction")
+    link(full, ambient, "Roughness")
+    suns = []
+    for name, value, y in (("SunDirection", (-0.469, -0.611, 0.637, 0.0), 300), ("SunColour", (2.5, 2.3, 2.05, 0.0), 380)):
+        source = node(material, unreal.MaterialExpressionVectorParameter, -1100, y, parameter_name=name, default_value=unreal.LinearColor(*value))
+        four = node(material, unreal.MaterialExpressionAppendVector, -900, y)
+        link(source, four, "A")
+        link(source, four, "B", "A")
+        suns.append(four)
+    colour = custom(material, -500, 0, "Ribbon", code, [("UV", uv), ("Alpha", (vertex, "A")), ("Ambient", ambient),
+                                                        ("SunDirection", suns[0]), ("SunColour", suns[1])],
+                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, [("Opacity", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
+    mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(colour, "Opacity", unreal.MaterialProperty.MP_OPACITY)
+    # Drawn a little toward the camera, as the browser's polygon offset does: the sea's
+    # mesh coarsens with distance and would otherwise ride over the trail's 6 cm lift.
+    where = node(material, unreal.MaterialExpressionWorldPosition, -900, 500)
+    camera = node(material, unreal.MaterialExpressionCameraPositionWS, -900, 600)
+    nearer = custom(material, -500, 500, "Toward the camera",
+                    "float3 v = C - P; float d = length(v); return v / max(d, 1.0) * min(40.0 + d * 0.012, d * 0.5);",
+                    [("P", where), ("C", camera)], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    mel.connect_material_property(nearer, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Ribbon")
+
+
+# --- The level ---------------------------------------------------------------
+
+def level():
+    levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    path = "/Game/Maps/Miami"
+    if library.does_asset_exist(path):
+        levels.load_level(path)
+        for actor in actors.get_all_level_actors():
+            actors.destroy_actor(actor)
+    elif not levels.new_level(path):
+        raise RuntimeError("could not make the level")
+
+    def spawn(kind, label, z=0.0):
+        actor = actors.spawn_actor_from_class(kind, unreal.Vector(0, 0, z))
+        actor.set_actor_label(label)
+        return actor
+
+    # Mid afternoon: the sun 40 degrees up in the south-west.
+    sun = spawn(unreal.DirectionalLight, "Sun", 5000)
+    sun.set_actor_rotation(unreal.Rotator(roll=0, pitch=-39.6, yaw=52.5), False)
+    light = sun.get_component_by_class(unreal.DirectionalLightComponent)
+    light.set_mobility(unreal.ComponentMobility.MOVABLE)
+    light.set_intensity(8.0)
+    light.set_light_color(unreal.LinearColor(1.0, 0.95, 0.89, 1.0))
+    light.set_editor_property("atmosphere_sun_light", True)
+    light.set_editor_property("dynamic_shadow_distance_movable_light", 60000.0)
+    light.set_editor_property("dynamic_shadow_cascades", 3)
+
+    spawn(unreal.SkyAtmosphere, "Sky")
+    skylight = spawn(unreal.SkyLight, "Sky light", 5000).get_component_by_class(unreal.SkyLightComponent)
+    skylight.set_mobility(unreal.ComponentMobility.MOVABLE)
+    skylight.set_editor_property("real_time_capture", True)
+
+    fog = spawn(unreal.ExponentialHeightFog, "Haze").get_component_by_class(unreal.ExponentialHeightFogComponent)
+    fog.set_editor_property("fog_density", 0.0015)
+    fog.set_editor_property("fog_height_falloff", 0.05)
+    fog.set_editor_property("start_distance", 30000.0)
+    fog.set_editor_property("fog_max_opacity", 0.85)
+
+    volume = spawn(unreal.PostProcessVolume, "Exposure")
+    volume.set_editor_property("unbound", True)
+    settings = volume.get_editor_property("settings")
+    for key, value in (("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL),
+                       ("auto_exposure_apply_physical_camera_exposure", False),
+                       ("auto_exposure_bias", 0.0),
+                       ("motion_blur_amount", 0.0)):
+        settings.set_editor_property("override_" + key, True)
+        settings.set_editor_property(key, value)
+    volume.set_editor_property("settings", settings)
+
+    spawn(unreal.load_class(None, "/Script/ShipSim.ShipOcean"), "Ocean")
+    spawn(unreal.load_class(None, "/Script/ShipSim.ShipWorld"), "Coast")
+    if not levels.save_current_level():
+        raise RuntimeError("could not save the level")
+
+
+if "boats" in STEPS:
+    import_boats()
+elif "cockpits" in STEPS:
+    import_boats("cockpit_")
+if "cockpits" in STEPS:
+    screen_material()
+if "materials" in STEPS:
+    screen_material()
+    land_material()
+    clear_material()
+    spray_material()
+    shaft_material()
+    rain_material()
+    stars_material()
+    clouds_material()
+    glow_material()
+    ocean_material()
+if "ocean" in STEPS and "materials" not in STEPS:
+    ocean_material()
+if "materials" in STEPS or "wakes" in STEPS:
+    bowwave_material()
+    ribbon_material()
+if "level" in STEPS:
+    level()
+log("setup done")

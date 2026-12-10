@@ -1,0 +1,1164 @@
+#include "ShipGameMode.h"
+
+#include "ShipBoat.h"
+#include "ShipCockpit.h"
+#include "ShipConsole.h"
+#include "ShipLights.h"
+#include "ShipMap.h"
+#include "ShipMenu.h"
+#include "ShipSaves.h"
+#include "ShipData.h"
+#include "ShipHUD.h"
+#include "ShipOcean.h"
+#include "ShipPier.h"
+#include "ShipSound.h"
+#include "ShipSpray.h"
+#include "ShipTraffic.h"
+#include "ShipWeather.h"
+#include "ShipUnderwater.h"
+#include "ShipWakes.h"
+#include "ShipWorld.h"
+
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "InputKeyEventArgs.h"
+#include "InputCoreTypes.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "RHI.h"
+#include "RHIGlobals.h"
+#include "TimerManager.h"
+#include "UnrealClient.h"
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#endif
+
+AShipGameMode::AShipGameMode()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bTickEvenWhenPaused = true;  // to read the map's keys and mouse
+	DefaultPawnClass = nullptr;
+	HUDClass = AShipHUD::StaticClass();
+}
+
+void AShipGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	UWorld* World = GetWorld();
+
+	// Start in the yacht, off the Government Cut jetties; a new career starts
+	// in the go-fast, the one boat that is yours from the start. Test runs
+	// leave the player's progress alone: they sail in free play unless
+	// -ShipCareer asks for a fresh career.
+	FParse::Value(FCommandLine::Get(), TEXT("ShipShots="), ShotDir);
+	Session.Career.bKeep = ShotDir.IsEmpty();
+	Session.Career.Load();
+	FShipSaves::bTesting = !Session.Career.bKeep;
+	if (!Session.Career.bKeep) Session.Career.bFreePlay = !FParse::Param(FCommandLine::Get(), TEXT("ShipCareer"));
+	// The menu's Graphics and Weather choices (test runs take the defaults).
+	Settings.Load(Session.Career.bKeep);
+	WeatherPrefs.Load(Session.Career.bKeep);
+	if (Session.Career.bKeep)
+	{
+		Session.WeatherChoice = WeatherPrefs.bChanging ? WeatherPrefs.Story + 1 : 0;
+		Session.StartHour = WeatherPrefs.StartHour;
+		Session.WxRate = WeatherPrefs.Clock;
+	}
+	Session.Active = 4;
+	int32 Value = 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipBoat="), Value)) Session.Active = Value - 1;
+	else if (!Session.Career.BoatUnlocked(TEXT("yacht"))) Session.Active = 3;
+	// Testing: -ShipPeak=1 makes the wind sea plain Pierson-Moskowitz again (no JONSWAP peak), to compare.
+	double Peak = 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipPeak="), Peak)) Session.Sea.peakGamma = Peak;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipSea="), Value))
+	{
+		// A sea state asked for by number: fixed weather, unless a story is too.
+		Session.SeaPreset = Value;
+		Session.WeatherChoice = 0;
+	}
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipWeather="), Value)) Session.WeatherChoice = Value;  // 0 fixed, 1 trades, 2 front, 3 squalls, 4 fog
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipWeatherSeed="), Value)) Session.WxSeed = Value;
+	double Hours = 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipHour="), Hours)) Session.StartHour = Hours;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipClock="), Hours)) Session.WxRate = Hours;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipSkip="), Hours)) Session.SkipHours = Hours;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipStorm="), Hours)) Session.StormAt = Hours;
+	if (FParse::Param(FCommandLine::Get(), TEXT("ShipDark"))) Session.bMyLights = false;  // testing: your lights off
+	bQuick = FParse::Param(FCommandLine::Get(), TEXT("ShipQuick"));
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipTraffic="), Value)) Session.Density = Value;
+	// The sea's snapshots are made on another thread, with everything the
+	// water material reads as well as what the boats float on.
+	Session.Sea.SetVisuals(true);
+	Session.Start();
+	Session.Sea.StartWorker();
+	Session.Wake.StartWorker();
+	if (Session.Boats.empty()) return;
+
+	for (const FSimBoat& Boat : Session.Boats)
+	{
+		AShipBoat* Actor = World->SpawnActor<AShipBoat>();
+		const ss::Vec3& Cg = Boat.Vessel->cg;
+		const FString Id = UTF8_TO_TCHAR(Boat.Vessel->def->id.c_str());
+		Actor->SetModel(FString(TEXT("boat_")) + Id, ShipData::ToUE(-Cg.x, -Cg.y, -Cg.z));
+		Boat.Vessel->systems.hasUnderwaterLights = Actor->HasUnderwaterLamps();
+		BoatActors.Add(Actor);
+		// Her wheelhouse: consoles, levers and screens, riding with her.
+		AShipCockpit* Helm = World->SpawnActor<AShipCockpit>();
+		Helm->AttachToActor(Actor, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		Helm->Build(Id, ShipData::ToUE(-Cg.x, -Cg.y, -Cg.z));
+		Cockpits.Add(Helm);
+	}
+	LookPitch = HelmPitch();
+	for (const ss::Buoy& Buoy : ShipData::World().buoys)
+	{
+		AShipBoat* Actor = World->SpawnActor<AShipBoat>();
+		Actor->SetModel(FString(TEXT("buoy_")) + UTF8_TO_TCHAR(Buoy.type.c_str()), FVector::ZeroVector);
+		BuoyActors.Add(Actor);
+		BuoyShelter.push_back(Session.Sea.ShelterAt(Buoy.x, Buoy.z));
+	}
+
+	for (TActorIterator<AShipOcean> It(World); It; ++It) Ocean = *It;
+	if (!Ocean) Ocean = World->SpawnActor<AShipOcean>();
+	if (!TActorIterator<AShipWorld>(World)) World->SpawnActor<AShipWorld>();
+	SprayActor = World->SpawnActor<AShipSpray>();
+	WakesActor = World->SpawnActor<AShipWakes>();
+	UnderwaterActor = World->SpawnActor<AShipUnderwater>();
+	WeatherActor = World->SpawnActor<AShipWeather>();
+	LightsActor = World->SpawnActor<AShipLights>();
+	SoundActor = World->SpawnActor<AShipSound>();
+	FString Tape;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipSoundDump="), Tape)) SoundActor->Record(Tape);
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipVhf="), Value))  // testing: start on this channel (0 is 16)
+		Session.CurrentBoat().VhfChannel = FMath::Clamp(Value, 0, ss::kVhfCount - 1);
+
+	TrafficActor = World->SpawnActor<AShipTraffic>();
+	PierActor = World->SpawnActor<AShipPier>();
+	Camera = World->SpawnActor<ACameraActor>();
+	Camera->GetCameraComponent()->bConstrainAspectRatio = false;
+	Camera->GetCameraComponent()->SetFieldOfView(85);
+
+	if (APlayerController* PC = World->GetFirstPlayerController())
+	{
+		PC->bAutoManageActiveCameraTarget = false;
+		PC->SetViewTarget(Camera);
+		PC->bShowMouseCursor = true;
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(true);
+		PC->SetInputMode(Mode);
+	}
+
+	// Easy on a fanless laptop: 60 frames a second, drawn at 70% and upscaled,
+	// with High rather than Epic effects. (Set here: Unreal's own user
+	// settings undo the same lines in the config files.)
+	GEngine->Exec(World, TEXT("t.MaxFPS 60"));
+	// Testing: -ShipBowWaves=0 draws no water against the hulls.
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipBowWaves="), Value)) Settings.bBowWaves = Value != 0;
+	// -ShipUnderwater=0: the hulls don't show through the water.
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipUnderwater="), Value)) Settings.bUnderwater = Value != 0;
+	Settings.Apply(*this);
+
+	// Testing: -ShipAt=x,z moves the boat (sim metres from Government Cut).
+	FString At, East, South;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipAt="), At, false) && At.Split(TEXT(","), &East, &South))
+	{
+		FSimBoat& Boat = Session.CurrentBoat();
+		const double X = FCString::Atod(*East), Z = FCString::Atod(*South);
+		Boat.Shelter = Boat.ShelterTarget = Session.Sea.ShelterAt(X, Z);
+		Session.Sea.shelter = Boat.Shelter;
+		Boat.Vessel->Place(X, Z, Boat.Vessel->def->spawnHeading);
+		Boat.PrevPos = Boat.Vessel->pos;
+		Boat.PrevQ = Boat.Vessel->q;
+	}
+
+	FParse::Value(FCommandLine::Get(), TEXT("ShipShots="), ShotDir);
+	FParse::Value(FCommandLine::Get(), TEXT("ShipThrottle="), ShotThrottle);
+	// Testing the console: its range (0..6), the chart, and areas to click in
+	// the helm view before its picture is taken.
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipRange="), Value)) Bridge.range = FMath::Clamp(Value, 0, ss::kScopeRanges - 1);
+	if (FParse::Param(FCommandLine::Get(), TEXT("ShipChart"))) Bridge.chart = true;
+	FParse::Value(FCommandLine::Get(), TEXT("ShipClick="), ShotClicks, false);
+	// Testing the map: -ShipWaypoint=X,Z (sim metres), -ShipMap (a picture of it), -ShipMapClick=U,V.
+	bShotMap = FParse::Param(FCommandLine::Get(), TEXT("ShipMap"));
+	bShotMenu = FParse::Param(FCommandLine::Get(), TEXT("ShipMenuPages"));
+	FString Pair, A, B;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipWaypoint="), Pair, false) && Pair.Split(TEXT(","), &A, &B))
+	{
+		Session.bWaypoint = true;
+		Session.Waypoint = {FCString::Atod(*A), FCString::Atod(*B)};
+	}
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipMapClick="), Pair, false) && Pair.Split(TEXT(","), &A, &B))
+		ShotMapClick = FVector2D(FCString::Atod(*A), FCString::Atod(*B));
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipMapMove="), Pair, false) && Pair.Split(TEXT(","), &A, &B))
+		ShotMapMove = FVector2D(FCString::Atod(*A), FCString::Atod(*B));
+	FParse::Value(FCommandLine::Get(), TEXT("ShipDrag="), ShotDrag);
+	FString Keys;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipKeys="), Keys, false))
+	{
+		TArray<FString> Each;
+		Keys.ParseIntoArray(Each, TEXT(","));
+		for (const FString& One : Each)
+		{
+			FString Name, When;
+			if (One.Split(TEXT("@"), &Name, &When)) ShotKeys.Emplace(FCString::Atod(*When), FKey(*Name));
+		}
+	}
+	// Testing the docking job: its briefing ("brief"), the approach from where
+	// it starts ("run"), lying at the berth with the lines going out ("dock"),
+	// heading straight for the pier ("ram"), or for its walkway, which has no
+	// fenders ("walk"). Towing: its briefing ("towbrief"), the start ("tow"),
+	// the tug under her bow passing the line ("towline"), or the same with her
+	// already in the anchorage ("towdone").
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipJob="), ShotJob))
+	{
+		FShipJob& Job = Session.Job;
+		const bool bTow = ShotJob.StartsWith(TEXT("tow")), bTutorial = ShotJob.StartsWith(TEXT("tut"));
+		Job.Open(Session, bTutorial ? FShipJob::EKind::Tutorial : bTow ? FShipJob::EKind::Towing : FShipJob::EKind::Docking);
+		NewView();
+		if (!ShotJob.EndsWith(TEXT("brief"))) Job.Begin();
+		if (ShotJob == TEXT("towline") || ShotJob == TEXT("towdone"))
+		{
+			const ss::TowMission& Tow = static_cast<const ss::TowMission&>(*Job.Mission);
+			ss::Vessel& Casualty = *Job.Mission->Casualty();
+			ss::Vessel& Tug = Session.Current();
+			if (ShotJob == TEXT("towdone")) Job.Place(Casualty, Tow.anchorageX, Tow.anchorageZ, 90);
+			for (ss::Engine& Engine : Casualty.systems.engines) Engine.state = ss::EngineState::Off;
+			const ss::Vec3 Bow = Tow.BowWorld(), Ahead = ss::Vec3(0, 0, -1).Rotated(Casualty.q);
+			const double Off = 25 + ss::Fitting(Tug, "hook").z;
+			Job.Place(Tug, Bow.x + Ahead.x * Off, Bow.z + Ahead.z * Off, Casualty.Heading());
+		}
+		if (ShotJob == TEXT("dock"))
+		{
+			const ss::Pier& Pier = *Job.Pier;
+			Job.Place(Session.Current(), Pier.berthX + Pier.outX * 0.6, Pier.berthZ + Pier.outZ * 0.6, Job.Docking()->berthHeading);
+		}
+		if (ShotJob == TEXT("ram"))
+		{
+			const ss::Pier& Pier = *Job.Pier;
+			Job.Place(Session.Current(), Pier.berthX + Pier.outX * 50, Pier.berthZ + Pier.outZ * 50, ss::Bearing(-Pier.outX, -Pier.outZ));
+		}
+		if (ShotJob == TEXT("walk"))
+		{
+			double X = 0, Z = 0;
+			Job.Pier->OnFace(45, -35, X, Z);
+			Job.Place(Session.Current(), X, Z, ss::Bearing(-Job.Pier->alongX, -Job.Pier->alongZ));
+		}
+	}
+	bReady = true;
+}
+
+void AShipGameMode::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bReady) return;
+	if (bMenuOpen)
+	{
+		// Paused: only the menu, and the test pictures' clock.
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) ReadMenuInput(PC);
+		if (!ShotDir.IsEmpty()) RunScreenshots();
+		return;
+	}
+	ReadInput(DeltaSeconds);
+	Session.Job.Camera = static_cast<int32>(CameraMode);  // the tutorial asks you to change the view
+	Session.Advance(DeltaSeconds);
+	LeaveAsked = FMath::Max(0.0, LeaveAsked - DeltaSeconds);
+	Bridge.Update(DeltaSeconds, Session.Current().systems.underKeel);
+	PlaceActors(DeltaSeconds);
+	PlaceCamera(DeltaSeconds);
+	// Only the boat being driven keeps her screens going.
+	if (CockpitAwake != Session.Active && Cockpits.IsValidIndex(CockpitAwake)) Cockpits[CockpitAwake]->Sleep();
+	CockpitAwake = Session.Active;
+	if (Cockpits.IsValidIndex(CockpitAwake))
+		Cockpits[CockpitAwake]->Update(*this, DeltaSeconds, CameraMode == EShipCamera::Helm, WeatherActor ? WeatherActor->ExposureStops() : 0);
+	if (!ShotDir.IsEmpty()) RunScreenshots();
+}
+
+void AShipGameMode::ReadInput(float Dt)
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC) return;
+	const auto Down = [PC](const FKey& Key) { return PC->IsInputKeyDown(Key); };
+	const auto Hit = [PC](const FKey& Key) { return PC->WasInputKeyJustPressed(Key); };
+	const auto Stick = [PC](const FKey& Key) {
+		const double V = PC->GetInputAnalogKeyState(Key);
+		return FMath::Abs(V) < 0.1 ? 0.0 : FMath::Sign(V) * (FMath::Abs(V) - 0.1) / 0.9;
+	};
+
+	WeatherNoteLeft = FMath::Max(0.0, WeatherNoteLeft - Dt);
+	if (ReadJobKeys(PC)) return;
+	const bool bJob = Session.Job.Mission != nullptr;
+
+	// Boats and views.
+	const FKey Digits[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five};
+	for (int32 I = 0; I < 5; I++)
+		if (Hit(Digits[I]) && I != Session.Active)
+		{
+			const ss::BoatDef& Def = *Session.Boats[I].Vessel->def;
+			if (bJob) Say(TEXT("On a job: leave it (P) to change boats"));
+			// Career: boats not yet earned stay locked (jobs hand you theirs).
+			else if (!Session.Career.BoatUnlocked(UTF8_TO_TCHAR(Def.id.c_str())))
+				Say(FString::Printf(TEXT("%s is locked: %s (Esc, Career)"), UTF8_TO_TCHAR(Def.name.c_str()), *FShipCareer::BoatHow(UTF8_TO_TCHAR(Def.id.c_str()))), 4);
+			else
+			{
+				Session.Switch(I);
+				NewView();
+			}
+		}
+	if (Hit(EKeys::V) || Hit(EKeys::Gamepad_FaceButton_Top))
+	{
+		CameraMode = static_cast<EShipCamera>((static_cast<int32>(CameraMode) + 1) % 3);
+		LookYaw = 0;
+		LookPitch = HelmPitch();
+		bSnap = true;
+	}
+	if (Hit(EKeys::H)) bHelp = !bHelp;
+	// The bridge console: B shows or hides it in this view; C swaps radar
+	// and chart, ; and ' set the range.
+	if (Hit(EKeys::B))
+	{
+		bool& bShow = Bridge.show[static_cast<int32>(CameraMode)];
+		bShow = !bShow;
+	}
+	if (Hit(EKeys::C)) Bridge.chart = !Bridge.chart;
+	if (Hit(EKeys::Semicolon)) Bridge.StepRange(-1);
+	if (Hit(EKeys::Apostrophe)) Bridge.StepRange(1);
+	// Esc the pause menu; M (or the pad's View button) its map; Shift+M the small chart's range.
+	const bool bShift = Down(EKeys::LeftShift) || Down(EKeys::RightShift);
+	if (Hit(EKeys::M) && bShift) MapZoom = (MapZoom + 1) % 3;
+	else if (Hit(EKeys::M) || Hit(EKeys::Gamepad_Special_Left))
+	{
+		ShowMenu(true, 0);
+		return;
+	}
+	else if (Hit(EKeys::Escape))
+	{
+		ShowMenu(true);
+		return;
+	}
+	if (Hit(EKeys::N)) Session.SetDensity((Session.Density + 1) % ss::kDensityCount);
+
+	// Weather: Y the story (or fixed weather), U the clock, O the time of day;
+	// K and the wind keys hand the sea back to the sea states. A job sets its
+	// own weather, so these but the time wait until it is over.
+	if (bJob && (Hit(EKeys::Y) || Hit(EKeys::K) || Hit(EKeys::Comma) || Hit(EKeys::Period)))
+		Say(TEXT("The job sets the weather: leave it (P) to change it"));
+	if (!bJob && Hit(EKeys::Y))
+	{
+		const int32 Next = (Session.WeatherStory() + 2) % (ss::kStoryCount + 1) - 1;  // fixed, then each story
+		Session.SetWeather(Next);
+		WeatherNote = Next < 0 ? FString(TEXT("Fixed weather: the sea-state keys (K , .) are in charge"))
+			: FString(UTF8_TO_TCHAR(ss::StoryAt(Next).label)) + TEXT(": ") + UTF8_TO_TCHAR(ss::StoryAt(Next).blurb);
+		WeatherNoteLeft = 12;
+	}
+	// L sends the lines ashore during a job (the console still works the lights).
+	if (Hit(EKeys::Gamepad_LeftThumbstick) || (bJob && Hit(EKeys::L))) Session.Job.LinesKey();
+	if (!bJob && Hit(EKeys::L))
+	{
+		Session.bMyLights = !Session.bMyLights;
+		WeatherNote = Session.bMyLights ? TEXT("Navigation lights on") : TEXT("Navigation lights off");
+		WeatherNoteLeft = 5;
+	}
+	// A reminder, once a night (Rule 20).
+	if (Session.Night > 0.5 && !Session.bMyLights && !bLightsTold && !bJob)
+	{
+		bLightsTold = true;
+		WeatherNote = TEXT("Sunset or thick weather: show your navigation lights (L) - Rule 20");
+		WeatherNoteLeft = 12;
+	}
+	if (Session.Night < 0.2) bLightsTold = false;
+	if (Hit(EKeys::U)) Session.CycleClock();
+	if (Hit(EKeys::O)) Session.NextHour();
+	if (!bJob && Hit(EKeys::K))
+	{
+		Session.FixWeather();
+		Session.SetSeaPreset((Session.SeaPreset + 1) % ss::kSeaStates);
+	}
+	if (!bJob && Hit(EKeys::Period))
+	{
+		Session.FixWeather();
+		Session.NudgeWind(3);
+	}
+	if (!bJob && Hit(EKeys::Comma))
+	{
+		Session.FixWeather();
+		Session.NudgeWind(-3);
+	}
+
+	// Look around: drag with the mouse, or the right stick.
+	double DX = 0, DY = 0;
+	const bool bOnConsole = Console() && Console()->Mouse(*this, PC);
+	if ((Down(EKeys::LeftMouseButton) && !bOnConsole) || Down(EKeys::RightMouseButton))
+	{
+		float MX = 0, MY = 0;
+		PC->GetInputMouseDelta(MX, MY);
+		DX = MX * 0.035;
+		DY = MY * 0.035;
+	}
+	DX += Stick(EKeys::Gamepad_RightX) * Dt * 1.8;
+	DY += Stick(EKeys::Gamepad_RightY) * Dt * 1.2;
+	if (CameraMode == EShipCamera::Helm)
+	{
+		LookYaw += DX;
+		LookPitch = FMath::Clamp(LookPitch + DY, -1.2, 1.2);
+	}
+	else
+	{
+		OrbitYaw -= DX;
+		OrbitPitch = FMath::Clamp(OrbitPitch - DY, -0.05, 1.4);
+	}
+	if (Hit(EKeys::MouseScrollDown)) Zoom = FMath::Min(Zoom * 1.15, 8.0);
+	if (Hit(EKeys::MouseScrollUp)) Zoom = FMath::Max(Zoom * 0.87, 0.15);
+
+	ReadSoundKeys(PC);
+
+	// Bridge.
+	ss::Vessel& V = Session.Current();
+	ss::Systems& Sys = V.systems;
+	if (Hit(EKeys::Z) || Hit(EKeys::Gamepad_FaceButton_Right))
+	{
+		if (Sys.cfg->telegraph) Sys.SetOrder(V, ss::kTelegraphStop);
+		V.throttleCmd = 0;
+	}
+	if (Hit(EKeys::X))
+	{
+		Sys.ap.mode = ss::ApMode::Off;
+		V.steerCmd = 0;
+	}
+	if (bJob && Hit(EKeys::R)) Say(TEXT("Not during a job: leave it (P) first"));
+	if (!bJob && Hit(EKeys::R))
+	{
+		V.Reset();
+		Session.CurrentBoat().PrevPos = V.pos;
+		Session.CurrentBoat().PrevQ = V.q;
+	}
+	// Off, heading, then (with a waypoint set) NAV, then off.
+	if (Hit(EKeys::T) || Hit(EKeys::Gamepad_FaceButton_Left))
+		Sys.SetAutopilot(V, Sys.ap.mode == ss::ApMode::Off ? ss::ApMode::Hdg : Sys.ap.mode == ss::ApMode::Hdg && Session.bWaypoint ? ss::ApMode::Nav : ss::ApMode::Off,
+			Session.WaypointOrNull());
+	if (Hit(EKeys::LeftBracket) || Hit(EKeys::Gamepad_DPad_Left)) Sys.NudgeCourse(V, -1);
+	if (Hit(EKeys::RightBracket) || Hit(EKeys::Gamepad_DPad_Right)) Sys.NudgeCourse(V, 1);
+	if (Hit(EKeys::G)) Sys.ToggleAnchor(V);
+	if (Hit(EKeys::I)) Sys.ToggleAllEngines();
+
+	// Helm.
+	FHelm Helm;
+	const bool bUp = Down(EKeys::W) || Down(EKeys::Up);
+	const bool bDownKey = Down(EKeys::S) || Down(EKeys::Down);
+	Helm.Throttle = (bUp ? 1 : 0) - (bDownKey ? 1 : 0);
+	Helm.Throttle += PC->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis) - PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis);
+	if (Down(EKeys::Gamepad_DPad_Up)) Helm.Throttle += 1;
+	if (Down(EKeys::Gamepad_DPad_Down)) Helm.Throttle -= 1;
+	Helm.Throttle = FMath::Clamp(Helm.Throttle, -1.0, 1.0);
+	if (Hit(EKeys::W) || Hit(EKeys::Up) || Hit(EKeys::Gamepad_DPad_Up) || Hit(EKeys::Gamepad_RightTrigger)) Helm.OrderStep = 1;
+	if (Hit(EKeys::S) || Hit(EKeys::Down) || Hit(EKeys::Gamepad_DPad_Down) || Hit(EKeys::Gamepad_LeftTrigger)) Helm.OrderStep = -1;
+	Helm.Wheel = (Down(EKeys::D) || Down(EKeys::Right) ? 1 : 0) - (Down(EKeys::A) || Down(EKeys::Left) ? 1 : 0);
+	const double LeftX = Stick(EKeys::Gamepad_LeftX);
+	// The stick takes the wheel while it is held over, and once to centre it.
+	static bool bWasStick = false;
+	Helm.bStick = LeftX != 0 || bWasStick;
+	Helm.Stick = LeftX;
+	bWasStick = LeftX != 0;
+	if (bConsoleWheel)
+	{
+		Helm.bStick = true;
+		Helm.Stick = ConsoleWheelAt;
+	}
+	Helm.Thruster = (Down(EKeys::E) || Down(EKeys::Gamepad_RightShoulder) ? 1 : 0) - (Down(EKeys::Q) || Down(EKeys::Gamepad_LeftShoulder) ? 1 : 0);
+	Helm.Thruster = FMath::Clamp(Helm.Thruster + ConsoleThruster, -1.0, 1.0);
+	Session.ApplyHelm(Dt, Helm);
+}
+
+double AShipGameMode::HelmPitch() const
+{
+	const AShipCockpit* Helm = Cockpits.IsValidIndex(Session.Active) ? Cockpits[Session.Active].Get() : nullptr;
+	return Helm && Helm->bBuilt ? Helm->Pitch : -0.08;
+}
+
+void AShipGameMode::NewView()
+{
+	Bridge.NewBoat();
+	OrbitYaw = LookYaw = 0;
+	LookPitch = HelmPitch();
+	Zoom = 1;
+	bSnap = true;
+}
+
+// The docking job: P offers it or leaves it (asking once more if it is under
+// way); Enter takes the helm, or has another go after the result.
+bool AShipGameMode::ReadJobKeys(APlayerController* PC)
+{
+	const auto Hit = [PC](const FKey& Key) { return PC->WasInputKeyJustPressed(Key); };
+	FShipJob& Job = Session.Job;
+	if (Hit(EKeys::P) || Hit(EKeys::Gamepad_Special_Right))
+	{
+		if (!Job.Mission)
+		{
+			Job.Open(Session, NextJob(Job.Kind, 0));
+			NewView();
+			WeatherNoteLeft = 0;
+		}
+		else if (Job.Paused() || LeaveAsked > 0)
+		{
+			Job.Close();
+			LeaveAsked = 0;
+			NewView();
+			Say(TEXT("Free sailing"));
+		}
+		else
+		{
+			LeaveAsked = 4;
+			Say(TEXT("Press P again to leave the job"), 4);
+		}
+	}
+	if (!Job.Paused()) return false;
+	// On the briefing, the arrows look at the other job.
+	if (Job.Card == FShipJob::ECard::Briefing &&
+		(Hit(EKeys::Left) || Hit(EKeys::Right) || Hit(EKeys::Gamepad_DPad_Left) || Hit(EKeys::Gamepad_DPad_Right)))
+	{
+		const int32 Step = Hit(EKeys::Left) || Hit(EKeys::Gamepad_DPad_Left) ? -1 : 1;
+		const FShipJob::EKind Next = NextJob(Job.Kind, Step);
+		if (Next != Job.Kind) Job.Open(Session, Next);
+		NewView();
+	}
+	const bool bPad = Hit(EKeys::Gamepad_FaceButton_Bottom);
+	if (bPad || Hit(EKeys::Enter))
+	{
+		bPadConfirm = bPad;
+		if (Job.Card == FShipJob::ECard::Briefing) Job.Begin();
+		else
+		{
+			Job.Retry();
+			NewView();
+		}
+	}
+	// Let go of anything held.
+	if (bHornHeld && SoundActor) SoundActor->Horn(Session, false);
+	bHornHeld = bConsoleHorn = bConsoleWheel = false;
+	ConsoleThruster = 0;
+	return true;
+}
+
+void AShipGameMode::Say(const FString& Text, double Seconds)
+{
+	WeatherNote = Text;
+	WeatherNoteLeft = Seconds;
+}
+
+void AShipGameMode::Signal(int32 Which)
+{
+	if (!SoundActor) return;
+	const TCHAR* const Means[] = {TEXT("One short blast: altering course to starboard"), TEXT("Two short blasts: altering course to port"),
+		TEXT("Three short blasts: engines going astern"), TEXT("One prolonged blast: under way in fog, or leaving a berth")};
+	if (Which == 1) SoundActor->Signal(Session, {1});
+	else if (Which == 2) SoundActor->Signal(Session, {1, 1});
+	else if (Which == 3) SoundActor->Signal(Session, {1, 1, 1});
+	else SoundActor->Signal(Session, {5});
+	Say(Means[FMath::Clamp(Which, 1, 4) - 1]);
+}
+
+FString AShipGameMode::WeatherReport() const
+{
+	const std::string Report = Session.bWxChanging ? Session.Wx.Forecast()
+		: ss::FixedWxReport(Session.Here.windSpeed / ss::kKnot, Session.Here.windFrom, Session.Sea.SignificantHeight());
+	return UTF8_TO_TCHAR(Report.c_str());
+}
+
+void AShipGameMode::SetVhf(int32 Index)
+{
+	FSimBoat& Boat = Session.CurrentBoat();
+	if (Boat.VhfChannel == Index) return;
+	Boat.VhfChannel = Index;
+	const ss::VhfChannel& Channel = ss::kVhfChannels[Index];
+	const FString Name = FString(TEXT("VHF ")) + UTF8_TO_TCHAR(Channel.name);
+	if (FString(UTF8_TO_TCHAR(Channel.name)).StartsWith(TEXT("WX"))) Say(Name + TEXT("  ") + WeatherReport(), 25);
+	else Say(Name + TEXT(": ") + UTF8_TO_TCHAR(Channel.use));
+}
+
+void AShipGameMode::ToggleDualWatch()
+{
+	FSimBoat& Boat = Session.CurrentBoat();
+	Boat.bDualWatch = !Boat.bDualWatch;
+	Say(Boat.bDualWatch ? TEXT("Dual watch: listening to channel 16 as well") : TEXT("Dual watch off"));
+}
+
+FShipJob::EKind AShipGameMode::NextJob(FShipJob::EKind From, int32 Step) const
+{
+	// The jobs you have earned, in the menu's order, from this one on (or this one, if you have it).
+	for (int32 I = Step == 0 ? 0 : 1; I <= FShipJob::kKinds; I++)
+	{
+		const int32 K = ((static_cast<int32>(From) + (Step < 0 ? -I : I)) % FShipJob::kKinds + FShipJob::kKinds) % FShipJob::kKinds;
+		const FShipJob::EKind Kind = static_cast<FShipJob::EKind>(K);
+		if (Session.Career.MissionUnlocked(FShipJob::MissionId(Kind))) return Kind;
+	}
+	return FShipJob::EKind::Tutorial;
+}
+
+UShipMenu* AShipGameMode::Menu() const
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const AShipHUD* Hud = PC ? Cast<AShipHUD>(PC->GetHUD()) : nullptr;
+	return Hud ? Hud->Menu : nullptr;
+}
+
+UShipMap* AShipGameMode::MapScreen() const
+{
+	UShipMenu* M = Menu();
+	return M ? M->MapPage() : nullptr;
+}
+
+void AShipGameMode::ShowMenu(bool bOpen, int32 Tab)
+{
+	UShipMenu* M = Menu();
+	if (bOpen && M) M->Opened(Tab < 0 ? M->Tab : static_cast<UShipMenu::ETab>(Tab));
+	if (bOpen == bMenuOpen) return;
+	bMenuOpen = bOpen;
+	if (bOpen)
+	{
+		// Let go of anything held, as behind a job's card.
+		if (bHornHeld && SoundActor) SoundActor->Horn(Session, false);
+		bHornHeld = bConsoleHorn = bConsoleWheel = false;
+		ConsoleThruster = 0;
+	}
+	// The world, its sounds included, stands still.
+	UGameplayStatics::SetGamePaused(this, bOpen);
+}
+
+void AShipGameMode::ReadMenuInput(APlayerController* PC)
+{
+	UShipMenu* M = Menu();
+	const bool bMapKey = PC->WasInputKeyJustPressed(EKeys::M) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Left);
+	if (PC->WasInputKeyJustPressed(EKeys::Escape) || (bMapKey && (!M || M->Tab == UShipMenu::ETab::Map)))
+	{
+		ShowMenu(false);
+		return;
+	}
+	if (bMapKey) M->Opened(UShipMenu::ETab::Map);
+	if (M) M->Mouse(*this, PC);
+}
+
+void AShipGameMode::StartJob(FShipJob::EKind Kind)
+{
+	ShowMenu(false);
+	if (Session.Job.Mission) Session.Job.Close();
+	Session.Job.Open(Session, Kind);
+	LeaveAsked = 0;
+	WeatherNoteLeft = 0;
+	NewView();
+}
+
+void AShipGameMode::LeaveJob()
+{
+	if (!Session.Job.Mission) return;
+	Session.Job.Close();
+	LeaveAsked = 0;
+	NewView();
+	Say(TEXT("Free sailing"));
+}
+
+void AShipGameMode::KeepToEarnedBoat()
+{
+	if (Session.Job.Mission || Session.Career.BoatUnlocked(UTF8_TO_TCHAR(Session.Current().def->id.c_str()))) return;
+	Session.Switch(Session.Career.BoatUnlocked(TEXT("yacht")) ? 4 : 3);
+	NewView();
+}
+
+void AShipGameMode::LoadSlot(int32 Slot)
+{
+	if (!FShipSaves::Load(Slot, *this))
+	{
+		Say(TEXT("That saved game can't be read"));
+		return;
+	}
+	ShowMenu(false);
+	Say(FString::Printf(TEXT("Slot %d loaded: %s"), Slot, UTF8_TO_TCHAR(Session.Current().def->name.c_str())));
+}
+
+void AShipGameMode::MoveBoat(int32 Index, double X, double Z, int32 Heading)
+{
+	if (Index < 0 || Index >= static_cast<int32>(Session.Boats.size())) return;
+	if (Session.Job.Mission)
+	{
+		Say(TEXT("On a job: leave it (P) to move boats"));
+		return;
+	}
+	FSimBoat& Boat = Session.Boats[Index];
+	ss::Vessel& V = *Boat.Vessel;
+	ShipData::World().ClearWater(X, Z, V.def->L);
+	V.throttleCmd = V.engine = V.steerCmd = V.steer = 0;
+	if (V.systems.cfg->telegraph) V.systems.SetOrder(V, 4);  // stop
+	V.Place(X, Z, Heading);
+	Boat.PrevPos = V.pos;
+	Boat.PrevQ = V.q;
+	Boat.Impact = 0;
+	Boat.Shelter = Boat.ShelterTarget = Session.Sea.ShelterAt(X, Z);
+	if (Index == Session.Active) NewView();
+	UE_LOG(LogTemp, Display, TEXT("SHIPSIM moved %s to %.0f,%.0f heading %d"), UTF8_TO_TCHAR(V.def->name.c_str()), V.pos.x, V.pos.z, Heading);
+}
+
+UShipConsole* AShipGameMode::Console() const
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const AShipHUD* Hud = PC ? PC->GetHUD<AShipHUD>() : nullptr;
+	return Hud ? Hud->Console : nullptr;
+}
+
+void AShipGameMode::ReadSoundKeys(APlayerController* PC)
+{
+	if (!SoundActor) return;
+	const auto Hit = [PC](const FKey& Key) { return PC->WasInputKeyJustPressed(Key); };
+
+	// The horn while held; 6-9 the manoeuvring signals.
+	bPadConfirm = bPadConfirm && PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom);
+	const bool bHorn = bConsoleHorn || PC->IsInputKeyDown(EKeys::SpaceBar) || (!bPadConfirm && PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom));
+	if (bHorn != bHornHeld) SoundActor->Horn(Session, bHorn);
+	bHornHeld = bHorn;
+	if (Hit(EKeys::Six)) Signal(1);
+	if (Hit(EKeys::Seven)) Signal(2);
+	if (Hit(EKeys::Eight)) Signal(3);
+	if (Hit(EKeys::Nine)) Signal(4);
+
+	// The VHF: - and = change channel, 0 goes to 16, F listens to 16 as well.
+	const int32 Channel = Session.CurrentBoat().VhfChannel;
+	if (Hit(EKeys::Hyphen)) SetVhf((Channel + ss::kVhfCount - 1) % ss::kVhfCount);
+	if (Hit(EKeys::Equals)) SetVhf((Channel + 1) % ss::kVhfCount);
+	if (Hit(EKeys::Zero)) SetVhf(0);
+	if (Hit(EKeys::F)) ToggleDualWatch();
+
+	if (Hit(EKeys::J))
+	{
+		const int32 Step = (FMath::RoundToInt(SoundActor->GetVolume() * 4) + 1) % 5;
+		SoundActor->SetVolume(Step / 4.0);
+		Say(Step ? FString::Printf(TEXT("Sound %d %%"), Step * 25) : FString(TEXT("Sound off")));
+	}
+}
+
+void AShipGameMode::PlaceActors(float Dt)
+{
+	for (int32 I = 0; I < BoatActors.Num() && I < static_cast<int32>(Session.Boats.size()); I++)
+	{
+		ss::Vec3 Pos;
+		ss::Quat Q;
+		Session.Pose(Session.Boats[I], Pos, Q);
+		BoatActors[I]->SetActorLocationAndRotation(ShipData::ToUE(Pos), ShipData::ToUE(Q));
+	}
+	// Buoys ride the same waves, leaning with the surface.
+	ss::WaveSea& Sea = Session.Sea;
+	const double Was = Sea.time;
+	Sea.time = Session.RenderTime();
+	const std::vector<ss::Buoy>& Buoys = ShipData::World().buoys;
+	for (int32 I = 0; I < BuoyActors.Num() && I < static_cast<int32>(Buoys.size()); I++)
+	{
+		const ss::Buoy& B = Buoys[I];
+		Sea.shelter = BuoyShelter[I];
+		const double H = Sea.SampleHeight(B.x, B.z);
+		const ss::Vec3 Up = ss::Vec3(Sea.SampleHeight(B.x - 1.2, B.z) - Sea.SampleHeight(B.x + 1.2, B.z), 2.4,
+			Sea.SampleHeight(B.x, B.z - 1.2) - Sea.SampleHeight(B.x, B.z + 1.2)).Normalized();
+		const FQuat Lean = FQuat::FindBetweenNormals(FVector::UpVector, ShipData::DirToUE(Up));
+		BuoyActors[I]->SetActorLocationAndRotation(ShipData::ToUE(B.x, H - 0.3, B.z), Lean);
+	}
+	// The traffic rides the water drawn round your boat.
+	if (TrafficActor) TrafficActor->Show(Session.Traffic, Sea, Session.Current().pos, Session.CurrentBoat().Shelter, Dt);
+	if (PierActor) PierActor->Show(Session, Sea);
+	Sea.time = Was;
+}
+
+void AShipGameMode::PlaceCamera(float Dt)
+{
+	const FSimBoat& Boat = Session.CurrentBoat();
+	const ss::Vessel& V = *Boat.Vessel;
+	const ss::BoatDef& Def = *V.def;
+	ss::Vec3 Pos;
+	ss::Quat Q;
+	Session.Pose(Boat, Pos, Q);
+	ss::WaveSea& Sea = Session.Sea;
+	const double Was = Sea.time;
+	Sea.time = Session.RenderTime();
+
+	FRotator Rotation;
+	FQuat HelmRotation;
+	if (CameraMode == EShipCamera::Helm)
+	{
+		// The eye the wheelhouse was built round, if she has one.
+		const AShipCockpit* Helm = Cockpits.IsValidIndex(Session.Active) ? Cockpits[Session.Active].Get() : nullptr;
+		CameraPos = Pos + ((Helm && Helm->bBuilt ? Helm->Eye : Def.eye) - V.cg).Rotated(Q);
+		HelmRotation = ShipData::ToUE(Q) * FRotator(FMath::RadiansToDegrees(LookPitch), FMath::RadiansToDegrees(LookYaw), 0).Quaternion();
+		Camera->SetActorLocationAndRotation(ShipData::ToUE(CameraPos), HelmRotation);
+	}
+	else if (CameraMode == EShipCamera::Top)
+	{
+		CameraPos = Pos + ss::Vec3(0, FMath::Max(60.0, Def.chaseDist * 3) * Zoom, 0);
+		Camera->SetActorLocationAndRotation(ShipData::ToUE(CameraPos), FRotator(-89.9, 0, 0));
+	}
+	else
+	{
+		// Chase: follow the boat's heading, not its roll and pitch.
+		ss::Vec3 F = ss::Vec3(0, 0, -1).Rotated(Q);
+		F.y = 0;
+		F = F.Normalized();
+		const double Yaw = FMath::Atan2(-F.x, -F.z) + OrbitYaw;
+		const double Dist = Def.chaseDist * Zoom;
+		const double Pitch = FMath::Clamp(OrbitPitch + Def.chaseHeight * 0.3, -0.05, 1.45);
+		const ss::Vec3 Target = Pos + ss::Vec3(0, Def.chaseTarget, 0);
+		ss::Vec3 Want = Target + ss::Vec3(FMath::Sin(Yaw) * FMath::Cos(Pitch), FMath::Sin(Pitch), FMath::Cos(Yaw) * FMath::Cos(Pitch)) * Dist;
+		Sea.shelter = CameraShelter;
+		Want.y = FMath::Max(Want.y, Sea.SampleHeight(Want.x, Want.z) + 1.5);
+		// Ease the offset from the boat, so a fast boat doesn't run away.
+		static ss::Vec3 Offset;
+		const ss::Vec3 WantOffset = Want - Target;
+		if (bSnap) Offset = WantOffset;
+		else Offset += (WantOffset - Offset) * (1 - FMath::Exp(-Dt * 6));
+		CameraPos = Target + Offset;
+		const FVector Eye = ShipData::ToUE(CameraPos);
+		Camera->SetActorLocationAndRotation(Eye, (ShipData::ToUE(Target) - Eye).Rotation());
+	}
+	bSnap = false;
+
+	const int32 Inside = CameraMode == EShipCamera::Helm ? Session.Active : -1;
+	if (Inside != GlassOff)
+	{
+		if (BoatActors.IsValidIndex(GlassOff)) BoatActors[GlassOff]->SetClearGlass(false);
+		if (BoatActors.IsValidIndex(Inside)) BoatActors[Inside]->SetClearGlass(true);
+		GlassOff = Inside;
+	}
+
+	ShelterTimer -= Dt;
+	if (ShelterTimer <= 0)
+	{
+		ShelterTimer = 0.5;
+		CameraShelter = CameraMode == EShipCamera::Top ? Boat.Shelter : Sea.ShelterAt(CameraPos.x, CameraPos.z);
+		if (CameraShelter <= 0) CameraShelter = Boat.Shelter;
+	}
+	// The water round the player's boat is what it floats on.
+	if (Ocean) Ocean->Show(Sea, CameraPos.x, CameraPos.z, Boat.Shelter, Session.bWakeSim ? &Session.Wake : nullptr);
+	if (SprayActor) SprayActor->Show(Session.Spray, CameraPos);
+	if (WeatherActor) WeatherActor->Show(Session, CameraPos, Camera, Ocean, Dt);
+	// The water against the hulls and the foam trails, in the light the sea is drawn in.
+	Session.FlyWakes(Dt, CameraPos);
+	if (WakesActor && Ocean) WakesActor->Show(Session, Ocean->SunToward, Ocean->SunColour);
+	// The hulls under the surface, for the boats within a mile or so.
+	if (UnderwaterActor)
+	{
+		TArray<bool> BoatsNear;
+		for (const FSimBoat& Each : Session.Boats)
+			BoatsNear.Add(std::hypot(Each.Vessel->pos.x - CameraPos.x, Each.Vessel->pos.z - CameraPos.z) < 1500 + Each.Vessel->def->L);
+		UnderwaterActor->Show(Settings.bUnderwater, Camera, BoatActors, BoatsNear, Ocean);
+	}
+	if (LightsActor)
+		LightsActor->Show(Session, CameraPos, Camera, BoatActors, BuoyActors, CameraMode == EShipCamera::Helm,
+			WeatherActor ? WeatherActor->ExposureStops() : 0, Dt);
+	Sea.time = Was;
+	if (SoundActor) SoundActor->Show(Session, CameraPos, CameraMode == EShipCamera::Helm, Dt);
+}
+
+void AShipGameMode::VisitShip(bool bBig)
+{
+	FSimBoat& Boat = Session.CurrentBoat();
+	const ss::TrafficShip* Best = nullptr;
+	double BestAway = 0;
+	for (const auto& Ship : Session.Traffic.ships)
+	{
+		const double Away = std::hypot(Ship->x - Boat.Vessel->pos.x, Ship->z - Boat.Vessel->pos.z);
+		if ((Ship->T->L >= 80) == bBig && (!Best || Away < BestAway))
+		{
+			Best = Ship.get();
+			BestAway = Away;
+		}
+	}
+	if (!Best) return;
+	// Off her bow to starboard, heading to pass her, camera looking her way.
+	const double H = ss::Deg2Rad(Best->heading);
+	const double Ahead = bBig ? Best->T->L * 0.9 : 25, Abeam = bBig ? 260 : 55;
+	const double X = Best->x + std::sin(H) * Ahead + std::cos(H) * Abeam;
+	const double Z = Best->z - std::cos(H) * Ahead + std::sin(H) * Abeam;
+	Boat.Shelter = Boat.ShelterTarget = Session.Sea.ShelterAt(X, Z);
+	Session.Sea.shelter = Boat.Shelter;
+	const double Course = ss::Wrap360(ss::BearingOf(Best->x - X, Best->z - Z) + 8);
+	Boat.Vessel->Place(X, Z, Course);
+	Boat.PrevPos = Boat.Vessel->pos;
+	Boat.PrevQ = Boat.Vessel->q;
+	CameraMode = EShipCamera::Chase;
+	OrbitYaw = 0;
+	OrbitPitch = 0.12;
+	// Testing: -ShipVisitPitch=<rad> looks down on her from higher (to see her trail).
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipVisitPitch="), OrbitPitch)) Zoom = 6;
+	bSnap = true;
+	UE_LOG(LogTemp, Display, TEXT("SHIPSIM visiting %s (%s), %d ships on the water"), UTF8_TO_TCHAR(Best->name.c_str()),
+		UTF8_TO_TCHAR(Best->T->label), static_cast<int32>(Session.Traffic.ships.size()));
+}
+
+// -ShipDrag=<area>: with the pictures, hold the button down on that part of
+// the console, drag it from one end to the other and let go, through the same
+// mouse handling a real drag takes.
+void AShipGameMode::DragTest()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (ShotDrag.IsEmpty() || ShotStep != 4 || ShotTime < 20.3 || !PC || !Console()) return;
+	const bool bAcross = ShotDrag != TEXT("Lever");
+	FVector2D Point;
+	if (DragFrame <= 12 && Console()->PointIn(ShotDrag, bAcross ? 0.2 + 0.05 * DragFrame : 0.5, bAcross ? 0.5 : 0.8 - 0.05 * DragFrame, Point))
+		Console()->Pretend = Point;
+	const auto Button = [PC](EInputEvent Event) {
+		PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), EKeys::LeftMouseButton, Event, FPlatformTime::Cycles64()));
+	};
+	if (DragFrame == 0) Button(IE_Pressed);
+	if (DragFrame == 13) Button(IE_Released);
+	if (DragFrame % 3 == 0 || DragFrame >= 13)
+		UE_LOG(LogTemp, Display, TEXT("SHIPSIM drag %s frame %d | throttle %.2f helm %.2f horn %d look %.3f"), *ShotDrag, DragFrame,
+			Session.Current().throttleCmd, Session.Current().steerCmd, bHornHeld, LookYaw);
+	if (++DragFrame > 16)
+	{
+		Console()->Pretend = FVector2D(-1, -1);
+		ShotDrag.Reset();
+	}
+}
+
+void AShipGameMode::KeyTest()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC) return;
+	const auto Send = [PC](const FKey& Key, EInputEvent Event) {
+		PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, Event, FPlatformTime::Cycles64()));
+	};
+	if (KeyLog > 0 && --KeyLog == 0)
+	{
+		const FShipJob& Job = Session.Job;
+		UE_LOG(LogTemp, Display, TEXT("SHIPSIM  -> job %d card %d boat %d changing %d wind %.0f lights %d ropes %d basins %d | %s | %s"),
+			Job.Mission != nullptr, static_cast<int32>(Job.Card), Session.Active + 1, Session.bWxChanging, Session.Sea.windKts,
+			Session.bMyLights, Job.Ropes.Num(), static_cast<int32>(Session.Sea.basins.size()), *Job.Message,
+			WeatherNoteLeft > 0 ? *WeatherNote : TEXT("-"));
+	}
+	if (ShotHeld.IsValid())
+	{
+		Send(ShotHeld, IE_Released);
+		ShotHeld = FKey();
+		return;
+	}
+	if (ShotKeys.IsEmpty() || ShotTime < ShotKeys[0].Key) return;
+	ShotHeld = ShotKeys[0].Value;
+	ShotKeys.RemoveAt(0);
+	Send(ShotHeld, IE_Pressed);
+	KeyLog = 3;
+	UE_LOG(LogTemp, Display, TEXT("SHIPSIM key %s at %.1f"), *ShotHeld.ToString(), ShotTime);
+}
+
+// -ShipShots=<folder>: sail a little, save a few pictures and quit.
+void AShipGameMode::RunScreenshots()
+{
+#if WITH_EDITOR
+	// A first run compiles shaders as it goes: wait for them.
+	if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) return;
+#endif
+	ShotTime += FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
+	KeyTest();
+	// And a look straight down on the ropes before the usual pictures.
+	static int32 Above = 0;
+	if ((ShotJob == TEXT("dock") || ShotJob == TEXT("towline")) && Above < 3 && ShotTime > 4 + Above * 2)
+	{
+		if (Above == 0)
+		{
+			CameraMode = EShipCamera::Top;
+			Zoom = ShotJob == TEXT("dock") ? 0.35 : 2.0;
+		}
+		else if (Above == 1) FScreenshotRequest::RequestScreenshot(FPaths::Combine(ShotDir, TEXT("above.png")), true, false);
+		else
+		{
+			CameraMode = EShipCamera::Chase;
+			Zoom = 1;
+		}
+		bSnap = true;
+		Above++;
+	}
+	if ((ShotJob == TEXT("dock") || ShotJob == TEXT("towline") || ShotJob == TEXT("towdone")) && !bShotLines && ShotTime > 1.5)
+	{
+		bShotLines = true;
+		Session.Job.LinesKey();
+		// The winch stopped short, so that the pictures show a line under load.
+		if (ShotJob == TEXT("towline") && Session.Job.Ropes.Num() > 0) Session.Job.Ropes[0]->winch.on = false;
+	}
+	if (!ShotJob.IsEmpty() && Session.Job.Mission && ShotTime > 4)
+	{
+		static double Told = 0;
+		if (ShotTime > Told)
+		{
+			Told = ShotTime + 4;
+			const ss::Mission& M = *Session.Job.Mission;
+			FString Extra;
+			if (const ss::DockingMission* Dock = Session.Job.Docking())
+				Extra = FString::Printf(TEXT("gap %.2f along %.2f"), Dock->Where().gap, Dock->Where().along);
+			else if (const ss::Vessel* Casualty = M.Casualty())
+				Extra = FString::Printf(TEXT("ship %.0f,%.0f %.2f kt anchor %d depth %.1f"), Casualty->pos.x, Casualty->pos.z, Casualty->sog / ss::kKnot,
+					static_cast<int32>(Casualty->systems.anchor.state), Casualty->systems.depth);
+			UE_LOG(LogTemp, Display, TEXT("SHIPSIM job %.0f s step %d status %d %s ropes %d knock %.2f | %s%s | %s"),
+				M.time, M.step, static_cast<int32>(M.status), *Extra, Session.Job.Ropes.Num(), Session.CurrentBoat().Impact,
+				*FString(UTF8_TO_TCHAR(M.Readout().c_str())).Replace(TEXT("\n"), TEXT(" / ")), UTF8_TO_TCHAR(M.reason.c_str()), *Session.Job.Message);
+		}
+	}
+	// The map: up at 8 s, clicked, pictured, and away again before the first picture.
+	if (bShotMap)
+	{
+		static int32 MapStep = 0;
+		const double MapTimes[] = {8, 8.6, 9.6, 10.4};
+		if (MapStep < 4 && ShotTime > MapTimes[MapStep])
+		{
+			switch (MapStep++)
+			{
+			case 0: ShowMap(true); break;
+			case 1:
+				if (ShotMapClick.X >= 0 && MapScreen()) MapScreen()->TestClick(*this, ShotMapClick.X, ShotMapClick.Y);
+				if (ShotMapMove.X >= 0 && MapScreen()) MapScreen()->TestMove(*this, ShotMapMove.X, ShotMapMove.Y);
+				UE_LOG(LogTemp, Display, TEXT("SHIPSIM waypoint %d at %.0f,%.0f"), Session.bWaypoint, Session.Waypoint.x, Session.Waypoint.z);
+				break;
+			case 2: FScreenshotRequest::RequestScreenshot(FPaths::Combine(ShotDir, TEXT("map.png")), true, false); break;
+			default:
+				ShowMap(false);
+				if (MapScreen() && MapScreen()->Paints > 0)
+					UE_LOG(LogTemp, Display, TEXT("SHIPSIM map painting %.1f ms, %d times"), 1000 * MapScreen()->PaintSum / MapScreen()->Paints, MapScreen()->Paints);
+				break;
+			}
+		}
+		if (bMenuOpen) return;
+	}
+	// The menu's pages: a save first (the Career page shows it), a picture of
+	// each page, then another boat and the save loaded back.
+	if (bShotMenu)
+	{
+		static int32 MenuStep = 0;
+		static ss::Vec3 SavedPos;
+		const TCHAR* const Names[] = {TEXT("missions"), TEXT("career"), TEXT("weather"), TEXT("graphics"), TEXT("controls")};
+		if (MenuStep <= 11 && ShotTime > 8 + MenuStep * 0.8)
+		{
+			const int32 Step = MenuStep++;
+			if (Step == 0)
+			{
+				SavedPos = Session.Current().pos;
+				UE_LOG(LogTemp, Display, TEXT("SHIPSIM saved %d: %s at %.2f,%.2f,%.2f"), FShipSaves::Write(1, *this), UTF8_TO_TCHAR(Session.Current().def->name.c_str()),
+					SavedPos.x, SavedPos.y, SavedPos.z);
+				ShowMenu(true, 1);
+			}
+			else if (Step <= 8 && Step % 2 == 0) ShowMenu(true, Step / 2 + 1);
+			else if (Step <= 9) FScreenshotRequest::RequestScreenshot(FPaths::Combine(ShotDir, FString::Printf(TEXT("menu-%s.png"), Names[Step / 2])), true, false);
+			else if (Step == 10)
+			{
+				ShowMenu(false);
+				Session.Switch(0);
+				NewView();
+			}
+			else
+			{
+				LoadSlot(1);
+				const ss::Vessel& V = Session.Current();
+				UE_LOG(LogTemp, Display, TEXT("SHIPSIM loaded: %s at %.2f,%.2f,%.2f (off by %.3f m) | %s"), UTF8_TO_TCHAR(V.def->name.c_str()), V.pos.x, V.pos.y, V.pos.z,
+					(V.pos - SavedPos).Length(), *WeatherNote);
+			}
+		}
+		if (bMenuOpen) return;
+	}
+	DragTest();  // before the throttle is set below
+	const auto Shot = [this](const TCHAR* Name) {
+		FScreenshotRequest::RequestScreenshot(FPaths::Combine(ShotDir, Name), true, false);
+	};
+	ss::Vessel& V = Session.Current();
+	if (V.systems.cfg->telegraph)
+	{
+		// Ships take orders: half ahead, or slow astern.
+		const int Want = ShotThrottle > 0 ? 8 : 2;
+		if (V.systems.order != Want) V.systems.SetOrder(V, Want);
+	}
+	else V.throttleCmd = ShotThrottle;
+	// Frame rate, measured between the pictures (saving one stalls a frame).
+	if (ShotTime > 4 && ShotTime < 11.5)
+	{
+		FrameSum += GetWorld()->GetDeltaSeconds();
+		GpuSum += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
+		Frames++;
+	}
+	// Testing the sound: a prolonged blast part way through.
+	static bool bBlown = false;
+	if (!bBlown && ShotTime > 6 && SoundActor)
+	{
+		bBlown = true;
+		SoundActor->Signal(Session, {5});
+	}
+	// Testing the console: the clicks go in once it is up in the helm view.
+	if (!ShotClicks.IsEmpty() && ShotStep == 4 && ShotTime > 20.8 && Console())
+	{
+		TArray<FString> Names;
+		ShotClicks.ParseIntoArray(Names, TEXT(","));
+		for (const FString& Name : Names)
+		{
+			const bool bHit = Console()->Click(*this, Name);
+			const ss::Vessel& Now = Session.Current();
+			UE_LOG(LogTemp, Display, TEXT("SHIPSIM click %s %s | order %d throttle %.2f helm %.2f ap %d course %.0f chart %d range %d lights %d vhf %d dw %d low %d anchor %d"),
+				*Name, bHit ? TEXT("hit") : TEXT("MISSED"), Now.systems.order, Now.throttleCmd, Now.steerCmd, static_cast<int32>(Now.systems.ap.mode), Now.systems.ap.course,
+				Bridge.chart, Bridge.range, Session.bMyLights, Session.CurrentBoat().VhfChannel, Session.CurrentBoat().bDualWatch, Session.CurrentBoat().bLowPower,
+				static_cast<int32>(Now.systems.anchor.state));
+		}
+		ShotClicks.Reset();
+	}
+	// -ShipSeaFilm=<n>: n pictures of the chase view half a second apart from
+	// 12 s (film-0.png and on), to see the sea move, then quit.
+	static int32 Film = -1;
+	if (Film < 0)
+	{
+		Film = 0;
+		FParse::Value(FCommandLine::Get(), TEXT("ShipSeaFilm="), Film);
+	}
+	if (Film > 0)
+	{
+		static int32 Taken = 0;
+		if (Taken < Film && ShotTime >= 12 + Taken * 0.5)
+		{
+			Shot(*FString::Printf(TEXT("film-%d.png"), Taken));
+			if (++Taken == Film)
+			{
+				FTimerHandle Handle;
+				GetWorldTimerManager().SetTimer(Handle, [] { FPlatformMisc::RequestExit(false); }, 3.f, false);
+			}
+		}
+		return;
+	}
+	// -ShipTrafficWait=<s>: lie off the traffic ship that much longer before her picture (her trail grows).
+	static double Wait = -1;
+	if (Wait < 0)
+	{
+		Wait = 0;
+		FParse::Value(FCommandLine::Get(), TEXT("ShipTrafficWait="), Wait);
+	}
+	double Times[] = {12, 14, 17, 20, 22, 23, 29, 30, 33, 34, 36.5};
+	for (int32 I = 6; I < 11; I++) Times[I] += Wait;
+	if (ShotStep >= 11 || ShotTime < Times[ShotStep]) return;
+	switch (ShotStep++)
+	{
+	case 0: Shot(TEXT("chase.png")); break;
+	case 1: OrbitYaw = 2.5; bSnap = true; break;
+	case 2: Shot(TEXT("bow.png")); break;
+	case 3: CameraMode = EShipCamera::Helm; bSnap = true; break;
+	case 4: Shot(TEXT("helm.png")); break;
+	case 5: VisitShip(true); break;
+	case 6: Shot(TEXT("traffic.png")); break;
+	case 7: CameraMode = EShipCamera::Helm; MapZoom = 2; bSnap = true; break;
+	case 8: Shot(TEXT("traffic-helm.png")); break;
+	case 9: VisitShip(false); break;
+	case 10: Shot(TEXT("smallcraft.png")); break;
+	default: break;
+	}
+	if (ShotStep == 11 || (bQuick && ShotStep == 5))
+	{
+		if (Frames > 0 && FrameSum > 0)
+			UE_LOG(LogTemp, Display, TEXT("SHIPSIM %.1f frames a second, GPU %.1f ms a frame"), Frames / FrameSum, GpuSum / Frames);
+		if (Console() && Console()->Paints > 0)
+			UE_LOG(LogTemp, Display, TEXT("SHIPSIM console painting %.2f ms a frame, %d frames"), 1000 * Console()->PaintSum / Console()->Paints, Console()->Paints);
+		for (const AShipCockpit* Helm : Cockpits)
+			if (Helm && Helm->Paints > 0)
+				UE_LOG(LogTemp, Display, TEXT("SHIPSIM cockpit painting %.2f ms a frame, %d frames"), 1000 * Helm->PaintSum / Helm->Paints, Helm->Paints);
+		if (SoundActor) SoundActor->SaveTape();
+		FTimerHandle Handle;
+		GetWorldTimerManager().SetTimer(Handle, [] { FPlatformMisc::RequestExit(false); }, 3.f, false);
+	}
+}

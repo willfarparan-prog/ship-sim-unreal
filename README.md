@@ -1,0 +1,453 @@
+# Ship Sim (Unreal)
+
+The Unreal Engine 5.8 port of the browser simulator in `~/Desktop/ship-sim`.
+Miami to the Bahamas at true scale, five boats, and AI traffic that keeps the
+Rules of the Road.
+
+## Play
+
+- **Quickest:** double-click `Play.command`.
+- **In the editor:** open `ShipSim.uproject`, then press the green Play button
+  (Esc stops).
+
+| Key | Does | Gamepad |
+|---|---|---|
+| W / S | throttle (ships: telegraph orders) | triggers, d-pad up/down |
+| A / D | wheel | left stick |
+| X | centre the wheel | |
+| Z | all stop | B |
+| Q / E | bow thruster | LB / RB |
+| T, [ ] | autopilot (off, heading, NAV with a waypoint), course | X, d-pad left/right |
+| G, I, R | anchor, engines, right the boat | |
+| 1-5 | tug, tanker, container ship, speedboat, yacht | |
+| V | chase / helm / top view | Y |
+| Esc | the pause menu: map, missions, career and saves, weather, graphics, controls | |
+| M | the full-screen map (pauses the game) | Back (View) |
+| Shift+M, H | the small chart's range, key help | |
+| B | bridge console: show or hide it in this view | |
+| C, ; ' | console: radar or chart, scope range | |
+| , . K | wind down / up, sea state (these switch to fixed weather) | |
+| Y | weather: fixed, trade wind, cold front, squalls, sea fog | |
+| U, O | weather clock (real time, 10x, 60x, stopped), time of day | |
+| P | the jobs (tutorial, docking, towing): a briefing, the arrows for another job; again to leave it | Start |
+| Enter | take the helm, or try again after the result | A |
+| L | your navigation lights; on a job, the lines ashore or the towline | left-stick click (lines) |
+| N | traffic: off, light, normal, busy | |
+| Space | horn (hold) | A |
+| 6 7 8 9 | signals: one, two, three short blasts, one prolonged | |
+| - = 0 F | VHF channel down / up, channel 16, dual watch | |
+| J | sound volume: 25, 50, 75, 100 %, off (remembered) | |
+| drag, scroll | look, zoom | right stick |
+
+## Traffic
+
+Up to 6, 12 (the default) or 20 ships sail the lanes within 16 km of you:
+container ships, bulk carriers, tankers, cruise ships, coasters, yachts,
+sportfishers, sailing yachts and fishing boats. They keep the collision
+regulations toward each other and toward you, and sound their whistle signals
+(heard within about two miles, and shown as text). Top right: the ship that matters most,
+her closest point of approach, and what the rules ask of you. The chart shows
+each one with where she will be in six minutes.
+
+It is cheap by design: each ship is a point that thinks once a second, about
+0.002 ms of one processor core a frame for 20 of them, and the nine ship models
+are a few hundred triangles each.
+
+## Layout
+
+- `Source/ShipSim/SimCore` - the physics, plain C++ with no Unreal types.
+- `Source/ShipSim/Game` - sea, coast, boats, cameras, controls, instruments.
+- `Content/Data` - boats, coastline, depths, shipping lanes and traffic ship
+  models exported from the browser game.
+- `Tools/export` - the exporters (node); `bowwave.mjs` writes each hull's
+  sections (`Content/Data/bowwave.json`) and the bow-wave reference runs,
+  `tutorial.mjs` the tutorial's.
+- `Tools/parity` - `run.sh` checks the C++ physics against the browser's runs;
+  `smoke.sh` sails every boat headless; `tutorial.sh` checks the tutorial against
+  the browser's runs; `bowwave.sh` checks the water against the hulls, frame by
+  frame, against the browser's; `traffic.sh` checks the traffic does
+  exactly what the browser's does, and that nobody runs aground or collides;
+  `fftsea.sh` checks the sea (spectrum, FFT, what the boats read against what the
+  water draws); `wake.sh` checks the wake simulation (stable, V-shaped, churn
+  behind the screws, cost); `spray.sh` checks the spray and what it costs;
+  `weather.sh` checks the weather (wind, squalls, fog, forecasts, sun and moon)
+  against the browser's, from the same seeds; `lights.sh` checks which lamps
+  show from where, and the buoys' flashes; `sound.sh` checks the sound's pitches,
+  knocks and radio calls against the browser's, and its loudness band by band;
+  `bridge.sh` checks the console's radar, chart and dials against pictures drawn
+  by the browser, and their words; `cockpit.sh` draws and times every
+  wheelhouse screen; `map.sh` draws and times the full-screen map and checks
+  its clicks, panning, zoom and boat dragging; `dock.sh` checks the pier, fenders, mooring
+  lines and docking job against four runs of the browser's.
+- `Tools/unreal/setup.py` - rebuilds the boat meshes, materials and level
+  (`SHIPSIM_STEPS=ocean` rebuilds only the water material, `wakes` only the
+  bow-wave and trail materials).
+
+## Build
+
+Unreal builds the code when you open the project. From a terminal:
+
+    "<UE_5.8>/Engine/Build/BatchFiles/Mac/Build.sh" ShipSimEditor Mac Development -project="$PWD/ShipSim.uproject"
+
+Unreal 5.8.1 only accepts Xcode up to 26.9. This Mac has Xcode 27.2, so
+`Engine/Config/Apple/Apple_SDK.json` was changed (`MaxVersion` 27.9.0; the
+original is beside it as `Apple_SDK.json.orig`). An engine update may undo it.
+
+Drawing anything also needs Apple's Metal Toolchain, which Xcode 27 does not
+install by itself: `xcodebuild -downloadComponent MetalToolchain`.
+
+## Graphics
+
+The game caps itself at 60 frames a second and by default draws at 70%
+resolution and upscales, to go easy on a fanless MacBook Air. The pause menu's
+**Graphics** page sets it (`Game/ShipSettings`, kept in GameUserSettings.ini):
+Quality presets (low, medium, high, ultra) or custom, draw distance (2-30 km;
+farther land, buildings and traffic are not drawn), resolution (auto = 70%, or
+50/75/100%), shadows, AI traffic, sound volume, and switches for the wake
+simulation, bow waves, spray, see-through water, buildings and the small
+chart.
+
+### The sea
+
+Built on the browser's sea: a Tessendorf FFT ocean, three cascades of 256 x
+256 (tiles about 1 km, 185 m and 30 m across in a moderate sea, larger in a storm), a JONSWAP wind sea
+(peak 3.3, the North Sea's: the energy bunches round the peak, so the big waves
+come in sets, scaled back to the same height as the browser's) with directional
+spreading plus swell, choppy waves that lean and break, foam
+where the surface folds over and where it breaks (`SimCore/FftSea`, `WaveSea`).
+The surface is made on a worker thread twenty times a second (about 11% of one
+core) and the **boats float on those very numbers**: the water material draws
+the same snapshots, blended in time, so a hull and the wave under it agree
+(`Tools/parity/fftsea.sh` checks it). The textures are uploaded in half floats.
+
+**Shelter is fetch, not a smaller ocean** (`FftSpectrum::shelterCurve`). The
+shelter number at a spot stands for how much open water the wind has upwind of
+it. Where it is short (a harbour, a channel, behind a cay), JONSWAP's fetch laws
+give a young sea: the long waves are gone, but the short chop is as tall as, or
+taller than, out at sea, so a sheltered harbour in a blow gets short steep
+whitecapped chop rather than a small copy of the swell. The swell, from far off,
+just shrinks with the shelter. Each sea builds the table (33 steps of shelter,
+one curve a tile, a small part of the 8 ms a sea takes to build); the boats and the water shader read the same one.
+The browser still scales each tile in a straight line, so the two games' seas
+differ in sheltered water (open water is unchanged except for the peak).
+Testing flags: `-ShipPeak=1` (plain Pierson-Moskowitz, as the browser),
+`-ShipSeaFilm=<n>` (n chase pictures half a second apart from 12 s, then quit).
+
+### Wakes, prop wash and spray
+
+- **Your boat's wake** (`SimCore/WakeSim`) is the browser's iWave simulation: a
+  512 x 512 patch that follows your boat (360 m across for the small boats up to
+  1.7 km for the tankers), stepped 30 times a second on its own thread. The hull
+  pushes the water aside, so the Kelvin V and the transverse waves appear
+  without being drawn. The same waves lift and tilt the boats and the water
+  material, and a hard slam by the bow lays white water down. It costs about
+  5 ms a step, 30 steps a second: 15% of one core.
+- **Prop wash**: the screws beat a jet of bubbles into the water behind the
+  boat (in front of the propeller when you go astern), growing with throttle:
+  white churned water at the stern, a milky turquoise cloud that lasts half a
+  minute behind a big ship, a rough, boiling surface.
+- **Spray** (`SimCore/Spray`, `Game/ShipSpray`): drops thrown from the bow, from
+  slams, off the chines of the planing speedboat and, for it, a rooster tail;
+  drawn as streaks stretched along their motion. Cost: well under 0.1 ms a
+  frame and at most 2000 drops.
+- **Bow waves** (`SimCore/BowWave`, `Game/ShipWakes`): a strip of water down
+  each side of every boat near the camera, from the stem to the transom, rising
+  in a curl at the bow and against the hull, white where it breaks, streaming aft
+  with the flow, and falling back as she slows. It reads her hull from 33 sections
+  exported from the browser's models and matches the browser's to a tenth of a
+  millimetre (`Tools/parity/bowwave.sh`). Drawn with `M_BowWave`, which lights
+  it like the sea. Off on the Graphics page, or beyond about 900 m.
+- **Foam trails** (`SimCore/Ribbon`): a ribbon of foam behind each of your
+  boats and the four nearest traffic ships under way within 1.5 km, spreading and
+  fading over half a minute or so. Behind the boat you drive it takes over where
+  the wake simulation's patch ends. The trail is drawn a little toward the
+  camera (`M_Ribbon`), since the sea's mesh coarsens with distance and would
+  hide it.
+- **Hulls through the water** (`Game/ShipUnderwater`, the browser's
+  `water/underwater.js`): the sea is opaque, so each frame a scene capture draws
+  just the boats within about a mile, from the camera, into a half-size picture
+  with their depth; the water material looks up what lies behind each water
+  pixel and lets the hull show through, bent a little by the waves and losing
+  red first, then green and blue, as the sea bed does. A keel shows metres down
+  on the Bahamas banks and is gone within a metre or two in murky water. From
+  above, a flared hull hides most of its own underbody. "See-through water" on
+  the Graphics page turns it off; its cost is within the run-to-run noise of
+  the frame times.
+- Testing flags: `-ShipUnderwater=0` (no see-through water), `-ShipUnderDebug`
+  (paints the water red where a hull is in the picture, yellow where it lies
+  below that water), `-ShipBowWaves=0` (no bow waves, to compare),
+  `-ShipTrafficWait=<s>` (lie off the traffic ship that much longer before its
+  picture) and `-ShipVisitPitch=<radians>` (look down on her from higher).
+  With the bow waves and trails, a full picture run held 60 frames a second at
+  11.9 ms of GPU a frame.
+
+Measured on this MacBook Air (M5) with `-ShipShots`: 60 frames a second held with
+every boat at speed and astern, GPU 12-14 ms a frame at the 70% render scale,
+so there is not a lot of headroom. Weather stays in that range: about 11.5 ms in
+fog and 12-14 ms otherwise. Repeat runs differ by half a millisecond or more, so
+that figure cannot show small costs. If it warms up, lower `r.ScreenPercentage`
+in `AShipGameMode::BeginPlay`.
+
+To look at it without playing: `-ShipShots=<folder>` (pictures, then quits),
+with `-ShipBoat=1..5`, `-ShipSea=0..3`, `-ShipThrottle=-1..1` (ships take a
+telegraph order: half ahead or slow astern).
+
+### Weather, fog and the time of day
+
+`SimCore/Weather` is the browser's `sim/weather.js`, number for number (it
+keeps the same random numbers in the same order, so a seed gives the same day:
+`Tools/parity/weather.sh` replays six seeded days against the browser's). Four
+stories: **trade wind**, **cold front** (the wind backs and freshens, a squall
+line comes through about five hours in, then it veers north-west and blows),
+**squalls**, **sea fog**. Each shapes the wind and its direction, cloud, swell,
+haze, fog and showers over the hours, with a slow random wander of the wind, the
+trade wind's afternoon freshening, rain and squall cells that drift down on you
+with a gust front ahead of them, and fog banks that drift with the wind.
+
+- **The boats** feel the wind where they are at once (a squall's gust front
+  pushes them and whitens the crests); **the waves** follow the wind averaged over a
+  quarter of an hour. The FFT sea is rebuilt in small steps, at most every 20
+  seconds (about one frame's work on the game thread each time), at a tile size
+  that stays put for the day, so the waves grow rather than jump.
+- **The traffic** sees the visibility: under two miles the ships slow to a
+  safe speed, sound Rule 35 fog signals and treat each other by Rule 19. A fog
+  signal from a ship you cannot see shows as text with its bearing.
+- **Drawing** (`Game/ShipWeather`): the fog is the level's exponential height
+  fog, its density set from the visibility (contrast falls to 5% at the
+  visibility) and its depth from whether it is fog or rain; white by day, dark at
+  night. The sun and moon move with the hour (the browser's path: the sun 65
+  degrees up at noon, the moon about nine hours behind it); the sky atmosphere
+  does the sunset, a second atmosphere light is the moon, and the exposure
+  opens up a little at night and by up to 3 stops at dusk and dawn (a fixed
+  exposure would draw the real twilight sky black; `-ShipTwilight=` tunes it).
+  Stars come out at night; rain falls past the lens in three
+  layers of streaks, leaning with the wind; each squall cell has a grey
+  curtain of rain you can watch coming. All of it is a few draws and a few
+  hundred shader operations a pixel, and none of it costs the processor anything
+  worth measuring.
+- **Clouds are switched off** for now, to spare the MacBook Air (measured on and
+  off in the chase view, the difference was too small to see: under about half a
+  millisecond). On a faster computer, or to try them, set `Clouds=True` under
+  `[ShipSim]` in `Config/DefaultGame.ini`: a procedural layer 2 km up that
+  drifts with the wind and thickens with the cover. With them off the weather is
+  unchanged (cloud cover still dims the sun and hides the stars); only the
+  drawn clouds are gone.
+- **Keys**: Y changes the story (fixed weather, then each story), U the
+  clock (real time, 10x, 60x, stopped), O jumps to dawn, morning, afternoon,
+  dusk or night. K and , . go back to fixed weather and the sea states. The
+  panel shows the time, the wind where you are, the visibility and the
+  conditions.
+- Testing flags: `-ShipWeather=0..4` (fixed, trades, front, squalls, fog),
+  `-ShipHour=`, `-ShipClock=` (weather seconds a second), `-ShipSkip=` (hours
+  the day runs before the start), `-ShipWeatherSeed=`, `-ShipStorm=<metres east>`
+  (a squall cell there), `-ShipQuick` (only the first pictures). Giving
+  `-ShipSea=` and no `-ShipWeather=` keeps fixed weather.
+
+### Navigation lights
+
+After dark (and in thick weather) lights come on (`SimCore/NavLights`, the
+browser's rules; `Game/ShipLights` draws them). A light is a glow a few pixels
+across at any distance, fading with its range and with fog or rain.
+
+- **Arcs, Rule 21**: masthead light 112.5 degrees either side of ahead, green
+  and red sidelights from ahead to abaft the beam on their own sides, sternlight
+  over the rest. At anchor, white lights only. A trawler shows green over white.
+- **Your boats**: L switches yours (the game reminds you at nightfall); the
+  others' crews light up at dusk. From your own helm you don't see your own.
+- **Traffic**: every ship, out to about 6 miles on a clear night.
+- **Buoys**: red and green flash every 4 s, yellow likewise, the safe-water mark
+  Morse A; they light at dusk or when visibility drops under 1500 m.
+- Both games carry the same lamps: the tug and yacht have sternlights and the
+  speedboat an all-round white on a staff (an `'allround'` arc).
+- The little lamp fittings on your boats and the buoys light and go dark with
+  them. Night with busy traffic holds 60 frames a second.
+- Testing flag: `-ShipDark` starts with your own lights off.
+
+### Sound
+
+All of it is synthesised as it plays, with no recordings (`SimCore/SoundSim`, the
+browser's `audio/sound.js`, `audio/radio.js` and horn; `Game/ShipSound` plays
+it).
+
+- **Your boat**: engines that follow each shaft's revs (a slow ship's main engine
+  thumps under the generators' hum), water along the hull, the apparent wind,
+  slams in a seaway, a crunch on contact and a scrape over the bottom. From the
+  helm view the outside is muffled; from outside it fades with distance.
+- **Horns**: yours at its own pitch (Space, or 6-9 for the signals), and the
+  whistle of any ship within two miles, including fog signals.
+- **VHF**: other stations come on from time to time, as static and a babble with
+  the words on screen. A ship signalling you also calls on 13. WX1 shows the
+  weather report.
+- One difference from the browser: the volume key turns the horns down too.
+- To listen without playing: `Tools/parity/sound.sh <folder>` writes five .wav
+  files. Testing flags: `-ShipSoundDump=<file.wav>` records the game,
+  `-ShipVhf=<n>` starts on a channel (0 is 16, 9 is WX1).
+- No rain sound: the browser has none either.
+
+### Bridge console
+
+Along the bottom in the helm view (`SimCore/Bridge`, the browser's
+`ui/bridge.js`, painted by `SimCore/Draw2D`; `Game/ShipConsole` lays it out and
+takes the mouse). Press B for it in the chase or top view, or to hide it.
+
+- **Panels**: engine telegraph or throttle lever with RPM and fuel; rudder, drive
+  or azimuth indicator with the wheel, helm orders, bow thruster and autopilot;
+  gyro compass and rate of turn; radar (head up) or chart (north up) with the
+  target that matters and its closest approach; speed, position, depth trace and
+  wind; lights, anchor, horn signals, VHF and alarms.
+- **Mouse**: everything on it can be clicked; drag the wheel and the lever.
+- **Radar**: land, buoys, ships with six-minute course lines, sea clutter in a
+  bigger sea, and squalls as speckle.
+- While it is up the small chart and the key list are hidden, as in the browser.
+- The scope and the dials are repainted in turn, about 30 times a second each,
+  for under 1 ms a frame; 60 frames a second held.
+- In fog, the traffic panel and the console now say that nobody stands on for a
+  ship out of sight (Rule 19).
+- Testing flags: `-ShipChart`, `-ShipRange=0..6`, `-ShipClick=<names>` (presses
+  those buttons), `-ShipDrag=Lever|Wheel`. After changing the browser's console,
+  redo the reference pictures with `Tools/export/bridge.mjs`.
+
+### Wheelhouse instruments
+
+Every boat's helm, as the browser's `src/cockpit` builds it (`Game/ShipCockpit`).
+The consoles and housings come over as one model (`SM_cockpit_<boat>`) and the
+moving parts as their own (`SM_cockpit_<boat>_p<n>`): the wheel turns with the
+helm, telegraph and throttle levers follow their orders, the bow thruster lever
+and the tug's azimuth heads swing and tilt. The helm view sits at the eye and
+looks down at the angle each layout was built for.
+
+- **Screens**: radar, ECDIS, conning page, echo sounder, engine pages, rudder,
+  rate of turn, RPM, speed, gyro, wind and clock repeaters, autopilot, VHF,
+  alarm tiles, the telegraph plate, the tug's azimuth indicators, the go-fast's
+  white gauges and switch panel, and the overhead LED repeaters. The faces are
+  drawn by `SimCore/CockpitFaces` (the browser's `cockpit/draw.js`, line for line)
+  and lettered with Unreal's Roboto and DroidSansMono on a render target per
+  screen. The radar and chart screens show the console's own radar and chart.
+- Each screen repaints at its own rate (the radar 12 times a second, the chart 3),
+  ten at most a frame and slower outside the helm view. Painting costs 3-4.5 ms
+  on the frames that paint and 60 frames a second held on every boat. Only the
+  boat you drive keeps her screens lit.
+- By night the displays dim and switch to their night colours, as in the browser;
+  `M_Screen` is unlit and follows the exposure so they do not flare.
+- The console stays up over the lower screens in the helm view, as in the
+  browser: press B to see the whole helm.
+- To bring a changed layout over: run `node Tools/export/receive.mjs`; in a page
+  of the browser game's dev server run
+  `await import('http://127.0.0.1:4399/cockpit-page.js?'+Date.now())`; then run
+  `Tools/unreal/setup.py` with `SHIPSIM_STEPS=cockpits`. `Tools/parity/cockpit.sh
+  <folder>` draws every face on its own, timed, as pictures.
+
+### The pause menu
+
+**Esc** pauses the game, its sound too, and opens the browser's pause menu
+(`Game/ShipMenu`) on the page you last had: **Map**, **Missions** (each job's
+boat, where, a blurb, your best and its stars, or what unlocks it; Briefing
+starts it, and Abandon leaves the one you are on), **Career** (below),
+**Weather** (now and the forecast; changing or fixed, the clock, the start
+time, the four weather stories; Start this weather), **Graphics** (above) and
+**Controls** (keys and the gamepad). Esc again, or Resume, goes back to the
+water. Testing flag: `-ShipMenuPages` pictures every page and saves and
+reloads slot 1.
+
+### Tutorial, career and saves
+
+- **The tutorial** (`SimCore/TutorialMission`), "First time at the helm": the
+  go-fast off Miami Beach in a light breeze, one thing at a time: open the
+  throttle, steer for the sea buoy, change the view, open her up to 20 kt, run
+  in between the channel buoys (red right returning), slow down before the
+  jetties, stop. Each step names the key and the gamepad control. It is the
+  first job P offers. `Tools/parity/tutorial.sh` checks it against the
+  browser's runs.
+- **Career** (`Game/ShipCareer`): you start with the go-fast and earn the fleet:
+  the tutorial earns the tug, the tow earns the superyacht, the docking earns
+  the tanker, and 5 stars in all earn the container ship. Locked boats say what
+  unlocks them. Free play (Career page) unlocks every boat without touching your
+  progress. Reset career takes two clicks.
+- **Saves** (`Game/ShipSaves`): three slots on the Career page. A save keeps
+  every boat where she is and how she is moving, her engines, fuel, anchor,
+  autopilot, lights and radio, the boat you drive, the view and the waypoint
+  (not during a job; the weather isn't kept). Written as JSON to
+  `Saved/SaveGames/ShipSim-1..3.json`.
+- Picture runs (`-ShipShots=`) neither read nor write your progress, settings
+  or saves (they use `ShipSimTest-N.json`) and sail in free play;
+  `-ShipCareer` gives them a fresh career. `-ShipJob=tut|tutbrief` starts the
+  tutorial.
+
+### The map
+
+**M** (or the pad's View button, or the Map tab of the pause menu) opens the
+browser's pause-menu map over the whole chart, Miami to the Exumas, and the
+game stands still until M or Esc again (or Resume).
+
+- Drag to pan; the wheel or + / - zoom (about the pointer). The tools along the
+  top: zoom, centre on your boat, the whole map, clear the waypoint.
+- **Click to set a waypoint** (click it again to clear it). The NAV autopilot
+  steers for it, allowing for the current and wind, and says when it is reached:
+  T steps off, heading, NAV; the console's NAV button takes it too. It shows as a
+  pink diamond and dashed line on the map, on the small chart (on its rim when
+  off it) and on the console and wheelhouse charts, and as range, bearing and
+  ETA on the HUD and the console's nav rows.
+- **Drag a boat to move it**, and the white handle on your bow to turn her: she
+  is put down stopped, in the nearest clear water. Not during a job.
+- Position, range and bearing from your boat under the pointer, a graticule
+  every half degree, the places' names and a scale bar.
+- `SimCore/ChartMap` draws it (the same code draws the console's chart);
+  `Game/ShipMap` lays out the page and takes the mouse. It is painted on the
+  CPU only when it changes: about 9 ms at 1600 x 1000.
+- Testing flags: `-ShipMap` (opens it at 8 s for `map.png`),
+  `-ShipMapClick=U,V`, `-ShipMapMove=U,V` (0..1 across the map) and
+  `-ShipWaypoint=X,Z` (metres), with `-ShipShots=`.
+
+### Docking
+
+**Alongside at Miami Beach Marina**, the browser's docking job: press **P**. You
+are put in the superyacht 530 m off the marina's T-head with 12 knots blowing off
+the berth; lay her starboard side to between the white marks, press L with her on
+the fenders and stopped, and hold her while the crew heave the four lines tight.
+Q / E is the bow thruster.
+
+- **The pier** is solid, on piles, with fenders that give and then push back,
+  bollards, berth marks and a dredged basin off its face (`SimCore/Pier`,
+  `Fenders`; `Game/ShipPier` draws it). It exists only while the job does.
+- **Mooring lines** stretch, are hauled by the crew's capstans, turn from white
+  to amber to red as the load climbs, and part (`SimCore/Lines`).
+- **Judged** on berthing speed, hard contact, time (par 5:00, limit 20 min),
+  lying on the marks, and the fenders and lines. Over 0.75 m/s onto the fenders,
+  or a knock over 1 m/s on anything solid, fails it. Your best mark is
+  remembered.
+- During the job the boat, the weather (a moderate sea) and R are locked; P twice
+  leaves it, and the weather you had comes back. The berth is marked on both
+  charts.
+- Testing flags: `-ShipJob=brief|run|dock|ram|walk` and
+  `-ShipKeys="P@2,Enter@4"` (key names and seconds), with `-ShipShots=`.
+
+### Towing
+
+**Dead ship off Bal Harbour**, the browser's towing job: press **P**, then an
+arrow key on the briefing. The container ship (220 m, 66,000 t) has lost her
+engine two miles off Bal Harbour and is drifting toward the shoals in 22 knots
+from the east; you have the harbour tug, 70 t of bollard pull.
+
+- Come up under her bow, stern to her, match her drift, and press **L** with
+  your hook within 40 m of her bow: the towline is passed and paid out to 110 m.
+- Tow her to the anchorage (the yellow ring on the charts, with yellow buoys
+  round it). Inside it at under 2 kt she lets go her anchor; ease off while it
+  brings her up, then **L** again to slip the tow.
+- **The towline** is nylon: it stretches, snatches and parts past its breaking
+  load (about 200 t). You have one spare. Let it get round abeam while you go
+  ahead and it girts the tug: heeled hard over, and past 60 degrees rolled.
+- **Fails** on grounding her (inside the 12 m line), a holed tug (over 1.5 m/s
+  of contact), a girted tug, a parted line with no spare, or the time limit
+  (40 min). Judged on time (par 18 min), the towline's peak load, contact, the
+  tug's heel, how near the centre she anchors and the water kept under her keel.
+- She shows not-under-command lights and your tug the towing lights; the
+  traffic gives way accordingly. The HUD's traffic panel leaves her out while
+  the job runs, since she is the work in hand.
+- `SimCore/TowMission`; `Tools/parity/tow.sh` checks it against the browser's
+  runs. Testing flags: `-ShipJob=towbrief|tow|towline|towdone`.
+
+## Not ported yet
+
+Nothing: everything in the browser game is ported. As in the browser, traffic
+ships have foam trails but no bow-wave strips, and only your five boats show
+through the water.
