@@ -171,9 +171,12 @@ float facing = dot(n, V);
 if (facing < 0.03) n = normalize(n + V * (0.03 - facing));
 
 float3 r = reflect(-V, n);
-Reflection = normalize(float3(r.xy, abs(r.z) + 0.015));
 // What the pixel can no longer resolve blurs the reflection instead.
 Roughness = saturate(0.06 + 0.35 * saturate(footprint / 12) + 0.004 * Wind * saturate(footprint));
+// The sky light's lower half is black, so the blur is held back (SkyRough) and
+// a rough sea looks a little higher up the sky, as its tilted facets do.
+SkyRough = min(Roughness, WaterTune.x);
+Reflection = normalize(float3(r.xy, abs(r.z) + 0.015 + WaterTune.y * Roughness * Roughness));
 
 // --- Crests breaking now, and a moment ago ---
 float4 sq = float4(Jn, 2, 2, 2);

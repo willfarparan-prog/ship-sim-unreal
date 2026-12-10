@@ -441,6 +441,21 @@ void AShipOcean::Show(ss::WaveSea& Sea, double X, double Z, double Shelter, cons
 	Material->SetScalarParameterValue(TEXT("SimTime"), static_cast<float>(FMath::Fmod(Sea.time, 3600.0)));
 	Material->SetScalarParameterValue(TEXT("Wind"), static_cast<float>(Sea.windKts));
 	Material->SetScalarParameterValue(TEXT("SigHeight"), static_cast<float>(Spec->sigHeight));
+	static const int32 WaterDebug = [] { int32 V = 0; FParse::Value(FCommandLine::Get(), TEXT("ShipWaterDebug="), V); return V; }();
+	Material->SetScalarParameterValue(TEXT("WaterDebug"), static_cast<float>(WaterDebug));
+	// Testing: -ShipWaterTune=blur,lift,colour,reflection tries other water (M_Ocean's WaterTune).
+	static const TArray<float> Tune = [] {
+		TArray<float> Out;
+		FString Text;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ShipWaterTune="), Text, false))
+		{
+			TArray<FString> Parts;
+			Text.ParseIntoArray(Parts, TEXT(","));
+			for (const FString& Part : Parts) Out.Add(FCString::Atof(*Part));
+		}
+		return Out;
+	}();
+	if (Tune.Num() == 4) Material->SetVectorParameterValue(TEXT("WaterTune"), FLinearColor(Tune[0], Tune[1], Tune[2], Tune[3]));
 	Material->SetVectorParameterValue(TEXT("JParts"), FLinearColor(Spec->jPart[0], Spec->jPart[1], Spec->sigmaJ, 0));
 	// Whitecaps cover about 3.84e-6 U^3.41 of the sea (Monahan and O'Muircheartaigh); a
 	// crest breaks where the surface is squeezed that far into the tail (J low).

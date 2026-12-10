@@ -503,6 +503,9 @@ def ocean_material():
     sig_height = scalar("SigHeight", 1.5)
     under_on = scalar("UnderOn", 0.0)
     under_gain = scalar("UnderGain", 1.0)
+    water_debug = scalar("WaterDebug", 0.0)
+    # Sky blur cap, lift of the reflection with roughness, water colour and reflection strength.
+    water_tune = vector("WaterTune", (0.14, 0.45, 0.85, 1.4))
     # Matches the level's sun (setup of the level, below).
     sun = vector("SunDirection", (-0.469, -0.611, 0.637, 0.0))
     sun_colour = vector("SunColour", (2.5, 2.3, 2.05, 0.0))
@@ -521,13 +524,13 @@ def ocean_material():
         ("P", metres), ("V", view), ("Shore", shore), ("ShoreBox", shore_box), ("Origin", origin), ("Shelter", shelter),
         ("SimTime", time), ("Wind", wind), ("WindDir", wind_dir), ("TileSize", tile_size), ("TileOff01", tile_off01),
         ("TileOff2", tile_off2), ("ShelterCurve", shelter_curve), ("SeaBlend", blend), ("Wake", wake), ("WakeBox", wake_box),
-        ("WakeAnchor", wake_anchor), ("BoilScale", boil), ("FoamP", foam_p), ("FoamBox", foam_box), ("JParts", j_parts),
+        ("WakeAnchor", wake_anchor), ("BoilScale", boil), ("FoamP", foam_p), ("FoamBox", foam_box), ("JParts", j_parts), ("WaterTune", water_tune),
         ("Hist0", history[0]), ("Hist1", history[1]), ("Hist2", history[2])] + tiles("X") + tiles("D"),
-        f3, [("Reflection", f3), ("Roughness", f1), ("Squeeze", f4), ("WakeData", f4), ("WakePos", f2), ("Height", f1)])
+        f3, [("Reflection", f3), ("Roughness", f1), ("SkyRough", f1), ("Squeeze", f4), ("WakeData", f4), ("WakePos", f2), ("Height", f1)])
 
     sky = node(material, unreal.MaterialExpressionSkyLightEnvMapSample, -300, 200)
     link(normal, sky, "Direction", "Reflection")
-    link(normal, sky, "Roughness", "Roughness")
+    link(normal, sky, "Roughness", "SkyRough")
     up = node(material, unreal.MaterialExpressionConstant3Vector, -500, 450, constant=unreal.LinearColor(0, 0, 1, 0))
     full = node(material, unreal.MaterialExpressionConstant, -500, 550, r=1.0)
     ambient = node(material, unreal.MaterialExpressionSkyLightEnvMapSample, -300, 450)
@@ -543,7 +546,7 @@ def ocean_material():
         ("Shore", shore), ("ShoreBox", shore_box), ("Origin", origin), ("SunDirection", sun), ("SunColour", sun_colour),
         ("FoamP", foam_p), ("FoamTau", foam_tau), ("WindDir", wind_dir), ("SigHeight", sig_height), ("SimTime", time),
         ("Under", under), ("UnderOn", under_on), ("UnderGain", under_gain), ("ScreenUV", (screen, "ViewportUV")), ("PixelZ", pixel_z),
-        ("FoamMap", foam_map), ("FoamDetail", foam_detail), ("FoamBox", foam_box)], f3)
+        ("FoamMap", foam_map), ("FoamDetail", foam_detail), ("FoamBox", foam_box), ("WaterDebug", water_debug), ("WaterTune", water_tune)], f3)
     mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
     mel.recompile_material(material)

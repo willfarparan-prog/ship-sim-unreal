@@ -65,8 +65,9 @@ float wakeFoam = WakeData.x, aer = WakeData.y, boil = WakeData.z, boilCentre = W
 float2 wp = WakePos;
 
 // Inside the water: deep blue, greener where light passes through the crests.
-float3 deep = lerp(float3(0.006, 0.030, 0.055), float3(0.008, 0.045, 0.045), murk);
-float3 scatter = lerp(float3(0.012, 0.13, 0.12), float3(0.02, 0.14, 0.10), murk);
+// Deep water sends back very little, mostly blue; the bay's silt, more and greener.
+float3 deep = lerp(float3(0.004, 0.016, 0.034), float3(0.012, 0.034, 0.032), murk) * WaterTune.z;
+float3 scatter = lerp(float3(0.012, 0.080, 0.095), float3(0.032, 0.105, 0.078), murk) * WaterTune.z;
 float toSun = saturate(dot(-V.xy, L.xy) * 0.5 + 0.5);
 float crest = saturate((1 - N.z) * 6) * toSun * toSun;
 float3 body = lerp(deep, scatter, saturate(0.12 + 0.55 * crest + 0.2 * NdV * NdV)) * light;
@@ -128,7 +129,16 @@ if (cloudIn > 0.003)
 	body = lerp(body, bubbleCol, cloud * 0.75);
 }
 
-float3 colour = lerp(body, Sky, fresnel);
+// The sky off the top of the water. A face that would reflect downward, or
+// barely above the flat, reflects the next wave instead of the sky: darker,
+// which is what draws the waves' shapes. Far off this averages out.
+float rz = 2 * dot(N, V) * N.z - V.z;
+float seen = lerp(smoothstep(-0.06, 0.18, rz), 1, saturate(fw / 5));
+float3 offSea = deep * light * 1.5 + Sky * 0.22;
+float3 colour = lerp(body, lerp(offSea, Sky * WaterTune.w, seen), fresnel);
+// Testing (-ShipWaterDebug=n): 1 the sky reflection alone, 2 the water's own colour, 3 the Fresnel weight, 4 the roughness.
+if (WaterDebug > 0.5)
+	return WaterDebug < 1.5 ? Sky : (WaterDebug < 2.5 ? body : (WaterDebug < 3.5 ? fresnel.xxx : Roughness.xxx));
 
 // The sun's glitter.
 float3 H = normalize(L + V);

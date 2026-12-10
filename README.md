@@ -145,6 +145,15 @@ differ in sheltered water (open water is unchanged except for the peak).
 Testing flags: `-ShipPeak=1` (plain Pierson-Moskowitz, as the browser),
 `-ShipSeaFilm=<n>` (n chase pictures half a second apart from 12 s, then quit).
 
+**Water colour** (`ocean_colour.hlsl`). The water is mostly what it reflects:
+deep water sends back very little (dark blue; the bay's silt, greener), and the
+sky light's reflection does the rest, by Fresnel. A face that would reflect
+downward or barely above the flat reflects the next wave instead of the sky,
+which is what draws the waves' shapes. The reflection's blur is capped and
+lifted with roughness, because the sky light's lower half is black and distant
+water went dark. Testing flags: `-ShipWaterDebug=n` (1 reflection, 2 water
+colour, 3 Fresnel, 4 roughness), `-ShipWaterTune=blur,lift,colour,reflection`.
+
 **Foam** (`Tools/unreal/foam_accum.hlsl`, `M_FoamAccum`, `AShipOcean::StepFoam`).
 A crest breaks where the Jacobian of the waves' sideways motion (J, tiles 0 and
 1) falls below a threshold set by the wind: Monahan's whitecap cover, about 5%
