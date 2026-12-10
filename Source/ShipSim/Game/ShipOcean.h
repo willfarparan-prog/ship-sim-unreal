@@ -81,6 +81,9 @@ private:
 	/** Bubbles, lumps, streaks and speckle (SimCore/FoamDetail). */
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2DDynamic> DetailTexture;
+	/** The small waves (SimCore/RippleDetail). */
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2DDynamic> RippleTexture;
 	int32 FoamFront = 0;
 	bool bFoamLive = false;
 	double FoamX = 0, FoamZ = 0, FoamTime = 0;

@@ -1,6 +1,7 @@
 #include "ShipOcean.h"
 
 #include "FoamDetail.h"
+#include "RippleDetail.h"
 #include "ShipData.h"
 
 #include "Engine/Texture2D.h"
@@ -215,6 +216,16 @@ void AShipOcean::Build()
 		for (int32 M = 0; M < Mips; M++) Spans.Add({(*Levels)[M].data(), FMath::Max(ss::kFoamDetailN >> M, 1), FMath::Max(ss::kFoamDetailN >> M, 1)});
 		UploadLevels(DetailTexture, MoveTemp(Spans), Levels);
 		Material->SetTextureParameterValue(TEXT("FoamDetail"), DetailTexture);
+	}
+	// The small waves, made once.
+	{
+		const auto Levels = std::make_shared<const std::vector<std::vector<uint16_t>>>(ss::MakeRippleDetail(ss::kRippleN));
+		const int32 Mips = static_cast<int32>(Levels->size());
+		RippleTexture = MakeDynamic(ss::kRippleN, ss::kRippleN, Mips, false);
+		TArray<FMipSpan> Spans;
+		for (int32 M = 0; M < Mips; M++) Spans.Add({(*Levels)[M].data(), FMath::Max(ss::kRippleN >> M, 1), FMath::Max(ss::kRippleN >> M, 1)});
+		UploadLevels(RippleTexture, MoveTemp(Spans), Levels);
+		Material->SetTextureParameterValue(TEXT("Ripple"), RippleTexture);
 	}
 	// The foam map and the material that steps it.
 	if (UMaterialInterface* Accum = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_FoamAccum.M_FoamAccum")))
@@ -441,6 +452,9 @@ void AShipOcean::Show(ss::WaveSea& Sea, double X, double Z, double Shelter, cons
 	Material->SetScalarParameterValue(TEXT("SimTime"), static_cast<float>(FMath::Fmod(Sea.time, 3600.0)));
 	Material->SetScalarParameterValue(TEXT("Wind"), static_cast<float>(Sea.windKts));
 	Material->SetScalarParameterValue(TEXT("SigHeight"), static_cast<float>(Spec->sigHeight));
+	// Testing: -ShipRipples=<gain> (0 none, 1 as made).
+	static const float RippleGain = [] { float V = 1.3f; FParse::Value(FCommandLine::Get(), TEXT("ShipRipples="), V); return V; }();
+	Material->SetScalarParameterValue(TEXT("RippleGain"), RippleGain);
 	static const int32 WaterDebug = [] { int32 V = 0; FParse::Value(FCommandLine::Get(), TEXT("ShipWaterDebug="), V); return V; }();
 	Material->SetScalarParameterValue(TEXT("WaterDebug"), static_cast<float>(WaterDebug));
 	// Testing: -ShipWaterTune=blur,lift,colour,reflection tries other water (M_Ocean's WaterTune).

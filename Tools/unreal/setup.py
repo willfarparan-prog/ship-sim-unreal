@@ -482,6 +482,8 @@ def ocean_material():
     shelter_curve = texture("ShelterCurve", clamp)  # each tile's share of the waves against shelter
     foam_map = texture("FoamMap", clamp)  # the foam remembered round the camera (M_FoamAccum)
     foam_detail = texture("FoamDetail", wrap)  # bubbles, lumps, streaks, speckle (SimCore/FoamDetail)
+    ripple = texture("Ripple", wrap)  # the small waves (SimCore/RippleDetail)
+    ripple_gain = scalar("RippleGain", 1.3)
     foam_box = vector("FoamBox", (0.0, 0.0, 1024.0, 0.0))
     j_parts = vector("JParts", (0.01, 0.01, 0.14, 0.0))  # tiles 0 and 1's shares of sigmaJ squared, and sigmaJ
     depth_box = vector("DepthBox", (0.0, 0.0, 1.0, 1.0))
@@ -524,7 +526,7 @@ def ocean_material():
         ("P", metres), ("V", view), ("Shore", shore), ("ShoreBox", shore_box), ("Origin", origin), ("Shelter", shelter),
         ("SimTime", time), ("Wind", wind), ("WindDir", wind_dir), ("TileSize", tile_size), ("TileOff01", tile_off01),
         ("TileOff2", tile_off2), ("ShelterCurve", shelter_curve), ("SeaBlend", blend), ("Wake", wake), ("WakeBox", wake_box),
-        ("WakeAnchor", wake_anchor), ("BoilScale", boil), ("FoamP", foam_p), ("FoamBox", foam_box), ("JParts", j_parts), ("WaterTune", water_tune),
+        ("WakeAnchor", wake_anchor), ("BoilScale", boil), ("FoamP", foam_p), ("FoamBox", foam_box), ("JParts", j_parts), ("WaterTune", water_tune), ("Ripple", ripple), ("RippleGain", ripple_gain),
         ("Hist0", history[0]), ("Hist1", history[1]), ("Hist2", history[2])] + tiles("X") + tiles("D"),
         f3, [("Reflection", f3), ("Roughness", f1), ("SkyRough", f1), ("Squeeze", f4), ("WakeData", f4), ("WakePos", f2), ("Height", f1)])
 

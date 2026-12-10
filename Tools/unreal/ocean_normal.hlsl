@@ -133,22 +133,36 @@ if (WakeBox.z > 0)
 float slick = smoothstep(0.02, 0.5, boil + 0.5 * aer);
 
 // --- Ripples, finer than the smallest tile ---
-// Wave numbers are whole multiples of 2 pi / 1024 m so the wrapped position
-// never shows a seam.
-float2 u = float2(P.x - Origin.w, P.y + Origin.z);
+// A repeating square of small waves (Ripple: slopes and slope squared, from
+// SimCore/RippleDetail) laid four times: two sizes, each turned either side of
+// the wind and sliding its own way, so they cross and never look still. The
+// turning and sliding use whole numbers, so the wrapped position and clock
+// never show a seam. Far off the mips smooth the slopes away, and what they
+// lose blurs the reflection instead.
+float2 u = float2(P.x - Origin.w, P.y + Origin.z); // metres, Unreal axes
 float windAngle = atan2(WindDir.y, WindDir.x);
-float rms = (0.03 + 0.0025 * min(Wind, 35)) * lerp(0.45, 1, amp) * (1 - 0.75 * slick);
+// Slope variance in ripples: Cox and Munk's for the wind (m/s), less what the
+// FFT tiles carry already; less where sheltered, nearly flat where churned.
+float mss = (0.003 + 0.00512 * min(Wind, 35) * 0.514) * 0.6 * lerp(0.45, 1, amp) * (1 - 0.75 * slick);
+float perLayer = sqrt(mss / 8) * RippleGain;  // each component of each of the four
 float2 rip = 0;
-for (int j = 0; j < 8; j++)
+float lost = 0;
+for (int j = 0; j < 4; j++)
 {
-	float length_ = 0.12 * pow(1.3, j);
-	float angle = windAngle + sin(j * 12.9898) * 1.4;
-	float2 k = round(float2(cos(angle), sin(angle)) * (6.2831853 / length_) / (6.2831853 / 1024.0)) * (6.2831853 / 1024.0);
-	float km = length(k);
-	float fade = saturate(6.2831853 / km / footprint * 0.4 - 0.6);
-	if (fade <= 0) continue;
-	float om = round(sqrt(9.81 * km) * 3600 / 6.2831853) * 6.2831853 / 3600;
-	rip += (k / km) * cos(dot(k, u) - om * SimTime + j * 2.4) * rms * 0.5 * fade;
+	// Tile about 11 m (j 0, 1) or 3.1 m (j 2, 3) across.
+	float across = j < 2 ? 11.0 : 3.1;
+	float angle = windAngle + (j == 0 ? 0.35 : j == 1 ? -0.55 : j == 2 ? 0.8 : -0.2);
+	float2 ab = round(float2(cos(angle), sin(angle)) * 1024.0 / across);
+	float size = 1024.0 / length(ab);
+	float2 axis = ab / length(ab);
+	float2 uv = float2(dot(ab, u), dot(float2(-ab.y, ab.x), u)) / 1024.0;
+	// Slides down its own direction at about the speed of its middle waves.
+	float speed = (j < 2 ? 1.3 : 0.65) * (1 + 0.17 * j);
+	uv -= float2(round(speed * 3600 / size) / 3600 * SimTime, 0);
+	uv += float2(0.37, 0.61) * j;
+	float4 t = Ripple.Sample(RippleSampler, uv);
+	rip += (axis * t.r + float2(-axis.y, axis.x) * t.g) * perLayer;
+	lost += max(t.b - dot(t.rg, t.rg), 0) * perLayer * perLayer;
 }
 
 // To Unreal's axes (X north, Y east, Z up).
@@ -172,7 +186,8 @@ if (facing < 0.03) n = normalize(n + V * (0.03 - facing));
 
 float3 r = reflect(-V, n);
 // What the pixel can no longer resolve blurs the reflection instead.
-Roughness = saturate(0.06 + 0.35 * saturate(footprint / 12) + 0.004 * Wind * saturate(footprint));
+// (the ripple slopes the mips smoothed away add to it)
+Roughness = saturate(sqrt(0.0036 + 2 * lost) + 0.3 * saturate(footprint / 12) + 0.003 * Wind * saturate(footprint));
 // The sky light's lower half is black, so the blur is held back (SkyRough) and
 // a rough sea looks a little higher up the sky, as its tilted facets do.
 SkyRough = min(Roughness, WaterTune.x);

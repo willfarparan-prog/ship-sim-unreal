@@ -154,6 +154,12 @@ lifted with roughness, because the sky light's lower half is black and distant
 water went dark. Testing flags: `-ShipWaterDebug=n` (1 reflection, 2 water
 colour, 3 Fresnel, 4 roughness), `-ShipWaterTune=blur,lift,colour,reflection`.
 
+**Ripples** (`SimCore/RippleDetail`). Waves finer than the FFT tiles: a
+repeating 512 x 512 square of 220 waves (slopes, slope squared) laid four times
+(11 m and 3.1 m across, turned either side of the wind and sliding), as strong as
+Cox and Munk's slope variance for the wind. Mips smooth them with distance and
+the slope lost widens the reflection's blur. Testing: `-ShipRipples=<gain>`.
+
 **Foam** (`Tools/unreal/foam_accum.hlsl`, `M_FoamAccum`, `AShipOcean::StepFoam`).
 A crest breaks where the Jacobian of the waves' sideways motion (J, tiles 0 and
 1) falls below a threshold set by the wind: Monahan's whitecap cover, about 5%
