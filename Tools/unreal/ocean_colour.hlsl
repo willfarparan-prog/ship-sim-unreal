@@ -218,17 +218,25 @@ if (whiteAmt > 0.002)
 	float tear = smoothstep(0.5, 0.8, (1 - dBig.g) * 0.6 + (1 - dMid.g) * 0.4);
 	// Old: drawn out downwind into streaks, opening into lace and thinning.
 	float ageF = saturate(age / max(FoamP.z * 1.6, 0.1));
-	float marb = streakT.b * (0.45 + 0.35 * ageF) + dMid.g * 0.25 + dBig.g * 0.2 + dMid.r * (0.25 - 0.15 * ageF);
+	// The wind draws it into lines only in a real blow; below that it lies in patches.
+	float drawn = lerp(0.14, 0.55, smoothstep(0.45, 0.9, FoamP.w)) * (0.6 + 0.4 * ageF);
+	float marb = streakT.b * drawn + dMid.g * 0.3 + dBig.g * 0.2 + dBig.r * (0.62 - drawn) * 0.7 + dMid.r * (0.3 - 0.12 * ageF);
 	float th = 1.05 - 0.75 * saturate(resid);
 	float lace = smoothstep(th - 0.06, th + 0.22, marb);
-	lace *= (0.85 - 0.45 * ageF) * smoothstep(0, 0.25, resid);
-	float wc = max(freshCov, lace) * (1 - 0.55 * tear);
+	lace *= (0.95 - 0.4 * ageF) * smoothstep(0, 0.25, resid);
+	// As it ages the film between the bubbles bursts first: threads along the
+	// walls, with dark water in the holes.
+	// (the big tile's web is metres wide, so the holes show from the bridge too)
+	float walls = smoothstep(0.18, 0.62, dBig.r * 0.6 + dMid.r * 0.45 + dSmall.r * 0.2 + (dMid.g - 0.55) * 0.5);
+	lace *= lerp(1, walls * 1.3, saturate(0.45 + 0.55 * ageF));
+	float wc = max(freshCov * (0.5 + 0.5 * walls), lace) * (1 - 0.55 * tear);
 	// Bubbles at the size the eye can make out from here: the bigger froth further off.
 	float bub = lerp(dMid.r * 0.6 + dBig.r * 0.25 + dMid.a * 0.25, dSmall.r * 0.55 + dMid.r * 0.3 + dSmall.a * 0.25, nearF);
 	wc *= lerp(1, smoothstep(0.12, 0.55, bub + wc * 0.3 - 0.12), 0.35 + 0.4 * nearF);
-	// Far away the pattern is finer than a pixel: just a light veil.
-	wc = lerp(wc, whiteAmt * 0.4, smoothstep(0.4, 4.0, fw));
-	float3 wcol = float3(0.78, 0.80, 0.82) * (Ambient + SunColour.rgb * (0.1 + 0.35 * diffuse) * saturate(L.z));
+	// Far away the pattern is finer than a pixel: the breaking crests stay as
+	// bright specks, the old lace only a faint wash.
+	wc = lerp(wc, saturate(brk0 * 0.75 + resid * resid * 0.2), smoothstep(0.6, 5.0, fw));
+	float3 wcol = float3(0.93, 0.95, 0.96) * (Ambient * 1.1 + SunColour.rgb * (0.2 + 0.65 * diffuse) * saturate(L.z));
 	wcol *= lerp(float3(0.8, 0.88, 0.94), float3(1.04, 1.04, 1.04), smoothstep(0.2, 0.75, lump * 0.6 + fine * 0.2 + marb * 0.2));
 	wcol *= lerp(0.84, 1.06, smoothstep(0.1, 0.8, lump * 0.5 + bub * 0.5));
 	colour = lerp(colour, wcol, saturate(wc));

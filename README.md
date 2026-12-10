@@ -159,6 +159,10 @@ are drawn with the foam detail texture at real foam sizes, so they read as
 threads and holes rather than haze, and each spray sprite is a burst of
 droplets rather than a soft disc.
 
+Old foam opens into a web of bubble walls with water in the holes, and the wind
+draws it into lines only from near gale strength; below that it lies in patches.
+About 3.5-4 % of the view is white at 30 kt.
+
 **Ripples** (`SimCore/RippleDetail`). Waves finer than the FFT tiles: a
 repeating 512 x 512 square of 220 waves (slopes, slope squared) laid four times
 (11 m and 3.1 m across, turned either side of the wind and sliding), as strong as
