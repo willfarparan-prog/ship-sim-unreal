@@ -252,6 +252,30 @@ double WaveSea::SampleHeight(double x, double z)
 	return d[1] + extra;
 }
 
+double WaveSea::SampleHeights(double x, double z, double down, double& pushing)
+{
+	double x0 = x, z0 = z, d[3];
+	for (int it = 0; it < 4; it++)
+	{
+		Displace(x0, z0, false, 0, d);
+		x0 = x - d[0];
+		z0 = z - d[2];
+	}
+	const double extra = wakeHeight ? wakeHeight(x0, z0) : 0;
+	Displace(x0, z0, false, 0, d);
+	const double surface = d[1] + extra;
+	pushing = surface;
+	if (picked.a && pickedSpec)
+	{
+		const FftSpectrum& sp = *pickedSpec;
+		double under[3];
+		SampleFft(sp, picked, x0, z0, sp.ShelterScale(0, shelter) * sp.DepthFade(0, down), sp.ShelterScale(1, shelter) * sp.DepthFade(1, down),
+			sp.ShelterScale(2, shelter) * sp.DepthFade(2, down), false, 0, under);
+		pushing = under[1] + extra;
+	}
+	return surface;
+}
+
 void WaveSea::Orbital(double x, double z, double down, double& ox, double& oz)
 {
 	double d[3];

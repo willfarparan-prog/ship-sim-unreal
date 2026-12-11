@@ -36,7 +36,22 @@ void Hydro::Init(const BoatDef& d, double mass, const Vec3& cg, const Vec3& iner
 	heaveScale = std::sqrt(1 + addedMass.y / mass);
 	rollInertia = inertia.z + addedInertia.z;
 	yawInertia = inertia.y + addedInertia.y;
-	rollRate = d.physics.rollDamping;
+	// A real hull swings several times before settling: the damping is held to a
+	// share of critical (more for a planing hull), worked from the stiffness the
+	// waterplane and the weights give her (GM = KB + BM - KG).
+	double under = 0, moment = 0, waterplane = 0;
+	for (const PillarDef& pl : d.pillars)
+	{
+		const double deep = d.T - pl.y;
+		if (pl.house || deep <= 0) continue;
+		under += pl.area * deep;
+		moment += pl.area * deep * (pl.y + deep / 2);
+		waterplane += pl.area * pl.x * pl.x;
+	}
+	const double GM = under > 0 ? (moment + waterplane) / under - d.physics.KG : 1;
+	const double natural = std::sqrt(mass * kGrav * std::max(GM, 0.1) / rollInertia);
+	// A hull with bilge keels (the yacht) is made to stop rolling: far more.
+	rollRate = d.physics.hasBilge ? 2 * 0.35 * natural : std::min(d.physics.rollDamping, 2 * (planing ? 0.2 : 0.12) * natural);
 
 	// Resistance at top speed is what the screws still give there, so she
 	// reaches the speed she is rated for. Friction comes from the ITTC line;

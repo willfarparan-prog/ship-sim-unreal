@@ -27,6 +27,7 @@ constexpr double kSeaRepeat = 1024;        // s: the whole sea repeats exactly t
 constexpr double kSnapDt = 1.0 / 20;       // s between snapshots
 constexpr double kSnapLead = 0.2;          // s: made this far ahead of time
 constexpr int kShelterSteps = 33;          // shelter 0..1 in the shelter curves
+constexpr int kFadeSteps = 21;             // depths 0..10 m in the fade curves
 
 /** Texels in all mips of a tile, times `channels`. */
 constexpr int FftMipTexels()
@@ -110,6 +111,10 @@ struct FftSpectrum
 	 */
 	float shelterCurve[kFftCascades][kShelterSteps] = {};
 	double ShelterScale(int c, double shelter) const;
+	/** How much of tile c's pressure is still felt `down` metres below the
+	 *  surface: each wave fades as exp(-k down), short ones quickly. */
+	float fadeCurve[kFftCascades][kFadeSteps] = {};
+	double DepthFade(int c, double down) const;
 };
 
 std::shared_ptr<const FftSpectrum> BuildSpectrum(const FftParams& params, uint32_t generation);

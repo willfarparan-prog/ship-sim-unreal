@@ -152,6 +152,14 @@ The hull and screw forces are in `SimCore/Hydro`:
 A planing hull also lifts her bow as she gets up (about 8 degrees at 20 kt,
 under 3 flat out).
 
+Buoyancy is a grid of vertical columns (`boats.json` pillars). Short waves push
+less the deeper the hull (each fades as exp(-k depth), taken per column at half
+its draft), so a loaded ship barely feels chop. A bottom coming down on the
+water faster than 1.2 m/s is **slammed**: a jolt, and at the bow some way lost.
+The columns don't damp roll; that is `Hydro::RollDamping` alone, held to a share
+of critical so a boat swings a few times before settling (much more for the
+yacht, which has bilge keels).
+
 Left out: the coupling between sway and yaw added mass (the Munk moment).
 
 `Vessel::classicHydro` switches back to the browser sim's simpler forces; the

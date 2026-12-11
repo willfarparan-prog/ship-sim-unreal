@@ -9,6 +9,8 @@ static constexpr double kAboveDeck = 30;  // m, how far up an open column floats
 // own sideways motion now damps the swing too. Set for about the same turning
 // circles.
 static constexpr double kYawGain = 0.9;
+// Slamming: a bottom coming down on the water faster than this (m/s) is struck.
+static constexpr double kSlamStart = 1.2;
 
 Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 {
@@ -55,6 +57,8 @@ Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 		out.water = 0;
 		out.vy = 0;
 		out.house = pl.house;
+		out.draft = std::max(d.T - pl.y, 0.1);
+		out.push = out.pushVy = 0;
 		pillars.push_back(out);
 	}
 
@@ -88,7 +92,7 @@ void Vessel::Place(double x, double z, double headingDeg)
 	vel = Vec3(cx, 0, cz);
 	omega = Vec3();
 	orbOk = false;
-	for (Pillar& pl : pillars) pl.vy = 0;
+	for (Pillar& pl : pillars) pl.vy = pl.pushVy = 0;
 	deckWater.Reset();
 	stabilisers.angle = 0;
 	systems.Moved();
@@ -154,9 +158,11 @@ void Vessel::SampleWater(double dt)
 	for (Pillar& pl : pillars)
 	{
 		const Vec3 r = pl.r.Rotated(q) + pos;
-		const double prev = pl.water;
-		pl.water = sea->SampleHeight(r.x, r.z);
+		const double prev = pl.water, prevPush = pl.push;
+		if (classicHydro) pl.water = pl.push = sea->SampleHeight(r.x, r.z);
+		else pl.water = sea->SampleHeights(r.x, r.z, 0.5 * pl.draft, pl.push);
 		pl.vy = dt > 0 ? Clamp((pl.water - prev) / dt, -5, 5) : 0;
+		pl.pushVy = dt > 0 ? Clamp((pl.push - prevPush) / dt, -5, 5) : 0;
 	}
 	const Vec3 r = propR.Rotated(q) + pos;
 	propWater = sea->SampleHeight(r.x, r.z) - r.y;
@@ -268,18 +274,36 @@ void Vessel::Substep(double h)
 	// Buoyancy.
 	double wetArea = 0, wetVol = 0;
 	Vec3 B;  // centre of the displaced water (world, from G) x volume
+	double slamAll = 0, slamBow = 0;
+	// The columns don't damp the roll (hydro.RollDamping does that): through
+	// them it was damped many times over, and she never swung.
+	const Vec3 rollW = classicHydro ? Vec3() : Vec3(0, 0, omega.z).Rotated(q);
 	for (const Pillar& pl : pillars)
 	{
 		Vec3 r = pl.r.Rotated(q);
-		const double depth = pl.water - (pos.y + r.y);
-		if (depth <= 0) continue;
+		const double wetDepth = pl.water - (pos.y + r.y);
+		if (wetDepth <= 0) continue;
+		// Deeper in, short waves push less (the surface itself still wets her).
+		const double depth = classicHydro ? wetDepth : std::max(0.0, wetDepth + (pl.push - pl.water) * std::min(wetDepth / pl.draft, 1.0));
 		const double d = std::min(depth, pl.len);
 		if (!pl.house) wetArea += pl.area;
 		wetVol += pl.area * d;
-		const double vy = vel.y + (omegaW.z * r.x - omegaW.x * r.z) - pl.vy;
+		const double rising = vel.y + (omegaW.z * r.x - omegaW.x * r.z);
+		const double vy = rising - (rollW.z * r.x - rollW.x * r.z) - pl.pushVy;
 		const double damp = classicHydro ? pl.damp : pl.damp * hydro.heaveScale;
 		double fy = kRho * kGrav * pl.area * d - damp * vy * std::min(d / def->T, 1.0);
 		if (p.planing != 0 && u > 0) fy += 0.5 * kRho * pl.area * p.planing * u * u * std::min(d / 0.25, 1.0);
+		// Slamming: struck as the bottom comes down on the water, a V hull less
+		// than a flat one.
+		const double zone = std::max(0.15, 0.25 * pl.draft), closing = pl.vy - rising - kSlamStart;
+		if (!classicHydro && !pl.house && wetDepth < zone && closing > 0)
+		{
+			const double hit = std::min(kRho * (p.planing != 0 ? 0.8 : 1.2) * pl.area * closing * closing * (1 - wetDepth / zone),
+				2 * kRho * kGrav * pl.area * pl.draft);
+			fy += hit;
+			slamAll += hit;
+			if (pl.r.z < -0.2 * def->L) slamBow += hit;
+		}
 		// Push at the centre of the submerged part, up the hull's own vertical.
 		r = Vec3(pl.r.x, pl.r.y + d * 0.5, pl.r.z).Rotated(q);
 		B += r * (pl.area * d);
@@ -288,6 +312,7 @@ void Vessel::Substep(double h)
 		Tq.z += r.x * fy;
 	}
 	wetFrac = wetArea / totalArea;
+	slam = slamAll;
 	const double wet = Clamp(wetFrac / wetFrac0, 0, 1);
 	// Water shipped on deck weighs the boat down where it lies.
 	if (deckWater.volume > 0)
@@ -314,6 +339,8 @@ void Vessel::Substep(double h)
 	// Hydrodynamic forces in the body frame.
 	Vec3 FB, TB;
 	const double dragScale = (p.planing != 0 ? 0.3 + 0.7 * wet : wet) * shallow.drag;
+	// The rising keel at the bow turns part of a slam against her way.
+	if (u > 0) FB.z += 0.3 * slamBow;
 	if (classicHydro) FB.z += kU * u * std::fabs(u) * dragScale;
 	else FB.z += (u >= 0 ? 1 : -1) * hydro.Resistance(u) * dragScale;
 

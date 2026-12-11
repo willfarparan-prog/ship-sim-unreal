@@ -27,7 +27,9 @@ struct Capsule { double ax = 0, az = 0, bx = 0, bz = 0, r = 0; };
 class Vessel
 {
 public:
-	struct Pillar { Vec3 r; double area, len, damp, water, vy; bool house; };
+	struct Pillar { Vec3 r; double area, len, damp, water, vy; bool house; double draft, push, pushVy; };
+	/** The slamming force on the hull in the last substep (N). */
+	double slam = 0;
 
 	const BoatDef* def;
 	Sea* sea;

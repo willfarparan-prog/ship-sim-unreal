@@ -70,6 +70,7 @@ public:
 	double LastSnapshotMs() const { return lastMs.load(); }
 
 	double SampleHeight(double x, double z) override;
+	double SampleHeights(double x, double z, double down, double& pushing) override;
 	void Orbital(double x, double z, double down, double& ox, double& oz) override;
 	void Current(double x, double z, double& ox, double& oz) override;
 	double DepthAt(double x, double z) override;

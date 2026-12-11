@@ -19,6 +19,13 @@ public:
 
 	/** Surface height (m) at world (x, z). */
 	virtual double SampleHeight(double x, double z) = 0;
+	/** The surface height, and in `pushing` the height its pressure amounts to
+	 *  `down` metres under the water: short waves are barely felt down there. */
+	virtual double SampleHeights(double x, double z, double down, double& pushing)
+	{
+		(void)down;
+		return pushing = SampleHeight(x, z);
+	}
 	/** The waves' horizontal water velocity `down` metres below the surface. */
 	virtual void Orbital(double x, double z, double down, double& ox, double& oz) = 0;
 	/** Surface current (m/s). */
@@ -47,6 +54,18 @@ public:
 	{
 		double h = 0;
 		for (const Wave& w : waves) h += w.amp * std::cos(w.k * (w.dx * x + w.dz * z) - w.om * time + w.phase);
+		return h;
+	}
+	double SampleHeights(double x, double z, double down, double& pushing) override
+	{
+		double h = 0;
+		pushing = 0;
+		for (const Wave& w : waves)
+		{
+			const double e = w.amp * std::cos(w.k * (w.dx * x + w.dz * z) - w.om * time + w.phase);
+			h += e;
+			pushing += e * std::exp(-w.k * down);
+		}
 		return h;
 	}
 	void Orbital(double x, double z, double down, double& ox, double& oz) override

@@ -188,6 +188,14 @@ double FftSpectrum::ShelterScale(int c, double shelter) const
 	return shelterCurve[c][i] * (1 - f) + shelterCurve[c][i + 1] * f;
 }
 
+double FftSpectrum::DepthFade(int c, double down) const
+{
+	const double at = Clamp(down / 10.0, 0.0, 1.0) * (kFadeSteps - 1);
+	const int i = std::min(static_cast<int>(at), kFadeSteps - 2);
+	const double f = at - i;
+	return fadeCurve[c][i] * (1 - f) + fadeCurve[c][i + 1] * f;
+}
+
 std::shared_ptr<const FftSpectrum> BuildSpectrum(const FftParams& p, uint32_t generation)
 {
 	auto sp = std::make_shared<FftSpectrum>();
@@ -419,6 +427,19 @@ std::shared_ptr<const FftSpectrum> BuildSpectrum(const FftParams& p, uint32_t ge
 				sp->halfWidth[c] = std::max(sp->halfWidth[c], std::abs(nx));
 			}
 		}
+	}
+	for (int c = 0; c < kFftCascades; c++)
+	{
+		double energy[kFadeSteps] = {};
+		for (const FftSpectrum::Texel& t : sp->texels[c])
+		{
+			const double e = double(t.h0r) * t.h0r + double(t.h0i) * t.h0i + double(t.hmr) * t.hmr + double(t.hmi) * t.hmi;
+			const double step = std::exp(-2 * std::hypot(double(t.kx), double(t.kz)) * 10.0 / (kFadeSteps - 1));
+			double fade = 1;
+			for (int d = 0; d < kFadeSteps; d++, fade *= step) energy[d] += e * fade;
+		}
+		for (int d = 0; d < kFadeSteps; d++)
+			sp->fadeCurve[c][d] = static_cast<float>(energy[0] > 0 ? std::sqrt(energy[d] / energy[0]) : 1.0);
 	}
 	return sp;
 }

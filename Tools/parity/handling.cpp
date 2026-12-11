@@ -128,7 +128,7 @@ void Roll(const BoatDef& boat, double& period, double& settle)
 struct End { double x, z, heading, worstRoll, worstPitch; bool finite, sane; };
 
 // Hard turns, a head and a beam sea and a gale, stepped dt at a time.
-End Rough(const BoatDef& boat, double dt)
+End Rough(const BoatDef& boat, double dt, double nudge = 0)
 {
 	TestSea sea;
 	sea.AddWave(2.5, 8, 180);
@@ -136,7 +136,7 @@ End Rough(const BoatDef& boat, double dt)
 	sea.windSpeed = 35 * kKnot;
 	sea.windFrom = 40;
 	Vessel v(boat, sea);
-	v.Place(0, 0, 0);
+	v.Place(nudge, 0, 0);
 	End out{0, 0, 0, 0, 0, true, true};
 	double fastest = 0, spin = 0, height = 0;
 	const int n = static_cast<int>(JsRound(120 / dt));
@@ -196,12 +196,17 @@ int main(int argc, char** argv)
 		std::printf("  rough, old forces: worst roll %.1f pitch %.1f deg\n", before.worstRoll, before.worstPitch);
 		// Long steps (new forces) must land where the short ones do.
 		const End base = Rough(boat, kTick);
+		// A boat tumbling in a capsize is chaotic: moved a thousandth of a
+		// millimetre at the start it ends somewhere else. Allow that much.
+		const End nudged = Rough(boat, kTick, 1e-6);
+		const double chaos = std::hypot(nudged.x - base.x, nudged.z - base.z);
+		std::printf("  moved 0.001 mm at the start, ends %.1f m away\n", chaos);
 		for (const double dt : {kTick, 0.05, 0.1, 0.5, 2.0})
 		{
 			const End e = Rough(boat, dt);
 			const double off = std::hypot(e.x - base.x, e.z - base.z);
 			// (A capsize is the sea's doing, not the sums': it is reported, not failed.)
-			const bool ok = e.finite && e.sane && off < 1;
+			const bool ok = e.finite && e.sane && off < std::max(1.0, 2 * chaos);
 			if (!ok) failed++;
 			std::printf("  step %5.3f s: %s, worst roll %4.1f pitch %4.1f deg, ends %.1f m from the 1/60 run\n",
 				dt, ok ? "ok" : "FAIL", e.worstRoll, e.worstPitch, off);
