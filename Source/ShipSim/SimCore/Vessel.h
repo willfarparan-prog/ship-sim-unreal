@@ -83,6 +83,8 @@ public:
 private:
 	Vec3 orb;
 	bool orbOk = false;
+	/** Where each flow point was at the last step (world), for the waves' own acceleration. */
+	std::vector<Vec3> flowWas;
 
 	void Step(double dt);
 	void SampleWater(double dt);

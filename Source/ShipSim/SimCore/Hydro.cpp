@@ -140,18 +140,26 @@ Hydro::RudderForce Hydro::Rudder(double area, double angle, double u, double sid
 double Hydro::RollDamping(double p, double u) const
 {
 	// Linear (waves it makes), more with way on (the hull and rudder act as
-	// wings), and with the square of the rate (eddies off the bilges).
-	const double lift = 1 + 0.8 * std::min(std::fabs(u) / vTop, 1.0);
+	// wings), and with the square of the rate (eddies off the bilges). A planing
+	// bottom is a far better wing: rolling changes the angle each side meets the
+	// water at, and its lift slope (Savitsky's, about 0.7 a radian on her
+	// planing area) damps her near critically at full speed.
+	const double lift = 1 + (planing ? 6.0 : 0.8) * std::min(std::fabs(u) / vTop, 1.0);
 	return -rollInertia * p * (rollRate * lift + 0.5 * std::fabs(p));
 }
 
-double Hydro::TrimMoment(double u) const
+double Hydro::TrimMoment(double u, double pitch) const
 {
 	if (!planing || u <= 0) return 0;
 	const double Fn = u / std::sqrt(kGrav * length);
 	const double x = (Fn - 1.0) / 0.5;
 	const double degrees = 3.0 * SmoothStep(Fn, 0.35, 0.9) + 3.0 * std::exp(-x * x);
-	return pitchStiffness * Deg2Rad(degrees);
+	// The moment is the water pressing up under her forebody. Once a crest has
+	// thrown her bow well past the trim it makes there is nothing under it to
+	// push, and she drops back instead of rearing on up (it held a go-fast at
+	// 40-50 degrees bow-up with her bow clear of the water).
+	const double over = Rad2Deg(pitch) - degrees;
+	return pitchStiffness * Deg2Rad(degrees) * (1 - SmoothStep(over, 4.0, 12.0));
 }
 
 double Hydro::YawDamping(double r) const

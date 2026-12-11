@@ -1,6 +1,7 @@
 #include "Vessel.h"
 
 #include "Lines.h"
+#include "Sky.h"  // SmoothStep
 
 namespace ss
 {
@@ -11,6 +12,12 @@ static constexpr double kAboveDeck = 30;  // m, how far up an open column floats
 static constexpr double kYawGain = 0.9;
 // Slamming: a bottom coming down on the water faster than this (m/s) is struck.
 static constexpr double kSlamStart = 1.2;
+// A planing hull's lift on each side of her V for each degree she heels that
+// side down (or up): heeling flattens the deadrise under the low side and
+// steepens it under the high one (Savitsky's deadrise correction gives a few
+// per cent a degree at a go-fast's lift coefficient). It is what holds a deep V
+// up in a hard turn at speed.
+static constexpr double kDeadriseLift = 0.05;
 
 Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 {
@@ -229,19 +236,35 @@ void Vessel::Step(double dt)
 
 void Vessel::SampleFlow(double dt)
 {
-	Vec3 sum;
-	for (const Vec3& fp : flowPoints)
+	// The waves' acceleration is how the water's velocity changes at a fixed
+	// spot, so it is taken where the flow points were a step ago. Differenced
+	// along the hull's own track it also took the waves' slopes she runs across
+	// for a push: several times the real one for a boat at 40 kt, enough to roll
+	// a go-fast over. (The browser's forces keep the old way.)
+	const bool fixedSpots = !classicHydro && orbOk && dt > 0 && flowWas.size() == flowPoints.size();
+	flowWas.resize(flowPoints.size());
+	Vec3 sum, then;
+	for (size_t i = 0; i < flowPoints.size(); i++)
 	{
-		const Vec3 r = fp.Rotated(q) + pos;
+		const Vec3 r = flowPoints[i].Rotated(q) + pos;
 		double ox = 0, oz = 0;
 		sea->Orbital(r.x, r.z, def->T * 0.5, ox, oz);
 		sum.x += ox;
 		sum.z += oz;
+		if (fixedSpots)
+		{
+			sea->Orbital(flowWas[i].x, flowWas[i].z, def->T * 0.5, ox, oz);
+			then.x += ox;
+			then.z += oz;
+		}
+		flowWas[i] = r;
 	}
 	sum *= 1.0 / flowPoints.size();
+	then *= 1.0 / flowPoints.size();
 	if (orbOk && dt > 0)
 	{
-		waterAcc = Vec3((sum.x - orb.x) / dt, 0, (sum.z - orb.z) / dt);
+		const Vec3& now = fixedSpots ? then : sum;
+		waterAcc = Vec3((now.x - orb.x) / dt, 0, (now.z - orb.z) / dt);
 		const double len = waterAcc.Length();
 		if (len > 8) waterAcc *= 8 / len;
 	}
@@ -278,6 +301,8 @@ void Vessel::Substep(double h)
 	// The columns don't damp the roll (hydro.RollDamping does that): through
 	// them it was damped many times over, and she never swung.
 	const Vec3 rollW = classicHydro ? Vec3() : Vec3(0, 0, omega.z).Rotated(q);
+	// How far she heels, degrees (+ starboard side up), for a planing hull's lift.
+	const double heel = Rad2Deg(std::asin(Clamp(Vec3(1, 0, 0).Rotated(q).y, -1, 1)));
 	for (const Pillar& pl : pillars)
 	{
 		Vec3 r = pl.r.Rotated(q);
@@ -292,7 +317,12 @@ void Vessel::Substep(double h)
 		const double vy = rising - (rollW.z * r.x - rollW.x * r.z) - pl.pushVy;
 		const double damp = classicHydro ? pl.damp : pl.damp * hydro.heaveScale;
 		double fy = kRho * kGrav * pl.area * d - damp * vy * std::min(d / def->T, 1.0);
-		if (p.planing != 0 && u > 0) fy += 0.5 * kRho * pl.area * p.planing * u * u * std::min(d / 0.25, 1.0);
+		if (p.planing != 0 && u > 0)
+		{
+			double lift = 0.5 * kRho * pl.area * p.planing * u * u * std::min(d / 0.25, 1.0);
+			if (!classicHydro && pl.r.x != 0) lift *= Clamp(1 - kDeadriseLift * heel * (pl.r.x > 0 ? 1 : -1), 0, 2);
+			fy += lift;
+		}
 		// Slamming: struck as the bottom comes down on the water, a V hull less
 		// than a flat one.
 		const double zone = std::max(0.15, 0.25 * pl.draft), closing = pl.vy - rising - kSlamStart;
@@ -346,7 +376,14 @@ void Vessel::Substep(double h)
 
 	const double fs = -(kV * sv * std::fabs(sv) + cV * std::fabs(u) * sv) * wet * shallow.sway;
 	FB.x += fs;
-	TB.z += -clr.y * fs;
+	// Where the side force acts. A planing hull's skidding V lifts her outer
+	// side and leans her into the turn, which the browser sets with a centre of
+	// lateral resistance above G; that only comes as she gets up on the plane.
+	// Slower, it acts level with G, or her drive and the hull leaned her over
+	// together and she capsized turning hard from a standstill.
+	double clrY = clr.y;
+	if (!classicHydro && p.planing != 0) clrY *= SmoothStep(std::max(u, 0.0) / std::sqrt(kGrav * def->L), 1.0, 2.0);
+	TB.z += -clrY * fs;
 
 	const double yawRate = omega.y;
 	// (a planing hull riding bow-up grips harder with what is left in the water)
@@ -360,10 +397,12 @@ void Vessel::Substep(double h)
 	else
 	{
 		TB.x += -(I.x + hydro.addedInertia.x) * p.pitchDamping * omega.x * wet;
-		TB.z += hydro.RollDamping(omega.z, u) * wet;
+		// (a planing hull runs with much of her bottom dry, and its lift damps the
+		// roll all the same: less only once she is truly flying)
+		TB.z += hydro.RollDamping(omega.z, u) * (p.planing != 0 ? Clamp(wet / 0.5, 0, 1) : wet);
 		TB.y += hydro.YawDamping(yawRate) * wet;
 		// (the lift is under her: none once she is on her beam ends)
-		TB.x += hydro.TrimMoment(u) * wet * std::max(Vec3(0, 1, 0).Rotated(q).y, 0.0);
+		TB.x += hydro.TrimMoment(u, std::asin(Clamp(Vec3(0, 0, -1).Rotated(q).y, -1, 1))) * wet * std::max(Vec3(0, 1, 0).Rotated(q).y, 0.0);
 		// The water a wave accelerates carries the added mass along too.
 		const Vec3 accB = waterAcc.Rotated(qInv);
 		FB.x += hydro.addedMass.x * accB.x * wet;

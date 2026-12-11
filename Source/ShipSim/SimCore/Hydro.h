@@ -24,8 +24,11 @@ public:
 
 	void Init(const BoatDef& d, double mass, const Vec3& cg, const Vec3& inertia, double bollardPull, double topSpeed);
 
-	/** Bow-up moment (N m) on a planing hull at speed u: she squats and lifts her nose over the hump, then runs flatter. */
-	double TrimMoment(double u) const;
+	/**
+	 * Bow-up moment (N m) on a planing hull at speed u: she squats and lifts her nose over the hump, then runs flatter.
+	 * pitch: her bow-up angle now (rad); the moment fades once she is thrown well past the trim it makes.
+	 */
+	double TrimMoment(double u, double pitch) const;
 
 	/** Water's drag along the hull at speed u through it (N, opposing u): skin friction and wave-making. */
 	double Resistance(double u) const;
