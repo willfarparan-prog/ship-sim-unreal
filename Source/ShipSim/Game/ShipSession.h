@@ -157,6 +157,9 @@ private:
 	void Tick();
 	void StepWeather(double Dt);
 	void FlySpray(double Dt);
+	/** Spray torn off the wave tops round you by a strong wind. */
+	void Spindrift(double Dt);
+	double SpindriftDue = 0;
 	void UpdateShelter();
 	void RunTraffic(double Dt);
 };

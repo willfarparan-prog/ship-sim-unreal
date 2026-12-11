@@ -81,6 +81,15 @@ float sss = pow(saturate(dot(V, -lt)), 3) * thin * sunUp;
 // (with the sun down only the sky lights them, and that glow would show up as bright green spots)
 float3 thinLight = Ambient * lerp(0.12, 1.0, sunUp) + SunColour.rgb * saturate(L.z);
 body += scatter * float3(0.8, 1.25, 0.95) * (thinLight * thin * 0.3 + SunColour.rgb * sss * 0.5);
+// Looking toward the sun, the tops of the waves facing you are lit through from
+// behind: the clear turquoise that gives a crest its shape. Most with a low sun.
+float2 vh = V.xy / max(length(V.xy), 1e-4), lh = L.xy / max(length(L.xy), 1e-4);
+float against = saturate(-dot(vh, lh));
+float top = smoothstep(0.52, 0.9, saturate(Height / (SigHeight + 0.05) + 0.5));
+float face = smoothstep(0.01, 0.22, dot(N.xy, vh));
+float3 clear = lerp(float3(0.010, 0.17, 0.15), float3(0.035, 0.17, 0.10), murk);
+float backlit = against * against * top * face * sunUp * (1 - 0.55 * saturate(L.z));
+body += clear * SunColour.rgb * backlit * 1.1;
 
 // Over the shallows the sand shows through.
 float3 K = lerp(float3(0.38, 0.060, 0.025), float3(0.60, 0.22, 0.30), murk);
@@ -161,13 +170,16 @@ float lev0 = floor(lev), levF = lev - lev0;
 float spark = 0;
 for (int g = 0; g < 2; g++)
 {
-	float2 at = sq / exp2(lev0 + g);
+	// Turned and bent, so the dots never fall into rows.
+	float cell = exp2(lev0 + g);
+	float2 turned = float2(sq.x * 0.798 - sq.y * 0.602, sq.x * 0.602 + sq.y * 0.798) / cell;
+	float2 at = turned + (float2(noise.Value(turned * 0.23 + 3.1), noise.Value(turned * 0.23 + 8.7)) - 0.5) * 2.6;
 	float2 id = floor(at);
 	float h = noise.Hash(id + 17.3), h2 = noise.Hash(id + 41.7);
 	float wink = pow(0.5 + 0.5 * sin(SimTime * (3 + 5 * h2) + h * 40), 6);
-	float2 off = (float2(frac(h * 13.7), frac(h2 * 29.3)) - 0.5) * 0.4;
-	float dot_ = smoothstep(0.45, 0.15, length(frac(at) - 0.5 - off));
-	spark += (g == 0 ? 1 - levF : levF) * step(0.5, h2) * wink * dot_ * 30;
+	float2 off = (float2(frac(h * 13.7), frac(h2 * 29.3)) - 0.5) * 0.66;
+	float dot_ = smoothstep(0.1 + 0.3 * frac(h * 7.9), 0.04, length(frac(at) - 0.5 - off));
+	spark += (g == 0 ? 1 - levF : levF) * wink * dot_ * 38;
 }
 spark = lerp(min(spark, 14), 1, smoothstep(6.0, 40.0, fw));
 colour += SunColour.rgb * 3.14159 * lobe * (0.45 + 0.55 * spark) * saturate(L.z * 4);

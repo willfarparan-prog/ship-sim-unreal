@@ -23,6 +23,7 @@ struct Drop
 	float vx = 0, vy = 0, vz = 0;
 	float age = 0, life = 1, size = 0.05f, floorY = 0;
 	bool mist = false;  // a faint puff, not a drop
+	float strength = 1;  // how much denser than usual it is drawn
 };
 
 class Spray
@@ -41,7 +42,7 @@ public:
 	struct Slam { double x = 0, z = 0, r = 0, amount = 0; };
 	Slam LastSlam() const { return slam; }
 	/** One drop: where, its velocity, how long it flies, how big, and the water under it. */
-	void Spawn(double x, double y, double z, double vx, double vy, double vz, double life, double size, double floorY, bool mist = false);
+	void Spawn(double x, double y, double z, double vx, double vy, double vz, double life, double size, double floorY, bool mist = false, double strength = 1);
 
 private:
 	struct Pt { Vec3 r, n; double s = 0, prevImm = 0, acc = 0, pad = 0, dImm = 0; bool centre = false; };

@@ -15,7 +15,7 @@ inline double Smooth(double e0, double e1, double x)
 }
 } // namespace
 
-void Spray::Spawn(double x, double y, double z, double vx, double vy, double vz, double life, double size, double floorY, bool mist)
+void Spray::Spawn(double x, double y, double z, double vx, double vy, double vz, double life, double size, double floorY, bool mist, double strength)
 {
 	if (static_cast<int>(drops.size()) >= max) return;
 	Drop d;
@@ -29,6 +29,7 @@ void Spray::Spawn(double x, double y, double z, double vx, double vy, double vz,
 	d.size = static_cast<float>(size);
 	d.floorY = static_cast<float>(floorY);
 	d.mist = mist;
+	d.strength = static_cast<float>(strength);
 	drops.push_back(d);
 }
 

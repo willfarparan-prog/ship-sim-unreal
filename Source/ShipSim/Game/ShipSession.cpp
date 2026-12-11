@@ -478,6 +478,42 @@ void FShipSession::FlyWakes(double Dt, const ss::Vec3& Eye)
 	Sea.shelter = WasShelter;
 }
 
+// Spindrift: from a fresh breeze up, the wind tears spray off the sharp tops of
+// the waves and carries it downwind. Spots round you are tried each step; where
+// one is a high, sharp crest on the sea the boats float on, a puff goes up.
+void FShipSession::Spindrift(double Dt)
+{
+	const double U = Sea.windSpeed, Blow = FMath::Clamp((U - 11) / 12, 0.0, 1.0);
+	if (Blow <= 0) return;
+	const ss::Vec3 Player = Current().pos;
+	Sea.shelter = CurrentBoat().Shelter;
+	const double Hs = Sea.SignificantHeight() * Sea.shelter;
+	if (Hs < 0.5) return;
+	const double Toward = FMath::DegreesToRadians(Sea.windFrom + 180);
+	const double Dx = FMath::Sin(Toward), Dz = -FMath::Cos(Toward);
+	const double Step = 0.5 + Hs * 0.4;
+	SpindriftDue += Dt * 800 * Blow;
+	for (; SpindriftDue >= 1; SpindriftDue -= 1)
+	{
+		const double R = 15 + 130 * FMath::Sqrt(FMath::FRand()), A = FMath::FRand() * 2 * PI;
+		const double X = Player.x + R * FMath::Cos(A), Z = Player.z + R * FMath::Sin(A);
+		const double Y = Sea.SampleHeight(X, Z);
+		if (Y < Hs * 0.34) continue;
+		const double Fall = 2 * Y - Sea.SampleHeight(X + Dx * Step, Z + Dz * Step) - Sea.SampleHeight(X - Dx * Step, Z - Dz * Step);
+		if (Fall < 0.07 * Step) continue;
+		// A puff torn off a short length of the crest: mostly mist, a few drops.
+		for (int32 I = 0; I < 12; I++)
+		{
+			const bool bMist = I % 4 != 3;
+			const double Along = FMath::FRandRange(-1.1, 1.1), Fast = U * FMath::FRandRange(0.25, 0.5);
+			Spray.Spawn(X - Dz * Along, Y + 0.1, Z + Dx * Along,
+				Dx * Fast + FMath::FRandRange(-0.4, 0.4), FMath::FRandRange(0.5, 1.8), Dz * Fast + FMath::FRandRange(-0.4, 0.4),
+				FMath::FRandRange(0.6, 1.4), bMist ? FMath::FRandRange(0.9, 1.8) : FMath::FRandRange(0.14, 0.3),
+				Y - Hs * 0.5, bMist, bMist ? 4.5 : 1.0);
+		}
+	}
+}
+
 void FShipSession::FlySpray(double Dt)
 {
 	// Spray off the hulls near you, thrown and flown on the sim's own clock
@@ -496,6 +532,7 @@ void FShipSession::FlySpray(double Dt)
 		const ss::Spray::Slam Slam = Spray.LastSlam();
 		if (&V == &Current() && Slam.amount > 0) Wake.Splash(Slam.x, Slam.z, Slam.r, Slam.amount);
 	}
+	if (bSpray) Spindrift(Dt);
 	Spray.Update(Dt);
 	Sea.time = Was;
 	Sea.shelter = WasShelter;

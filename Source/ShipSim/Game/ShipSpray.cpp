@@ -67,6 +67,7 @@ void AShipSpray::Show(const ss::Spray& Spray, const ss::Vec3& Camera)
 			Alpha = FMath::Min(1.0, D.age * 20.0) * (1 - T * T) * 0.75;
 			Size = D.size * (1 + 0.3 * T);
 		}
+		Alpha = FMath::Min(1.0, Alpha * D.strength);
 		const double Len = Size + Speed * kExposure;
 		// A streak spreads the same water over a longer mark: fainter.
 		Alpha *= FMath::Sqrt(Size / Len);
