@@ -1,16 +1,21 @@
 #include "ShipWorld.h"
 
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Roads.h"
 #include "ShipData.h"
 #include "Surf.h"
 #include "World.h"
 
+#include "Camera/PlayerCameraManager.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
 AShipWorld::AShipWorld()
 {
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	PrimaryActorTick.bCanEverTick = true;
 }
 
 // Built whenever the actor appears (loaded or spawned), never saved.
@@ -30,9 +35,41 @@ void AShipWorld::Build()
 	Parts.Reset();
 	IsBuilding.Reset();
 
+	// The roads first: the city's boxes are kept off them.
+	std::vector<ss::RoadStrip> Strips;
+	LoadRoads(Strips);
+	TMap<int64, TArray<int32>> StripGrid;  // 100 m squares
+	constexpr double kStripCell = 100;
+	const auto CellKey = [](int64 A, int64 B) { return (A + 100000) * 400000 + B; };
+	for (int32 I = 0; I < static_cast<int32>(Strips.size()); I++)
+	{
+		const ss::RoadStrip& S = Strips[I];
+		for (int64 A = FMath::FloorToInt64((FMath::Min(S.ax, S.bx) - S.half) / kStripCell); A <= FMath::FloorToInt64((FMath::Max(S.ax, S.bx) + S.half) / kStripCell); A++)
+			for (int64 B = FMath::FloorToInt64((FMath::Min(S.az, S.bz) - S.half) / kStripCell); B <= FMath::FloorToInt64((FMath::Max(S.az, S.bz) + S.half) / kStripCell); B++)
+				StripGrid.FindOrAdd(CellKey(A, B)).Add(I);
+	}
+	// Does a box of half sizes (HX, HZ) round (X, Z) stand on a road?
+	const auto OnRoad = [&](double X, double Z, double HX, double HZ) {
+		const TArray<int32>* Near = StripGrid.Find(CellKey(FMath::FloorToInt64(X / kStripCell), FMath::FloorToInt64(Z / kStripCell)));
+		if (!Near) return false;
+		for (int32 I : *Near)
+		{
+			const ss::RoadStrip& S = Strips[I];
+			const double DX = S.bx - S.ax, DZ = S.bz - S.az;
+			const double L2 = DX * DX + DZ * DZ;
+			const double T = L2 > 0 ? FMath::Clamp(((X - S.ax) * DX + (Z - S.az) * DZ) / L2, 0.0, 1.0) : 0;
+			if (FMath::Square(X - S.ax - DX * T) + FMath::Square(Z - S.az - DZ * T) < FMath::Square(S.half + 0.35 * (HX + HZ))) return true;
+		}
+		return false;
+	};
+	int32 Cleared = 0;
+
 	TArray<uint8> Bytes;
 	if (!ShipData::LoadBytes(TEXT("land.bin"), Bytes)) return;
 	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Land.M_Land"));
+	// The islands' tops: their colour with the grain of scanned grass (setup.py "roads").
+	UMaterialInterface* Ground = LoadObject<UTexture>(nullptr, TEXT("/Game/Textures/Ground/T_Lawn_C.T_Lawn_C"))
+		? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Ground.M_Ground")) : nullptr;
 
 	int64 At = 0;
 	const auto Read = [&](void* Out, int64 Size) {
@@ -69,6 +106,40 @@ void AShipWorld::Build()
 		Col.SetNumUninitialized(NumVerts * 4);
 		Index.SetNumUninitialized(NumIndices);
 		if (!Read(Pos.GetData(), Pos.Num() * 4) || !Read(Col.GetData(), Col.Num()) || !Read(Index.GetData(), Index.Num() * 4)) break;
+		// A district of the city (after every island): leave out the boxes standing on a road.
+		if (M >= 2 * Islands && NumVerts > 0 && NumVerts % 24 == 0 && NumIndices == NumVerts / 24 * 36 && !Strips.empty())
+		{
+			int32 Kept = 0;
+			for (int32 Box = 0; Box < NumVerts / 24; Box++)
+			{
+				double MinX = 1e30, MaxX = -1e30, MinZ = 1e30, MaxZ = -1e30;
+				for (int32 V = Box * 24; V < Box * 24 + 24; V++)
+				{
+					MinX = FMath::Min(MinX, static_cast<double>(Pos[3 * V]));
+					MaxX = FMath::Max(MaxX, static_cast<double>(Pos[3 * V]));
+					MinZ = FMath::Min(MinZ, static_cast<double>(Pos[3 * V + 2]));
+					MaxZ = FMath::Max(MaxZ, static_cast<double>(Pos[3 * V + 2]));
+				}
+				if (OnRoad(Origin[0] + (MinX + MaxX) / 2, Origin[1] + (MinZ + MaxZ) / 2, (MaxX - MinX) / 2, (MaxZ - MinZ) / 2))
+				{
+					Cleared++;
+					continue;
+				}
+				if (Kept != Box)
+				{
+					FMemory::Memmove(&Pos[Kept * 72], &Pos[Box * 72], 72 * sizeof(float));
+					FMemory::Memmove(&Col[Kept * 96], &Col[Box * 96], 96);
+					for (int32 K = 0; K < 36; K++) Index[Kept * 36 + K] = Index[Box * 36 + K] - (Box - Kept) * 24;
+				}
+				Kept++;
+			}
+			NumVerts = Kept * 24;
+			NumIndices = Kept * 36;
+			Pos.SetNum(NumVerts * 3);
+			Col.SetNum(NumVerts * 4);
+			Index.SetNum(NumIndices);
+			if (Kept == 0) continue;
+		}
 
 		TArray<FVector> Verts, Normals;
 		TArray<FLinearColor> Colors;
@@ -99,11 +170,13 @@ void AShipWorld::Build()
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->RegisterComponent();
 		Part->CreateMeshSection_LinearColor(0, Verts, Index, Normals, UVs, Colors, TArray<FProcMeshTangent>(), false, false);
-		if (Material) Part->SetMaterial(0, Material);
+		UMaterialInterface* Use = M < 2 * Islands && M % 2 == 0 && Ground ? Ground : Material;
+		if (Use) Part->SetMaterial(0, Use);
 		Parts.Add(Part);
 		// The city's districts come after the land, each a set of unit boxes (24 corners, 36 indices a box).
 		IsBuilding.Add(NumVerts > 0 && NumVerts % 24 == 0 && NumIndices == NumVerts / 24 * 36);
 	}
+	if (Cleared) UE_LOG(LogTemp, Display, TEXT("SHIPSIM roads: %d of the city's boxes stood on a road and are left out"), Cleared);
 	// Only the last run of box meshes is the city: a piece of land can't be mistaken for it.
 	bool bCity = true;
 	for (int32 I = IsBuilding.Num() - 1; I >= 0; I--)
@@ -278,6 +351,143 @@ void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material
 	IsBuilding.Add(false);
 }
 
+void AShipWorld::LoadRoads(std::vector<ss::RoadStrip>& Strips)
+{
+	for (TPair<int64, TObjectPtr<UProceduralMeshComponent>>& Part : RoadParts)
+		if (Part.Value) Part.Value->DestroyComponent();
+	RoadParts.Reset();
+	RoadEmpty.Reset();
+	RoadPending.Reset();
+	RoadAt = FVector2D(1e12, 1e12);
+	Roads.reset();
+	RoadFit.reset();
+
+	// Testing: -ShipNoRoads leaves them out (to measure what they cost).
+	if (FParse::Param(FCommandLine::Get(), TEXT("ShipNoRoads"))) return;
+	TArray<uint8> Bytes;
+	auto Set = std::make_shared<ss::RoadSet>();
+	if (!ShipData::LoadBytes(TEXT("roads.bin"), Bytes) || !Set->Load(Bytes.GetData(), Bytes.Num())) return;
+	const double Start = FPlatformTime::Seconds();
+	RoadFit = std::make_shared<ss::roads::Fitted>(ss::roads::FitAll(*Set, ShipData::World()));
+	Strips = ss::roads::Strips(*Set, *RoadFit);
+	Roads = Set;
+	// The scans are licensed and not in git (README, Roads): without them M_Road
+	// can't compile, so the roads are drawn in M_Land's flat grey instead.
+	if (LoadObject<UTexture>(nullptr, TEXT("/Game/Textures/Ground/T_AspMain_C.T_AspMain_C")))
+		RoadMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Road.M_Road"));
+	if (!RoadMaterial) RoadMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Land.M_Land"));
+	UE_LOG(LogTemp, Display, TEXT("SHIPSIM roads: %d roads, %d points fitted to the coast in %.0f ms"), static_cast<int32>(Set->roads.size()),
+		static_cast<int32>(Set->x.size()), 1000 * (FPlatformTime::Seconds() - Start));
+}
+
+void AShipWorld::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (Roads && Controller && Controller->PlayerCameraManager) UpdateRoads(Controller->PlayerCameraManager->GetCameraLocation());
+}
+
+void AShipWorld::UpdateRoads(const FVector& Camera)
+{
+	using namespace ss::roads;
+	const ss::Vec3 C = ShipData::FromUE(Camera);
+	const auto Centre = [](int64 Key, int32& Tier) {
+		Tier = static_cast<int32>(Key % 2);
+		const int64 Q = Key / 2;
+		return FVector2D((Q / 200003 - 100000 + 0.5) * kSquare, (Q % 200003 - 100000 + 0.5) * kSquare);
+	};
+	// What is wanted, once the camera has gone 200 m: the nearest squares first,
+	// and those far behind let go of (past another 1.5 km, so none come and go).
+	if (FVector2D::Distance(RoadAt, FVector2D(C.x, C.z)) > 200)
+	{
+		RoadAt = FVector2D(C.x, C.z);
+		const double Radius[2] = {FMath::Min(RoadDraw, 8000.0), FMath::Min(RoadDraw, 3000.0)};
+		const double Keep[2] = {Radius[0] + 1500, Radius[1] + 1500};
+		const std::unordered_set<long long> Wanted = Around(C.x, C.z, Radius), Kept = Around(C.x, C.z, Keep);
+		for (auto It = RoadParts.CreateIterator(); It; ++It)
+			if (!Kept.count(It->Key))
+			{
+				if (It->Value) It->Value->DestroyComponent();
+				It.RemoveCurrent();
+			}
+		for (auto It = RoadEmpty.CreateIterator(); It; ++It)
+			if (!Kept.count(*It)) It.RemoveCurrent();
+		RoadPending.Reset();
+		for (long long Key : Wanted)
+			if (!RoadParts.Contains(Key) && !RoadEmpty.Contains(Key)) RoadPending.Add(Key);
+		const FVector2D At = RoadAt;
+		RoadPending.Sort([&](int64 A, int64 B) {
+			int32 TA, TB;
+			return FVector2D::DistSquared(Centre(A, TA), At) > FVector2D::DistSquared(Centre(B, TB), At);
+		});
+	}
+	if (RoadPending.IsEmpty()) return;
+
+	// A few squares a frame, nearest first.
+	std::unordered_set<long long> Now;
+	for (int32 I = 0; I < 4 && !RoadPending.IsEmpty(); I++) Now.insert(RoadPending.Pop(EAllowShrinking::No));
+	const std::vector<ss::RoadMesh> Meshes = ss::roads::Build(*Roads, *RoadFit, &Now);
+	for (const ss::RoadMesh& Mesh : Meshes)
+	{
+		RoadParts.Add(Mesh.key, MakeRoadPart(Mesh));
+		Now.erase(Mesh.key);
+	}
+	for (long long Key : Now) RoadEmpty.Add(Key);
+}
+
+UProceduralMeshComponent* AShipWorld::MakeRoadPart(const ss::RoadMesh& Mesh)
+{
+	const int32 N = Mesh.Vertices();
+	TArray<FVector> Verts, Normals;
+	TArray<FVector2D> UV0, UV1, UV2, UV3;
+	Verts.SetNumUninitialized(N);
+	Normals.SetNumUninitialized(N);
+	UV0.SetNumUninitialized(N);
+	UV1.SetNumUninitialized(N);
+	UV2.SetNumUninitialized(N);
+	UV3.SetNumUninitialized(N);
+	for (int32 I = 0; I < N; I++)
+	{
+		Verts[I] = ShipData::ToUE(Mesh.pos[3 * I], Mesh.pos[3 * I + 1], Mesh.pos[3 * I + 2]);
+		Normals[I] = ShipData::DirToUE(ss::Vec3(Mesh.normal[3 * I], Mesh.normal[3 * I + 1], Mesh.normal[3 * I + 2]));
+		UV0[I] = FVector2D(Mesh.uv0[2 * I], Mesh.uv0[2 * I + 1]);
+		UV1[I] = FVector2D(Mesh.uv1[2 * I], Mesh.uv1[2 * I + 1]);
+		UV2[I] = FVector2D(Mesh.uv2[2 * I], Mesh.uv2[2 * I + 1]);
+		UV3[I] = FVector2D(Mesh.uv3[2 * I], Mesh.uv3[2 * I + 1]);
+	}
+	// Sim to Unreal axes turns the triangles over: each faces the way its normals do.
+	TArray<int32> Index(Mesh.index.data(), static_cast<int32>(Mesh.index.size()));
+	for (int32 I = 0; I + 2 < Index.Num(); I += 3)
+	{
+		const FVector Face = FVector::CrossProduct(Verts[Index[I + 1]] - Verts[Index[I + 2]], Verts[Index[I]] - Verts[Index[I + 2]]);
+		if (FVector::DotProduct(Face, Normals[Index[I]] + Normals[Index[I + 1]] + Normals[Index[I + 2]]) < 0) Swap(Index[I + 1], Index[I + 2]);
+	}
+	UProceduralMeshComponent* Part = NewObject<UProceduralMeshComponent>(this, NAME_None, RF_Transient);
+	Part->SetupAttachment(RootComponent);
+	Part->SetRelativeLocation(ShipData::ToUE(Mesh.ox, 0, Mesh.oz));
+	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// Flat streets have no shadow worth drawing; bridges and causeways do.
+	Part->SetCastShadow(Mesh.tier == 0);
+	// Streets are lost to the eye from the water within a few kilometres.
+	Part->SetCullDistance(static_cast<float>(100 * (Mesh.tier == 0 ? RoadDraw : FMath::Min(RoadDraw, 4000.0))));
+	Part->RegisterComponent();
+	// Without the scans (M_Land in M_Road's place) each surface in a flat colour.
+	TArray<FLinearColor> Colors;
+	if (RoadMaterial && RoadMaterial->GetFName() == FName(TEXT("M_Land")))
+	{
+		static const FLinearColor Plain[5] = {{0.05f, 0.05f, 0.05f}, {0.08f, 0.08f, 0.08f}, {0.2f, 0.19f, 0.17f}, {0.35f, 0.34f, 0.32f}, {0.3f, 0.3f, 0.27f}};
+		Colors.SetNumUninitialized(N);
+		for (int32 I = 0; I < N; I++)
+		{
+			Colors[I] = Plain[FMath::Clamp(FMath::RoundToInt(Mesh.uv2[2 * I + 1]), 0, 4)];
+			Colors[I].A = 0;  // dry (M_Land)
+		}
+	}
+	Part->CreateMeshSection_LinearColor(0, Verts, Index, Normals, UV0, UV1, UV2, UV3, Colors, TArray<FProcMeshTangent>(), false, false);
+	if (RoadMaterial) Part->SetMaterial(0, RoadMaterial);
+	return Part;
+}
+
 UMaterialInstanceDynamic* AShipWorld::BeachMaterial()
 {
 	if (!Beach)
@@ -309,5 +519,13 @@ void AShipWorld::SetLook(double DrawMetres, bool bBuildings)
 		if (!Parts[I]) continue;
 		Parts[I]->SetCullDistance(static_cast<float>(DrawMetres * 100));
 		Parts[I]->SetVisibility(!IsBuilding[I] || bBuildings);
+	}
+	// The roads' squares are made again for the new distance.
+	if (RoadDraw != DrawMetres)
+	{
+		RoadDraw = DrawMetres;
+		for (TPair<int64, TObjectPtr<UProceduralMeshComponent>>& Part : RoadParts)
+			if (Part.Value) Part.Value->SetCullDistance(static_cast<float>(100 * (Part.Key % 2 == 0 ? RoadDraw : FMath::Min(RoadDraw, 4000.0))));
+		RoadAt = FVector2D(1e12, 1e12);
 	}
 }

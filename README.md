@@ -80,6 +80,9 @@ are a few hundred triangles each.
   wheelhouse screen; `map.sh` draws and times the full-screen map and checks
   its clicks, panning, zoom and boat dragging; `dock.sh` checks the pier, fenders, mooring
   lines and docking job against four runs of the browser's.
+- `Tools/roads` - `fetch.sh` downloads OpenStreetMap's Florida and Bahamas
+  extracts, `extract.py` writes `Content/Data/roads.bin` (see Roads).
+- `Tools/textures/ground.py` - packs the road and grass scans (see Roads).
 - `Tools/walker` - `install.sh` copies in Epic's mannequin, `rig.py` rigs your
   own character onto it (see Walking about).
 - `Tools/unreal/setup.py` - rebuilds the boat meshes, materials and level
@@ -187,7 +190,10 @@ Git, pushed to a private GitHub repo (`willfarparan-prog/ship-sim-unreal`,
 branch `main`). Only what Unreal can't rebuild is kept: `Source`, `Config`,
 `Content`, `Tools`, the project file, this README and `Play.command`;
 `.gitignore` leaves out `Binaries`, `Intermediate`, `Saved` and
-`DerivedDataCache`. No file is near GitHub's 100 MB limit, so there is no Git
+`DerivedDataCache`, and the downloads that can be fetched again: the
+OpenStreetMap extracts (`Tools/roads/osm`), the Python tools' `.venv`, and the
+licensed scans the roads are textured with (`Tools/textures/ground`,
+`Content/Textures/Ground`; see Roads). No file is near GitHub's 100 MB limit, so there is no Git
 LFS; add it before committing big textures or meshes. `Play.command` finds the
 engine under your home folder, or wherever `SHIPSIM_UE` points.
 
@@ -406,6 +412,65 @@ between; some beaches get more than others. Testing:
 `0.05,1,1,0,1,1`; debug 1 paints the soaked sand red, the glassy film green and
 the swash blue, 2 the shore's coordinates, 3 the seaweed red, the scrub green
 and how overgrown blue).
+
+### Roads
+
+**Where they come from** (`Tools/roads`). Every road of Miami, the Keys and
+the Bahamas the game shows, from OpenStreetMap (data (c) OpenStreetMap
+contributors, ODbL). `fetch.sh` downloads Geofabrik's Florida and Bahamas
+extracts (about 700 MB, into `Tools/roads/osm`, left out of git) and sets up a
+Python `.venv` with pyosmium; `extract.py` keeps the motorways down to
+residential streets inside the game's charts and writes `Content/Data/roads.bin`
+(about 7 MB, kept in git, so nobody needs the downloads to play).
+
+**Full width.** Each road is drawn as wide as it is: its lanes (3.0-3.66 m by
+kind, OSM's `lanes` where given), shoulders, parking lanes (`parking:*`), the
+median of a divided road, and either side a kerb, a verge and a sidewalk
+(OSM's `sidewalk` where given). Miami's are its usual ones - a grass swale and
+a 1.5-2 m concrete walk on the streets, wide walks and no grass on the main
+roads; South Beach and downtown/Brickell get 3 m paver walks; the Bahamas
+rough verges and few sidewalks; bridges a narrow walk and parapets; causeways
+rough verges and rock embankments down to the water. The sidewalks are cut
+back at a junction so the corners meet, and the markings fade out across it.
+
+**Fitting them to the game's coast** (`SimCore/Roads`). The coastline is
+coarser than OSM's, so each point is checked against the land: a road a little
+off it is moved inland, one over water is a bridge (raised in one smooth arch
+across its whole chain of pieces, on piers) or, if it runs between two shores,
+a causeway on an embankment; roads on islands the game doesn't have (Venetian
+Islands, Star and Fisher Islands' streets, Paradise Island; about 8%) are left
+out. The city's boxes that stood on a road are taken away.
+`Tools/parity/roads.sh` checks the build, its cost and draws maps of downtown,
+South Beach, Nassau and Bimini.
+
+**Streaming.** The roads are built in 2 km squares round the camera, up to
+four a frame, nearest first: main roads, bridges and causeways out to the draw
+distance (8 km at most), streets to 3 km. Downtown, the busiest place, is about
+600 000 vertices; the roads cost no measurable GPU time.
+
+**The material** (`M_Road`, `Tools/unreal/road.hlsl`). Scanned asphalt (main
+roads darker and fresher), concrete and herringbone-paver walks, mown lawn and
+wild grass verges, and old concrete on bridges and seawalls, all from one shared
+sampler and only what each pixel needs. Drawn on top: the lane markings (double
+yellow, 3 m dashes on 12 m, edge lines, one-way roads), crosswalks and stop
+bars at junctions of marked roads, wheel-polished paths and the oil line down
+each lane, patches of newer asphalt, the walks' 5 ft joints and driveways
+across the swale. The islands' open land (`M_Ground`, `Tools/unreal/ground.hlsl`)
+keeps its colours but takes the grain of the grass scans.
+
+**The scans.** They are licensed Megascans, so they are not in git. To set them
+up, put the downloaded folders in `~/Desktop/Textures` (or give the folder as
+the argument), then
+
+    Tools/roads/.venv/bin/python Tools/textures/ground.py
+    SHIPSIM_STEPS=roads "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+`ground.py` packs each into a colour map (AO folded in, roughness in alpha) and
+a DirectX normal map at 1024; the `roads` step imports them into
+`Content/Textures/Ground` (`SHIPSIM_REIMPORT=1` imports them again) and builds
+`M_Road` and `M_Ground`. Without the scans (a fresh clone) the game draws the
+roads in flat colours and the land as before (`M_Land`).
+Testing: `-ShipNoRoads` leaves the roads out.
 
 ### Wakes, prop wash and spray
 

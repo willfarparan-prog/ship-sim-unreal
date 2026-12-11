@@ -30,3 +30,9 @@ Tools/export/node_modules/
 
 # Poly Haven sources for the beach (Tools/textures/fetch.sh downloads them).
 Tools/textures/polyhaven/
+
+# Roads: the OpenStreetMap extracts and the reader for them (Tools/roads/fetch.sh).
+Tools/roads/osm/
+Tools/roads/.venv/
+Tools/textures/ground/
+Content/Textures/Ground/

@@ -3,13 +3,15 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, materials, ocean, beach, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, materials, ocean, beach, roads, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
 Tools/walker/install.sh first; jason brings in your own character, made by
 Tools/walker/rig.py; beach brings in the sand's scans, downloaded by
-Tools/textures/fetch.sh, and makes the sand's material).
+Tools/textures/fetch.sh, and makes the sand's material; roads brings in the
+road scans packed by Tools/textures/ground.py and makes the roads' material and
+the land's grass, M_Ground).
 """
 import json
 import os
@@ -962,6 +964,119 @@ def ribbon_material():
     library.save_asset("/Game/Materials/M_Ribbon")
 
 
+ROAD_SURFACES = ["AspMain", "AspStreet", "Walk", "Walk2", "Pavers", "Lawn", "Wild", "Concrete", "OldConcrete"]
+ROAD_SOURCE = os.path.join(PROJECT, "Tools", "textures", "ground")
+
+
+def road_textures():
+    """Bring in the road scans (Tools/textures/ground.py packs them) as
+    /Game/Textures/Ground/T_<surface>_C (colour, roughness in alpha) and _N."""
+    for name in ROAD_SURFACES:
+        for letter in "CN":
+            target = "T_%s_%s" % (name, letter)
+            source = os.path.join(ROAD_SOURCE, target + ".png")
+            path = "/Game/Textures/Ground/" + target
+            if not os.path.exists(source):
+                log("no %s: run Tools/textures/ground.py" % source)
+                continue
+            if library.does_asset_exist(path) and not os.environ.get("SHIPSIM_REIMPORT"):
+                continue
+            task = unreal.AssetImportTask()
+            task.filename = source
+            task.destination_path = "/Game/Textures/Ground"
+            task.destination_name = target
+            task.automated = True
+            task.replace_existing = True
+            task.save = False
+            assets.import_asset_tasks([task])
+            texture = library.load_asset(path)
+            texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
+            if letter == "C":
+                texture.set_editor_property("srgb", True)
+                texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
+            else:
+                texture.set_editor_property("srgb", False)
+                texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+                texture.set_editor_property("flip_green_channel", False)
+            library.save_asset(path)
+
+
+def road_material():
+    """The real roads (SimCore/Roads, road.hlsl): scanned asphalt with lane
+    markings, sidewalks and grass verges, bridge concrete and causeway rock, from
+    the mesh's UVs. Two-sided: the parapets and piers are single faces."""
+    code = open(os.path.join(PROJECT, "Tools", "unreal", "road.hlsl")).read()
+    material = new_material("M_Road")
+    material.set_editor_property("two_sided", True)
+    material.set_editor_property("tangent_space_normal", False)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    wrap = unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS
+    inputs = []
+    y = -900
+    for name in ROAD_SURFACES:
+        for letter, kind in (("C", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR), ("N", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)):
+            texture = library.load_asset("/Game/Textures/Ground/T_%s_%s" % (name, letter))
+            if texture is None:
+                raise RuntimeError("no T_%s_%s: run Tools/textures/ground.py, then this step" % (name, letter))
+            expression = node(material, unreal.MaterialExpressionTextureObjectParameter, -1300, y, parameter_name=name + letter,
+                              texture=texture, sampler_type=kind)
+            expression.set_editor_property("sampler_source", wrap)
+            inputs.append((name + letter, expression))
+            y += 60
+    inputs += [("UV%d" % i, node(material, unreal.MaterialExpressionTextureCoordinate, -900, -200 + 80 * i, coordinate_index=i)) for i in range(4)]
+    inputs += [
+        ("WorldPos", node(material, unreal.MaterialExpressionWorldPosition, -900, 140)),
+        ("NG", node(material, unreal.MaterialExpressionVertexNormalWS, -900, 200)),
+        ("PD", node(material, unreal.MaterialExpressionPixelDepth, -900, 260)),
+    ]
+    road = custom(material, -500, 0, "Road", code, inputs, f3, [("N", f3), ("Roughness", f1), ("AO", f1)])
+    mel.connect_material_property(road, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(road, "N", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(road, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(road, "AO", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Road")
+
+
+def ground_material():
+    """The islands' open land (Tools/unreal/ground.hlsl, on Game/ShipWorld's island
+    tops): their vertex colour with the grain of the grass scans. Falls back to
+    M_Land in the game when missing."""
+    code = open(os.path.join(PROJECT, "Tools", "unreal", "ground.hlsl")).read()
+    material = new_material("M_Ground")
+    material.set_editor_property("tangent_space_normal", False)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    wrap = unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS
+    inputs = []
+    y = -400
+    for name in ("Lawn", "Wild"):
+        for letter, kind in (("C", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR), ("N", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)):
+            texture = library.load_asset("/Game/Textures/Ground/T_%s_%s" % (name, letter))
+            if texture is None:
+                raise RuntimeError("no T_%s_%s: run Tools/textures/ground.py, then the roads step" % (name, letter))
+            expression = node(material, unreal.MaterialExpressionTextureObjectParameter, -1100, y, parameter_name=name + letter,
+                              texture=texture, sampler_type=kind)
+            expression.set_editor_property("sampler_source", wrap)
+            inputs.append((name + letter, expression))
+            y += 60
+    vertex_colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs += [
+        ("VC", vertex_colour),
+        ("VW", (vertex_colour, "A")),
+        ("WorldPos", node(material, unreal.MaterialExpressionWorldPosition, -900, 80)),
+        ("NG", node(material, unreal.MaterialExpressionVertexNormalWS, -900, 140)),
+        ("PD", node(material, unreal.MaterialExpressionPixelDepth, -900, 200)),
+    ]
+    ground = custom(material, -500, 0, "Ground", code, inputs, f3, [("N", f3), ("Roughness", f1)])
+    mel.connect_material_property(ground, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(ground, "N", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(ground, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    shine = node(material, unreal.MaterialExpressionConstant, -400, 300, r=0.2)
+    mel.connect_material_property(shine, "", unreal.MaterialProperty.MP_SPECULAR)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Ground")
+
+
 # --- The level ---------------------------------------------------------------
 
 def level():
@@ -1054,6 +1169,10 @@ if "ocean" in STEPS or "materials" in STEPS:
 if "materials" in STEPS or "wakes" in STEPS:
     bowwave_material()
     ribbon_material()
+if "materials" in STEPS or "roads" in STEPS:
+    road_textures()
+    road_material()
+    ground_material()
 if "walker" in STEPS:
     walker()
 if "jason" in STEPS:
