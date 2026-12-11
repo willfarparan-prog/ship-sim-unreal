@@ -218,7 +218,7 @@ of the sea at 30 knots. J is measured against the sea at that spot, not the
 open ocean's, so a sheltered harbour in a blow still breaks. A **foam map**
 1 km square round the camera (1 m texels, two half-float render targets drawn
 one from the other each frame) remembers it:
-- **R:** whitecap foam, refreshed where a crest breaks, else fading with a time constant from the wave period.
+- **R:** whitecap foam left behind: fading with a time constant from the wave period, plus what a breaking crest lays down while it passes. (Keeping the most seen instead filled the whole sea in a storm.)
 - **G:** its age.
 - **B:** a separate **hull-contact mask**: a band along each hull's waterline (the eight nearest boats and traffic ships, fine at the bow, full to the transom), stronger with speed through the water and sea state, fading in about 2.5 s, so a moving hull leaves foam down its sides.
 
@@ -228,8 +228,10 @@ draws out into **wind streaks**. Beyond the map the whitecaps fall back to
 three snapshots of J from a few seconds ago. Foam is drawn with a **detail
 texture** (`SimCore/FoamDetail`, 512 x 512, repeating, with mips): R bubble
 froth, G lumps, B streaks stretched 8:1, A speckle. Bubble size follows
-distance, big patches are torn where the lumps thin, and the streak channel
-lies down the wind. Testing flags: `-ShipFoamMap=0` (no map: history
+distance, big patches are torn where the lumps thin and holed so water shows
+through, they are shaded with the wave they lie on, and the streak channel
+lies down the wind; in a gale thin broken lines of foam run downwind too.
+`-ShipPitch=<degrees>` and `-ShipZoom=<times>` aim the film camera. Testing flags: `-ShipFoamMap=0` (no map: history
 whitecaps, no hull foam), `-ShipFoamDebug` (paints the map: whitecap foam red,
 hull foam blue).
 

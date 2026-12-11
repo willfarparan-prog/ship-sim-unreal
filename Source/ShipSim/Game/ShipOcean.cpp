@@ -476,7 +476,7 @@ void AShipOcean::Show(ss::WaveSea& Sea, double X, double Z, double Shelter, cons
 	const double U = FMath::Max(Sea.windSpeed, 0.3);
 	const double Breaking = FMath::Clamp((U - 3) / 20, 0.0, 1.0);
 	const double Cover = FMath::Min(3.84e-6 * FMath::Pow(U, 3.41), 0.3);
-	const double Fresh = FMath::Min(Cover * 0.48, 0.13);
+	const double Fresh = FMath::Min(Cover * 0.44, 0.09);
 	const double Threshold = U < 3 || Fresh < 1e-5 ? -1 : 1 + Spec->sigmaJ * Probit(Fresh);
 	Material->SetVectorParameterValue(TEXT("FoamP"), FLinearColor(Threshold, Spec->sigmaJ * 0.45, FMath::Clamp(Tp * 0.45, 2.5, 9.0), Breaking));
 

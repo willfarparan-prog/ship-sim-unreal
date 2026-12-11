@@ -231,9 +231,9 @@ float4 streakT = FoamDetail.SampleGrad(FoamDetailSampler, float2(across / 60.0, 
 // Gale: foam blown into long thin streaks down the wind.
 float wob = (noise.Value(float2(across / 25.0, along / 40.0)) - 0.5) * 14.0;
 float ridge = 1 - abs(noise.Value(float2((across + wob) / 5.0, along / 45.0)) * 2.0 - 1.0);
-float lines = smoothstep(0.9, 0.985, ridge);
-float lineBreak = smoothstep(0.55, 0.8, noise.Value(float2(across / 18.0, along / 14.0) + 21.0));
-float windrow = lines * lineBreak * smoothstep(0.6, 1.0, FoamP.w) * (0.3 + 0.7 * saturate(resid * 3.0));
+float lines = smoothstep(0.87, 0.99, ridge);
+float lineBreak = smoothstep(0.48, 0.78, noise.Value(float2(across / 18.0, along / 14.0) + 21.0));
+float windrow = lines * lineBreak * smoothstep(0.6, 1.0, FoamP.w) * (0.55 + 0.45 * saturate(resid * 3.0));
 resid = max(resid, windrow * 0.7);
 float whiteAmt = max(brk0, resid);
 // Close up, foam is heaped bubbles, not a sheet of snow.
@@ -246,32 +246,45 @@ if (whiteAmt > 0.002)
 	// Fresh: the tumbling white mass on the crest, lumpy, fraying into bubbles.
 	float lump = dBig.g * 0.55 + dMid.g * 0.3 + dSmall.g * 0.15;
 	float fine = dMid.r * 0.45 + dSmall.g * 0.35 + dSmall.a * 0.2;
-	float freshCov = smoothstep(0, 0.35, brk0 * 1.2 - (1 - lump) * 0.5 - (1 - fine) * 0.25 + 0.2);
+	// (its edge torn by the bubbles, not a soft cotton blob)
+	float freshCov = smoothstep(0, 0.22, brk0 * 1.2 - (1 - lump) * 0.55 - (1 - fine) * 0.5 + 0.2);
 	// Holes torn in it where the lumps thin, so even a big patch is not a sheet.
 	float tear = smoothstep(0.5, 0.8, (1 - dBig.g) * 0.6 + (1 - dMid.g) * 0.4);
 	// Old: drawn out downwind into streaks, opening into lace and thinning.
 	float ageF = saturate(age / max(FoamP.z * 1.6, 0.1));
 	// The wind draws it into lines only in a real blow; below that it lies in patches.
-	float drawn = lerp(0.14, 0.55, smoothstep(0.45, 0.9, FoamP.w)) * (0.6 + 0.4 * ageF);
+	float drawn = lerp(0.12, 0.36, smoothstep(0.45, 0.9, FoamP.w)) * (0.6 + 0.4 * ageF);
 	float marb = streakT.b * drawn + dMid.g * 0.3 + dBig.g * 0.2 + dBig.r * (0.62 - drawn) * 0.7 + dMid.r * (0.3 - 0.12 * ageF);
 	float th = 1.05 - 0.75 * saturate(resid);
 	float lace = smoothstep(th - 0.06, th + 0.22, marb);
-	lace *= (0.95 - 0.4 * ageF) * smoothstep(0, 0.25, resid);
+	lace *= (0.88 - 0.38 * ageF) * smoothstep(0, 0.25, resid);  // old foam is a film: water shows through
 	// As it ages the film between the bubbles bursts first: threads along the
 	// walls, with dark water in the holes.
 	// (the big tile's web is metres wide, so the holes show from the bridge too)
 	float walls = smoothstep(0.18, 0.62, dBig.r * 0.6 + dMid.r * 0.45 + dSmall.r * 0.2 + (dMid.g - 0.55) * 0.5);
 	lace *= lerp(1, walls * 1.3, saturate(0.45 + 0.55 * ageF));
-	float wc = max(freshCov * (0.5 + 0.5 * walls), lace) * (1 - 0.55 * tear);
+	float wc = max(freshCov * (0.45 + 0.55 * walls), lace) * (1 - 0.55 * tear);
+	// Holes a few metres across, ringed with froth, all through it.
+	float holes = smoothstep(0.34, 0.62, dMid.r * 0.55 + dSmall.r * 0.45);
+	wc *= lerp(1, 0.5 + 0.65 * holes, (1 - smoothstep(0.4, 3.0, fw)) * (1 - 0.6 * saturate(brk0)));
+	// The gale's streaks: thin broken lines of foam down the wind.
+	wc = max(wc, windrow * 0.55 * smoothstep(0.35, 0.8, streakT.b * 0.25 + dMid.r * 0.45 + dSmall.r * 0.4 + (dMid.g - 0.5) * 0.4));
 	// Bubbles at the size the eye can make out from here: the bigger froth further off.
 	float bub = lerp(dMid.r * 0.6 + dBig.r * 0.25 + dMid.a * 0.25, dSmall.r * 0.55 + dMid.r * 0.3 + dSmall.a * 0.25, nearF);
 	wc *= lerp(1, smoothstep(0.12, 0.55, bub + wc * 0.3 - 0.12), 0.35 + 0.4 * nearF);
 	// Far away the pattern is finer than a pixel: the breaking crests stay as
 	// bright specks, the old lace only a faint wash.
-	wc = lerp(wc, saturate(brk0 * 0.75 + resid * resid * 0.2), smoothstep(0.6, 5.0, fw));
+	wc = lerp(wc, saturate((brk0 * 0.75 + resid * resid * 0.2) * saturate(dMid.g * 2.2 - 0.35)), smoothstep(0.6, 5.0, fw));
 	float3 wcol = float3(0.93, 0.95, 0.96) * (Ambient * 1.1 + SunColour.rgb * (0.2 + 0.65 * diffuse) * saturate(L.z));
 	wcol *= lerp(float3(0.8, 0.88, 0.94), float3(1.04, 1.04, 1.04), smoothstep(0.2, 0.75, lump * 0.6 + fine * 0.2 + marb * 0.2));
 	wcol *= lerp(0.84, 1.06, smoothstep(0.1, 0.8, lump * 0.5 + bub * 0.5));
+	// It lies on the waves and takes their shape: bright on faces toward the
+	// sun, grey-blue on those turned away, and heaped, each lump lit on its
+	// sunward side.
+	wcol *= lerp(float3(0.5, 0.58, 0.66), float3(1.12, 1.11, 1.08), saturate(0.55 + 2.2 * (diffuse - saturate(L.z))));
+	float2 sunward = L.xy / max(length(L.xy), 1e-3);
+	float4 dLit = DETAIL(gp + 31.0 + sunward * 0.45, 7.0);
+	wcol *= 1 + clamp((dMid.g - dLit.g) * 2.2, -0.3, 0.3) * (1 - smoothstep(0.3, 2.0, fw));
 	colour = lerp(colour, wcol, saturate(wc));
 }
 

@@ -1,9 +1,11 @@
 // The foam map: a square of sea round the camera (Box: centre, size), fixed to
 // the water, which remembers the foam from frame to frame (Game/ShipOcean,
 // drawn into one render target from the other each frame).
-//   R  whitecap foam: where the surface is squeezed into a breaking crest now
-//      (the Jacobian J of the sideways motion of tiles 0 and 1, as M_Ocean works
-//      it out), else what was there, fading with time constant FoamP.z
+//   R  whitecap foam left behind: what was there, fading with time constant
+//      FoamP.z, plus what a breaking crest lays down while it passes (where the
+//      surface is squeezed: the Jacobian J of the sideways motion of tiles 0 and
+//      1, as M_Ocean works it out). A crest sweeping by leaves a thin trail;
+//      only water that breaks for a while turns solid.
 //   G  its age: seconds since a crest last broke here
 //   B  foam against the hulls (Hull0..7: the boats near the camera), fading faster
 // The foam drifts down the wind, and is smeared a little along it each frame,
@@ -87,13 +89,13 @@ J = 1 + (J - 1) / jScale;
 float2 gp = float2(-(rel.y + BoxWrap.y), rel.x + BoxWrap.x);
 float rag = f.Value(gp * 0.75) * 0.6 + f.Value(gp * 2.25 + 9.0) * 0.4;
 float thr = FoamP.x + (rag - 0.5) * FoamP.y * 3.0;
-// Only crests that really break: the map keeps the most it has seen, so a
-// generous edge (as the three-moment history needs) would whiten the whole sea.
+// Only crests that really break: a generous edge (as the three-moment history
+// needs) would whiten the whole sea.
 float now = FoamP.x > -0.5 ? smoothstep(thr + FoamP.y * 0.5, thr - FoamP.y, J) : 0;
 
 float faded = prev.r * exp(-dt / max(FoamP.z, 0.5));
-float foam = max(faded, now);
-float age = now >= faded ? 0 : min(prev.g + dt, 120);
+float foam = saturate(faded + now * dt * 2.6);
+float age = now > 0.25 ? 0 : min(prev.g + dt, 120);
 
 // --- Against the hulls ---
 float contact = 0;

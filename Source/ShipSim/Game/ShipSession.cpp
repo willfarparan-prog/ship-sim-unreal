@@ -501,15 +501,16 @@ void FShipSession::Spindrift(double Dt)
 		if (Y < Hs * 0.34) continue;
 		const double Fall = 2 * Y - Sea.SampleHeight(X + Dx * Step, Z + Dz * Step) - Sea.SampleHeight(X - Dx * Step, Z - Dz * Step);
 		if (Fall < 0.07 * Step) continue;
-		// A puff torn off a short length of the crest: mostly mist, a few drops.
+		// A wisp torn off a length of the crest and drawn out downwind: mostly
+		// mist, a few drops. (Bunched and thick, they made a white ball.)
 		for (int32 I = 0; I < 12; I++)
 		{
 			const bool bMist = I % 4 != 3;
-			const double Along = FMath::FRandRange(-1.1, 1.1), Fast = U * FMath::FRandRange(0.25, 0.5);
-			Spray.Spawn(X - Dz * Along, Y + 0.1, Z + Dx * Along,
+			const double Along = FMath::FRandRange(-3.5, 3.5), Out = FMath::FRandRange(0.0, 4.0), Fast = U * FMath::FRandRange(0.25, 0.5);
+			Spray.Spawn(X - Dz * Along + Dx * Out, Y + 0.1, Z + Dx * Along + Dz * Out,
 				Dx * Fast + FMath::FRandRange(-0.4, 0.4), FMath::FRandRange(0.5, 1.8), Dz * Fast + FMath::FRandRange(-0.4, 0.4),
-				FMath::FRandRange(0.6, 1.4), bMist ? FMath::FRandRange(0.9, 1.8) : FMath::FRandRange(0.14, 0.3),
-				Y - Hs * 0.5, bMist, bMist ? 4.5 : 1.0);
+				FMath::FRandRange(0.6, 1.4), bMist ? FMath::FRandRange(0.5, 1.1) : FMath::FRandRange(0.14, 0.3),
+				Y - Hs * 0.5, bMist, bMist ? 2.2 : 1.0);
 		}
 	}
 }
