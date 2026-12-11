@@ -208,7 +208,9 @@ std::shared_ptr<const FftSpectrum> BuildSpectrum(const FftParams& p, uint32_t ge
 	// middle one down to 1/32 of its own, the small one to 1/100.
 	const double kEdge[4] = {0, (kTau * 32) / L[0], (kTau * 32) / L[1], (kTau * 100) / L[2]};
 	const double hs2 = p.heightScale * p.heightScale;
-	const double sp0 = 11.5 * std::pow(0.855, -2.5);  // spreading at the peak of a fully developed sea
+	// Spreading at the peak (Hasselmann's measurements): the wind sea runs in a
+	// fan of directions, so its crests are short and cross one another.
+	const double sp0 = 9.8;
 	const double sigW = 0.08 * ws;
 	const double swellVar = (p.swellHeight / 4) * (p.swellHeight / 4);
 
@@ -255,6 +257,7 @@ std::shared_ptr<const FftSpectrum> BuildSpectrum(const FftParams& p, uint32_t ge
 				pmSum += psiW[c][idx];
 				psiW[c][idx] *= peak;
 				jonswapSum += psiW[c][idx];
+				if (c == kFftCascades - 1) psiW[c][idx] *= 1.25;  // a little more short chop than the textbook
 				// Swell (shape only; scaled below to its height).
 				const double sw = std::exp(-((w - ws) * (w - ws)) / (2 * sigW * sigW)) * std::pow(std::fabs(std::cos((th - swellAng) / 2)), 50);
 				if (sw > 1e-6)
