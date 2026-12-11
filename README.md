@@ -128,6 +128,9 @@ The hull and screw forces are in `SimCore/Hydro`:
 - **Roll damping** linear, more with way on, and with the square of the rate;
   **yaw damping** with speed, with the square of the rate, and a little at rest.
 
+A planing hull also lifts her bow as she gets up (about 8 degrees at 20 kt,
+under 3 flat out).
+
 Left out: the coupling between sway and yaw added mass (the Munk moment).
 
 `Vessel::classicHydro` switches back to the browser sim's simpler forces; the

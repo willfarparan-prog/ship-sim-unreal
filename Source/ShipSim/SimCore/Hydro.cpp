@@ -13,8 +13,12 @@ namespace
 	constexpr double kWake = 0.45;   // how much of the stern's sideways motion reaches the rudder
 }
 
-void Hydro::Init(const BoatDef& d, double mass, const Vec3& inertia, double bollardPull, double topSpeed)
+void Hydro::Init(const BoatDef& d, double mass, const Vec3& cg, const Vec3& inertia, double bollardPull, double topSpeed)
 {
+	// How hard the waterplane resists being pitched (N m a radian).
+	pitchStiffness = 0;
+	for (const PillarDef& pl : d.pillars)
+		if (!pl.house) pitchStiffness += kRho * kGrav * pl.area * (pl.z - cg.z) * (pl.z - cg.z);
 	planing = d.physics.planing != 0;
 	length = d.L;
 	vTop = std::max(topSpeed, 1.0);
@@ -124,6 +128,15 @@ double Hydro::RollDamping(double p, double u) const
 	// wings), and with the square of the rate (eddies off the bilges).
 	const double lift = 1 + 0.8 * std::min(std::fabs(u) / vTop, 1.0);
 	return -rollInertia * p * (rollRate * lift + 0.5 * std::fabs(p));
+}
+
+double Hydro::TrimMoment(double u) const
+{
+	if (!planing || u <= 0) return 0;
+	const double Fn = u / std::sqrt(kGrav * length);
+	const double x = (Fn - 1.0) / 0.5;
+	const double degrees = 3.0 * SmoothStep(Fn, 0.35, 0.9) + 3.0 * std::exp(-x * x);
+	return pitchStiffness * Deg2Rad(degrees);
 }
 
 double Hydro::YawDamping(double r) const

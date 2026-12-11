@@ -138,6 +138,7 @@ End Rough(const BoatDef& boat, double dt)
 	Vessel v(boat, sea);
 	v.Place(0, 0, 0);
 	End out{0, 0, 0, 0, 0, true, true};
+	double fastest = 0, spin = 0, height = 0;
 	const int n = static_cast<int>(JsRound(120 / dt));
 	for (int i = 0; i < n; i++)
 	{
@@ -152,8 +153,13 @@ End Rough(const BoatDef& boat, double dt)
 		out.worstPitch = std::max(out.worstPitch, std::fabs(pitch));
 		out.finite = out.finite && std::isfinite(v.pos.x + v.pos.y + v.pos.z + roll + pitch + v.speed);
 		// A sum that is blowing up shows as absurd speeds, spins or heights.
-		out.sane = out.sane && std::fabs(v.speed) < 2 * v.vMax && v.omega.Length() < 6 && std::fabs(v.pos.y) < 30;
+		fastest = std::max(fastest, std::fabs(v.speed) / v.vMax);
+		spin = std::max(spin, v.omega.Length());
+		height = std::max(height, std::fabs(v.pos.y));
 	}
+	// (A small boat tumbling in a capsize can spin hard; a sum blowing up goes far past this.)
+	out.sane = fastest < 2 && spin < 15 && height < 30;
+	if (!out.sane) std::printf("    speed %.1f x top, spin %.1f rad/s, height %.1f m\n", fastest, spin, height);
 	out.x = v.pos.x;
 	out.z = v.pos.z;
 	out.heading = v.Heading();

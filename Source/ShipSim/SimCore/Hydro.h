@@ -22,7 +22,10 @@ public:
 	/** What heave damping is scaled by, so its damping ratio stays as designed. */
 	double heaveScale = 1;
 
-	void Init(const BoatDef& d, double mass, const Vec3& inertia, double bollardPull, double topSpeed);
+	void Init(const BoatDef& d, double mass, const Vec3& cg, const Vec3& inertia, double bollardPull, double topSpeed);
+
+	/** Bow-up moment (N m) on a planing hull at speed u: she squats and lifts her nose over the hump, then runs flatter. */
+	double TrimMoment(double u) const;
 
 	/** Water's drag along the hull at speed u through it (N, opposing u): skin friction and wave-making. */
 	double Resistance(double u) const;
@@ -45,7 +48,7 @@ public:
 
 private:
 	double length = 1, wetted = 1, frictionScale = 1, waveK = 0, vTop = 1, pull = 0;
-	double rollInertia = 1, yawInertia = 1, rollRate = 0.15;
+	double rollInertia = 1, yawInertia = 1, rollRate = 0.15, pitchStiffness = 0;
 	bool planing = false;
 
 	double Friction(double u) const;

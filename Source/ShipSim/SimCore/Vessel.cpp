@@ -70,7 +70,7 @@ Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 	cR = 0.017 * kRho * d.T * std::pow(d.L, 3) * p.yawDamping;
 	kR2 = (kRho * d.T * std::pow(d.L, 4)) / 64;
 	rudderArea = p.rudderArea;
-	hydro.Init(d, mass, I, T0, vMax);
+	hydro.Init(d, mass, cg, I, T0, vMax);
 
 	stabilisers.Init(*this);
 	systems.Init(*this);
@@ -322,7 +322,8 @@ void Vessel::Substep(double h)
 	TB.z += -clr.y * fs;
 
 	const double yawRate = omega.y;
-	const double yawGain = classicHydro ? 1.0 : kYawGain;
+	// (a planing hull riding bow-up grips harder with what is left in the water)
+	const double yawGain = classicHydro ? 1.0 : (p.planing != 0 ? 1.5 : kYawGain);
 	TB.y += -(cR * std::fabs(u) * yawRate + kR2 * yawRate * std::fabs(yawRate)) * yawGain * wet * shallow.sway;
 	if (classicHydro)
 	{
@@ -334,6 +335,8 @@ void Vessel::Substep(double h)
 		TB.x += -(I.x + hydro.addedInertia.x) * p.pitchDamping * omega.x * wet;
 		TB.z += hydro.RollDamping(omega.z, u) * wet;
 		TB.y += hydro.YawDamping(yawRate) * wet;
+		// (the lift is under her: none once she is on her beam ends)
+		TB.x += hydro.TrimMoment(u) * wet * std::max(Vec3(0, 1, 0).Rotated(q).y, 0.0);
 		// The water a wave accelerates carries the added mass along too.
 		const Vec3 accB = waterAcc.Rotated(qInv);
 		FB.x += hydro.addedMass.x * accB.x * wet;
