@@ -178,6 +178,10 @@ void AShipWeather::Air(const FShipSession& Session)
 	Fog->SetFogInscatteringColor(FLinearColor(static_cast<float>(3.0 * Lit), static_cast<float>(3.15 * Lit), static_cast<float>(3.35 * Lit)));
 	const float Sky = static_cast<float>(1 - Thick);
 	Fog->SkyAtmosphereAmbientContributionColorScale = FLinearColor(Sky, Sky, Sky);
+	// In clear air the sky has its own haze, and the fog drawn over it was a
+	// dark band along the horizon: stop it beyond the sea's edge (40 km). In
+	// thick weather it veils the sky too, from where its colour matches.
+	Fog->SetFogCutoffDistance(Thick < 0.12 ? 6.0e6f : 0.f);
 }
 
 // Rain falling past the lens: streaks on a quad that rides the camera, slanted

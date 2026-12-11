@@ -199,6 +199,9 @@ afternoon sun on the yacht's default heading).
 (`ocean_colour.hlsl`). From a fresh breeze up, `FShipSession::Spindrift` puffs
 spray off high, sharp crests round you. It is faint.
 
+**Horizon.** In clear air the weather fog stops short of the sky (which has its
+own haze); in thick weather it veils the sky too.
+
 **Ripples** (`SimCore/RippleDetail`). Waves finer than the FFT tiles: a
 repeating 512 x 512 square of 220 waves (slopes, slope squared) laid four times
 (11 m and 3.1 m across, turned either side of the wind and sliding), as strong as
