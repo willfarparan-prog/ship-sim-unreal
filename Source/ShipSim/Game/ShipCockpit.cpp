@@ -103,12 +103,15 @@ bool AShipCockpit::Build(const FString& Id, const FVector& Offset)
 {
 	const ss::Json& Layout = ShipData::Cockpits()[TCHAR_TO_UTF8(*Id)];
 	if (Layout.type != ss::Json::Type::Obj) return false;
-	Base->SetRelativeLocation(Offset);
+	// A helm borrowed from another boat sits somewhere else in this one.
+	const ss::Json& Shift = Layout["shift"];
+	const ss::Vec3 Moved(Shift.At(0).Num(), Shift.At(1).Num(), Shift.At(2).Num());
+	Base->SetRelativeLocation(Offset + ShipData::ToUE(Moved));
 	Roboto = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/Roboto.Roboto"));
 	Mono = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono"));
 
 	const ss::Json& EyeAt = Layout["eye"];
-	Eye = ss::Vec3(EyeAt.At(0).Num(), EyeAt.At(1).Num(), EyeAt.At(2).Num());
+	Eye = ss::Vec3(EyeAt.At(0).Num(), EyeAt.At(1).Num(), EyeAt.At(2).Num()) + Moved;
 	Pitch = Layout["pitch"].Num(-0.05);
 	bNeedsScope = Layout["scope"].Truthy();
 	bNeedsChart = Layout["chart"].Truthy();
@@ -126,7 +129,7 @@ bool AShipCockpit::Build(const FString& Id, const FVector& Offset)
 		C->RegisterComponent();
 		return C;
 	};
-	Static = MeshComponent(FString(TEXT("cockpit_")) + Id, Base);
+	Static = MeshComponent(FString(TEXT("cockpit_")) + UTF8_TO_TCHAR(Layout["mesh"].Str(TCHAR_TO_UTF8(*Id)).c_str()), Base);
 
 	// The moving parts, each hung from its parent part or the model.
 	const ss::Json& PartList = Layout["parts"];

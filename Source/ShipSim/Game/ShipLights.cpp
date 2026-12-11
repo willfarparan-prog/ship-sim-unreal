@@ -57,6 +57,7 @@ void AShipLights::Show(FShipSession& Session, const ss::Vec3& Eye, ACameraActor*
 		TArray<uint8> Bytes;
 		if (ShipData::LoadBytes(TEXT("lights.json"), Bytes))
 			Data.Load(std::string(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num()));
+		for (const ss::Json& Extra : ShipData::Extras()) Data.AddBoat(Extra["boat"]["id"].Str(), Extra["lights"]);
 	}
 
 	const double Night = Session.Night, Vis = Session.Here.visibility;

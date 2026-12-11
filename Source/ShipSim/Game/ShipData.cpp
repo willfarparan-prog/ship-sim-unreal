@@ -1,6 +1,8 @@
 #include "ShipData.h"
 
+#include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 
 #include <string>
@@ -43,10 +45,33 @@ namespace ShipData
 		return Instance;
 	}
 
+	const std::vector<ss::Json>& Extras()
+	{
+		static std::vector<ss::Json> Instance;
+		static bool bLooked = false;
+		if (bLooked) return Instance;
+		bLooked = true;
+		TArray<FString> Files;
+		IFileManager::Get().FindFiles(Files, *(FPaths::ProjectContentDir() / TEXT("Data/Extra/*.json")), true, false);
+		Files.Sort();
+		for (const FString& File : Files)
+		{
+			ss::Json Extra = LoadJson(*(FString(TEXT("Extra/")) + File));
+			const FString Id = UTF8_TO_TCHAR(Extra["boat"]["id"].Str().c_str());
+			// A model kept out of git may not be here: leave that boat out.
+			if (!Id.IsEmpty() && FPackageName::DoesPackageExist(TEXT("/Game/Boats/SM_boat_") + Id)) Instance.push_back(std::move(Extra));
+		}
+		return Instance;
+	}
+
 	const std::vector<ss::BoatDef>& Boats()
 	{
 		static std::vector<ss::BoatDef> Instance;
-		if (Instance.empty()) Instance = ss::LoadBoats(LoadJson(TEXT("boats.json")));
+		if (Instance.empty())
+		{
+			Instance = ss::LoadBoats(LoadJson(TEXT("boats.json")));
+			for (const ss::Json& Extra : Extras()) Instance.push_back(ss::BoatDef::FromJson(Extra["boat"]));
+		}
 		return Instance;
 	}
 
@@ -59,13 +84,39 @@ namespace ShipData
 
 	const std::vector<ss::BowWaveHull>& BowWaveHulls()
 	{
-		static std::vector<ss::BowWaveHull> Instance = ss::LoadBowWaveHulls(LoadJson(TEXT("bowwave.json")));
+		static std::vector<ss::BowWaveHull> Instance = [] {
+			std::vector<ss::BowWaveHull> Hulls = ss::LoadBowWaveHulls(LoadJson(TEXT("bowwave.json")));
+			for (const ss::Json& Extra : Extras())
+				for (ss::BowWaveHull& Hull : ss::LoadBowWaveHulls(Extra["bowwave"])) Hulls.push_back(std::move(Hull));
+			return Hulls;
+		}();
 		return Instance;
 	}
 
 	const ss::Json& Cockpits()
 	{
-		static ss::Json Instance = LoadJson(TEXT("cockpits.json"));
+		static ss::Json Instance = [] {
+			ss::Json All = LoadJson(TEXT("cockpits.json"));
+			// An added boat borrows another's helm, set down elsewhere in her:
+			// {"like": "yacht", "shift": [x, y, z]} in model metres.
+			for (const ss::Json& Extra : Extras())
+			{
+				const ss::Json& Want = Extra["cockpit"];
+				const std::string Like = Want["like"].Str();
+				ss::Json Layout = All[Like.c_str()];
+				if (Layout.type != ss::Json::Type::Obj) continue;
+				ss::Json Mesh;
+				Mesh.type = ss::Json::Type::Str;
+				Mesh.s = Like;
+				Layout.keys.push_back("mesh");
+				Layout.items.push_back(Mesh);
+				Layout.keys.push_back("shift");
+				Layout.items.push_back(Want["shift"]);
+				All.keys.push_back(Extra["boat"]["id"].Str());
+				All.items.push_back(std::move(Layout));
+			}
+			return All;
+		}();
 		return Instance;
 	}
 

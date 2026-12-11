@@ -23,7 +23,10 @@ namespace ShipData
 	inline ss::Vec3 FromUE(const FVector& V) { return ss::Vec3(V.Y / 100, V.Z / 100, -V.X / 100); }
 
 	const ss::World& World();
+	/** The browser's fleet (boats.json), then any boats added beside it (Extras). */
 	const std::vector<ss::BoatDef>& Boats();
+	/** Boats of our own, one file each in Content/Data/Extra (Tools/frickie), whose model is installed. */
+	const std::vector<ss::Json>& Extras();
 	/** The shipping lanes the AI traffic sails. */
 	const std::vector<ss::Route>& Routes();
 	/** Each boat's wheelhouse, by boat id (Tools/export/cockpit-page.js). */

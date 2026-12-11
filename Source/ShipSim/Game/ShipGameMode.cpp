@@ -298,8 +298,22 @@ void AShipGameMode::ReadInput(float Dt)
 
 	// Boats and views.
 	const FKey Digits[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five};
-	for (int32 I = 0; I < 5; I++)
-		if (Hit(Digits[I]) && I != Session.Active)
+	for (int32 Key = 0; Key < 5; Key++)
+	{
+		if (!Hit(Digits[Key])) continue;
+		int32 I = Key;
+		// 5 again goes between the yachts: the superyacht, then any added after her.
+		const int32 Yachts = static_cast<int32>(Session.Boats.size()) - 4;
+		if (Key == 4 && Yachts > 1 && !bJob)
+		{
+			const int32 From = Session.Active >= 4 ? Session.Active - 3 : 0;
+			for (int32 K = Yachts - 1; K >= 0; K--)
+			{
+				const int32 Next = 4 + (From + K) % Yachts;
+				if (Session.Career.BoatUnlocked(UTF8_TO_TCHAR(Session.Boats[Next].Vessel->def->id.c_str()))) I = Next;
+			}
+		}
+		if (I != Session.Active)
 		{
 			const ss::BoatDef& Def = *Session.Boats[I].Vessel->def;
 			if (bJob) Say(TEXT("On a job: leave it (P) to change boats"));
@@ -312,6 +326,7 @@ void AShipGameMode::ReadInput(float Dt)
 				NewView();
 			}
 		}
+	}
 	if (Hit(EKeys::V) || Hit(EKeys::Gamepad_FaceButton_Top))
 	{
 		CameraMode = static_cast<EShipCamera>((static_cast<int32>(CameraMode) + 1) % 3);

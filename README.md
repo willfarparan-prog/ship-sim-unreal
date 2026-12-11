@@ -19,7 +19,7 @@ Rules of the Road.
 | Q / E | bow thruster | LB / RB |
 | T, [ ] | autopilot (off, heading, NAV with a waypoint), course | X, d-pad left/right |
 | G, I, R | anchor, engines, right the boat | |
-| 1-5 | tug, tanker, container ship, speedboat, yacht | |
+| 1-5 | tug, tanker, container ship, speedboat, yacht; 5 again goes to Frickie's yacht, if she is built | |
 | V | chase / helm / top view | Y |
 | Esc | the pause menu: map, missions, career and saves, weather, graphics, controls | |
 | M | the full-screen map (pauses the game) | Back (View) |
@@ -82,6 +82,27 @@ are a few hundred triangles each.
 - `Tools/unreal/setup.py` - rebuilds the boat meshes, materials and level
   (`SHIPSIM_STEPS=ocean` rebuilds only the water material, `wakes` only the
   bow-wave and trail materials).
+
+## Frickie's yacht
+
+A sixth boat, 78 m, with her own bottom (keel, bulbous bow, bilge keels,
+stabiliser fins, twin screws and rudders, bow thruster, underwater lights) and a
+helm on the flybridge using the superyacht's consoles. Press 5 until you are
+aboard, or start with `-ShipBoat=6`.
+
+`Tools/frickie/build.py` (needs numpy) reads
+`~/Desktop/frickies-yacht/source/yacht.zip` and writes the model to
+`Saved/Frickie` and her numbers to `Content/Data/Extra/frickie.json`. Then
+import the model:
+
+    python3 -I Tools/frickie/build.py
+    SHIPSIM_STEPS=frickie "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+The model is the yacht from GTA: The Ballad of Gay Tony, so it is for private
+play only and `.gitignore` keeps it out of the repository. Without the imported
+mesh the game has its five boats as before. `Content/Data/Extra/*.json` adds
+boats the same way: each holds the boat, her bow-wave sections, lamps and
+wheelhouse.
 
 ## Build
 

@@ -44,18 +44,21 @@ LampArc ArcOf(const std::string& name)
 }
 } // namespace
 
+void NavLightData::AddBoat(const std::string& id, const Json& lamps)
+{
+	std::vector<Lamp>& list = boats[id];
+	list.clear();
+	for (const Json& l : lamps.items)
+		list.push_back({{l["x"].Num(), l["y"].Num(), l["z"].Num()}, ColourOf(l["colour"].Str()), ArcOf(l["arc"].Str())});
+}
+
 bool NavLightData::Load(const std::string& text)
 {
 	Json doc;
 	if (!Json::Parse(text, doc)) return false;
 	boats.clear();
 	const Json& fleet = doc["boats"];
-	for (size_t i = 0; i < fleet.Size() && i < fleet.keys.size(); i++)
-	{
-		std::vector<Lamp>& list = boats[fleet.keys[i]];
-		for (const Json& l : fleet.At(i).items)
-			list.push_back({{l["x"].Num(), l["y"].Num(), l["z"].Num()}, ColourOf(l["colour"].Str()), ArcOf(l["arc"].Str())});
-	}
+	for (size_t i = 0; i < fleet.Size() && i < fleet.keys.size(); i++) AddBoat(fleet.keys[i], fleet.At(i));
 	const Json& ships = doc["traffic"];
 	for (int t = 0; t < kTrafficTypeCount; t++)
 	{

@@ -15,6 +15,11 @@ Plugins/*/Intermediate/
 .idea/
 .DS_Store
 
+# Frickie's yacht: someone else's model, built locally (Tools/frickie).
+Content/Boats/boat_frickie/
+Content/Boats/SM_boat_frickie.uasset
+__pycache__/
+
 # Scratch from the tools.
 Tools/export/node_modules/
 *.log

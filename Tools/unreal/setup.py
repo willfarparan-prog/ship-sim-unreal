@@ -3,7 +3,7 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, materials, ocean, wakes or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, materials, ocean, wakes or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb).
 """
@@ -59,14 +59,14 @@ def import_file(path, folder):
     assets.import_asset_tasks([task])
 
 
-def import_boats(prefix=""):
+def import_boats(prefix="", source=MODELS):
     os.makedirs(WORK, exist_ok=True)
-    for file in sorted(os.listdir(MODELS)):
+    for file in sorted(os.listdir(source)):
         if not file.endswith(".glb") or not file.startswith(prefix):
             continue
         name = os.path.splitext(file)[0]
         merged = os.path.join(WORK, file)
-        one_mesh(os.path.join(MODELS, file), merged)
+        one_mesh(os.path.join(source, file), merged)
         folder = "/Game/Boats/" + name
         final = "/Game/Boats/SM_" + name
         if library.does_asset_exist(final):
@@ -771,6 +771,10 @@ if "boats" in STEPS:
     import_boats()
 elif "cockpits" in STEPS:
     import_boats("cockpit_")
+# Frickie's yacht, made by Tools/frickie/build.py (neither is kept in git).
+FRICKIE = os.path.join(PROJECT, "Saved", "Frickie")
+if os.path.exists(os.path.join(FRICKIE, "boat_frickie.glb")) and ("frickie" in STEPS or "boats" in STEPS):
+    import_boats("boat_frickie", FRICKIE)
 if "cockpits" in STEPS:
     screen_material()
 if "materials" in STEPS:

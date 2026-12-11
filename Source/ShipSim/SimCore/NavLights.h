@@ -21,6 +21,8 @@
 
 namespace ss
 {
+struct Json;
+
 enum class LampColour { White, Green, Red, Yellow };
 enum class LampArc { Masthead, Starboard, Port, Stern, AllRound };
 
@@ -55,6 +57,8 @@ struct NavLightData
 	std::map<std::string, std::vector<Lamp>> boats;  // by boat id
 	TrafficLightPlan traffic[kTrafficTypeCount];     // as kTrafficTypes
 	bool Load(const std::string& json);
+	/** One boat's lamps, as lights.json lists them. */
+	void AddBoat(const std::string& id, const Json& lamps);
 };
 
 /** 0..1: a light of nominal range `range` seen from d metres through air of visibility `vis`. */
