@@ -90,6 +90,9 @@ int main(int argc, char** argv)
 	World world;
 	world.Load(ReadJson(root + "/Content/Data/world.json"), ReadJson(root + "/Content/Data/bathy.json"),
 		reinterpret_cast<const unsigned char*>(bin.data()), bin.size());
+	// The browser has no beach under water: its "beach" run hits the coastline
+	// where the game's go-fast runs aground on the sand first.
+	world.beachBeds = false;
 	const BoatDef* def = nullptr;
 	for (const BoatDef& b : boats)
 		if (b.id == "speedboat") def = &b;

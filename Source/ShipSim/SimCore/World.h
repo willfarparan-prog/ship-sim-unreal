@@ -12,7 +12,12 @@
 
 namespace ss
 {
-struct Segment { double ax, az, bx, bz, r, minX, maxX, minZ, maxZ; };
+struct Segment
+{
+	double ax, az, bx, bz, r, minX, maxX, minZ, maxZ;
+	int poly = -1, vertex = -1;  // the island, and its point at a
+	float wa = 0, wb = 0;         // how much a sandy beach the shore is at a and b (0..1)
+};
 struct CoastPoly
 {
 	std::vector<double> pts;
@@ -20,6 +25,10 @@ struct CoastPoly
 	std::string name, region;  // for the chart: whose land it is
 	std::vector<bool> cut;     // edges where the land runs on off the map
 	double area = 0;
+	/** How much a sandy beach the shore is at each point (0..1): shores that face the open sea. */
+	std::vector<float> beach;
+	/** +1 if the left of each edge (a to b) is the sea: the outward normal is outward * (-dz, dx). */
+	double outward = 1;
 };
 /** A building seen from above, for the chart. */
 struct Footprint { double x, z, hw, hd, angle; };
@@ -53,6 +62,11 @@ public:
 	/** Shoreline segments within r of (x, z). */
 	void ShoreNear(double x, double z, double r, std::vector<const Segment*>& out) const;
 	double DistanceToCoast(double x, double z, double maxR) const;
+	/** The distance to the nearest coastline within maxR (false: none) and how much a sandy beach it is there. */
+	bool CoastInfo(double x, double z, double maxR, double& d, double& w) const;
+	/** Off sandy beaches the sea bed shelves up to the sand (Surf.h); off, the survey's
+	 *  grid alone, as the browser has it (Tools/parity/tutorial.cpp). */
+	bool beachBeds = true;
 	/** The natural sea bed (no dredging). */
 	double SeabedDepth(double x, double z) const;
 	/** Charted depth: 0 on land, else the sea bed with the dredged channels (and basins). */
@@ -65,6 +79,7 @@ public:
 
 private:
 	std::unordered_map<long long, std::vector<int>> segGrid, polyGrid;
+	void ClassifyBeaches();
 	mutable std::vector<unsigned> stamps;
 	mutable unsigned stamp = 0;
 };

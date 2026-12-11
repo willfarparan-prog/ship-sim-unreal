@@ -7,6 +7,7 @@
 #include "ShipWorld.generated.h"
 
 class UProceduralMeshComponent;
+namespace ss { struct CoastPoly; }
 
 UCLASS()
 class AShipWorld : public AActor
@@ -22,6 +23,7 @@ public:
 
 private:
 	void Build();
+	void BuildShore(const ss::CoastPoly& P, class UMaterialInterface* Material);
 	TArray<bool> IsBuilding;  // beside Parts
 
 	UPROPERTY(Transient)

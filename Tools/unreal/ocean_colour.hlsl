@@ -51,6 +51,11 @@ if (all(duv > 0) && all(duv < 1))
 	depth = dm.r;
 	murk = dm.g;
 }
+// Off the beaches the sea bed shelves up to the sand (surf.hlsl): the survey's
+// grid is far too coarse to show it.
+float gridDepth = depth;
+float3 fld = shoreSurf.Field(Near, NearSampler, NearBox, Shore, ShoreSampler, ShoreBox, sim);
+if (fld.y > 0.001 && fld.x < 1000) depth = shoreSurf.Bed(fld.x, fld.y, depth);
 float fw = max(max(length(ddx(P)), length(ddy(P))), 1e-3); // metres a pixel covers
 
 float3 L = normalize(SunDirection.xyz);
@@ -92,10 +97,13 @@ float backlit = against * against * top * face * sunUp * (1 - 0.55 * saturate(L.
 body += clear * SunColour.rgb * backlit * 1.1;
 
 // Over the shallows the sand shows through.
-float3 K = lerp(float3(0.38, 0.060, 0.025), float3(0.60, 0.22, 0.30), murk);
+// (Off the beaches the open Atlantic comes right in: clear water.)
+float3 K = lerp(float3(0.38, 0.060, 0.025), float3(0.60, 0.22, 0.30), murk * (1 - 0.8 * saturate(fld.y)));
 float cosT = sqrt(saturate(1 - (1 - NdV * NdV) / 1.7956));
 float3 through = exp(-K * max(depth, 0) * (1 + 1 / max(cosT, 0.2)));
-body = body * (1 - through) + float3(0.55, 0.52, 0.42) * light * through;
+// White carbonate sand: what makes the shallows turquoise once the water has taken the red.
+float3 sandUnder = lerp(float3(0.55, 0.52, 0.42), float3(0.62, 0.62, 0.56), saturate(fld.y));
+body = body * (1 - through) + sandUnder * light * through;
 
 // Hulls under the surface show through (Game/ShipUnderwater draws the boats on
 // their own, colour in RGB and depth in A), bent a little by the waves and
@@ -288,6 +296,45 @@ if (whiteAmt > 0.002)
 	colour = lerp(colour, wcol, saturate(wc));
 }
 
+// --- The surf's white water (surf.hlsl) ---
+// The breaking crest's tumbling roller, then the foam it leaves, carried in
+// toward the beach and thinning to lace before the next wave; inside the bar
+// some always lies about.
+if (fld.y > 0.001 && fld.x < 600)
+{
+	float eta_, sl_;
+	float4 si;
+	float3 sm;
+	shoreSurf.Wave(fld.x, fld.y, gridDepth, sim, SimTime, SurfP, fw * 2.0, eta_, sl_, si, sm);
+	float B = si.x;
+	if (B > 0.02)
+	{
+		float age_ = si.y, c_ = si.z, v_ = si.w;
+		float roller = smoothstep(c_ - 0.09, c_ - 0.01, v_) * (1 - smoothstep(c_ + 0.01, c_ + 0.12, v_));
+		float trail = exp(-age_ / 3.2);
+		float amount = B * saturate(max(roller * 1.15, trail * 0.9) + 0.22);
+		// The pattern rides in with the water the crest carries, new for each wave.
+		float ddx_ = shoreSurf.Field(Near, NearSampler, NearBox, Shore, ShoreSampler, ShoreBox, sim + float2(1, 0)).x - fld.x;
+		float ddz_ = shoreSurf.Field(Near, NearSampler, NearBox, Shore, ShoreSampler, ShoreBox, sim + float2(0, 1)).x - fld.x;
+		float2 gd = float2(ddx_, ddz_) / max(length(float2(ddx_, ddz_)), 1e-4);
+		float2 gu = float2(-gd.y, gd.x);  // out to sea, Unreal axes
+		uint crestN = uint(sm.x);
+		float2 fp = gp + gu * (age_ * sm.z * 0.8) + float2(shoreSurf.Hash01(crestN) * 37.0, shoreSurf.Hash01(crestN + 5u) * 53.0);
+		float4 s1 = DETAIL(fp, 7.0), s2 = DETAIL(fp + 13.0, 2.6), s3 = DETAIL(fp + 29.0, 22.0);
+		float cover = s3.g * 0.35 + s1.g * 0.3 + s1.r * 0.2 + s2.r * 0.15 + s2.a * 0.1;
+		float th = 1.0 - 0.72 * amount;
+		float sf = smoothstep(th - 0.05, th + 0.18, cover);
+		// The roller itself is nearly solid.
+		sf = max(sf, roller * B * smoothstep(0.25, 0.6, s1.g * 0.6 + s2.r * 0.4));
+		sf = lerp(sf, saturate(amount * 1.1), smoothstep(0.5, 4.0, fw));  // far off: a wash of white
+		float3 scol = float3(0.93, 0.95, 0.96) * (Ambient * 1.1 + SunColour.rgb * (0.25 + 0.6 * diffuse) * saturate(L.z));
+		scol *= lerp(float3(0.8, 0.88, 0.94), float3(1.04, 1.04, 1.04), smoothstep(0.2, 0.75, cover));
+		// The water under it is full of bubbles: milky turquoise.
+		colour = lerp(colour, scatter * 1.8 * light + Ambient * 0.08, B * 0.3 * (1 - sf));
+		colour = lerp(colour, scol, saturate(sf));
+	}
+}
+
 // --- Foam against the hulls (the foam map's B, its own mask) ---
 // Thick and bubbly where the hull meets the water, fraying outward; what the
 // hull leaves behind as it moves fades in a few seconds.
@@ -348,7 +395,7 @@ float2 suv = (sim - ShoreBox.xy) / ShoreBox.zw;
 float shore = 1;
 if (all(suv > 0) && all(suv < 1)) shore = Shore.SampleLevel(ShoreSampler, suv, 0).r;
 float lace2 = noise.Value(gp * 0.5) * 0.4 + noise.Value(gp * 1.5) * 0.35 + noise.Value(gp * 4) * 0.25;
-float surfLine = saturate(1 - shore * 7) * smoothstep(0.45, 0.8, lace2) * 0.6;
+float surfLine = saturate(1 - shore * 7) * smoothstep(0.45, 0.8, lace2) * 0.6 * (1 - saturate(fld.y));
 float3 froth = float3(0.75, 0.78, 0.8) * (Ambient + SunColour.rgb * diffuse);
 // Testing (-ShipFoamDebug): the foam map itself, whitecap foam red, hull foam blue, the box faint green.
 if (FoamBox.w > 1.5) return float3(fm.r * 2, inMap * 0.15, fm.b * 2);

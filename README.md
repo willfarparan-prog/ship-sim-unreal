@@ -326,6 +326,55 @@ lies down the wind; in a gale thin broken lines of foam run downwind too.
 whitecaps, no hull foam), `-ShipFoamDebug` (paints the map: whitecap foam red,
 hull foam blue).
 
+### Beaches and surf
+
+**Which shores are beaches** (`World::ClassifyBeaches`). A stretch of coast is a
+sandy beach if four of five lines fanned 90 degrees out to sea from it run
+12 km without meeting land: the ocean sides of Miami Beach, Key Biscayne and
+the Bahamas, not Biscayne Bay, the harbours or the sounds. Cuba, PortMiami and
+the jetties are never beaches, nor Government Cut's rock. Each coastline point
+gets a weight 0-1 (`CoastPoly::beach`, `Segment::wa/wb`) that everything below
+blends by, so a beach fades into an ordinary shore.
+
+**The beach** (`Game/ShipWorld::BuildShore`, rows in `SimCore/Surf::ShoreRows`).
+The browser's 6 m strip is replaced, round every island, by rows parallel to
+the coastline: a low dune 50 m inland, about 35 m of dry sand, a 1 in 9 beach
+face darkening as it gets wetter, the waterline 27.6 m off the coastline
+(7 m on an ordinary shore, as before) and the sand shelving away under water.
+Small islands get a narrower beach. The vertex colour's alpha is how wet the
+sand is: `M_Land` makes wet sand smoother, so it shines.
+
+**The sea bed off a beach** (`Surf::Profile`, `BedDepth`). The depth survey's
+400 m cells cannot show a beach, so off a beach the bed follows Dean's
+equilibrium profile, h = 0.12 s^(2/3) (s metres from the waterline), with a
+sand bar 90 m out, and blends back into the survey 250-600 m out.
+`World::ChartedDepth` uses it, so boats ground on it and the depth sounder
+reads it; the water shader colours by it, so the shallows go from white sand
+through turquoise to the deeper blue. The beach water is the clear open
+Atlantic's, not the bay's. The browser has no such bed, so
+`Tools/parity/tutorial.sh`, whose "beach" run drives onto Miami Beach, turns it
+off (`World::beachBeds`).
+
+**Shore maps** (`SimCore/ShoreField`, `AShipOcean::UpdateShoreMaps`). Two
+half-float maps of the exact distance to the coastline (seeded from the
+segments, then Danielsson's sweeps) and the beach weight: 12 km at 23 m round
+the camera (it also fades the FFT waves at the shore, as the old 8-bit map did)
+and 2 km at 2 m for the surf. Both are made on a worker thread as the camera
+moves on (the first at once: about 40 ms and 8 ms).
+
+**Surf** (`SimCore/Surf::Sample`, `Tools/unreal/surf.hlsl`; the two agree).
+Waves come in square to the beach. Each crest's arrival comes from the
+shallow-water travel time, so crests close up as the water shoals; heights come
+in sets of nine with each crest its own, and vary along the shore. A wave grows
+as it slows (Green's law), steepens and leans forward, and breaks once it is
+three quarters as high as the water is deep, mostly on the bar for the big ones
+and inside 40 m for the rest; then it runs in as a bore of white water to
+nothing at the edge. The surf is 0.3 + a quarter of the open sea's significant
+height (0.25-1.8 m), its period 0.7 of the swell's (6-10 s). The water shader
+draws the height, the leaning face, a tumbling roller on each breaking crest and
+the foam it leaves, carried shoreward and thinning to lace; the boats feel the
+same height (`WaveSea::shoreHeight`). Testing: `-ShipSurf=0` (no surf).
+
 ### Wakes, prop wash and spray
 
 - **Your boat's wake** (`SimCore/WakeSim`) is the browser's iWave simulation: a

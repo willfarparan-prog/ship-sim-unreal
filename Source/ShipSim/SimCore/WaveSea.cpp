@@ -247,7 +247,7 @@ double WaveSea::SampleHeight(double x, double z)
 		z0 = z - d[2];
 	}
 	// The drawn surface adds the wake at the point before the sideways motion.
-	const double extra = wakeHeight ? wakeHeight(x0, z0) : 0;
+	const double extra = (wakeHeight ? wakeHeight(x0, z0) : 0) + (shoreHeight ? shoreHeight(x, z) : 0);
 	Displace(x0, z0, false, 0, d);
 	return d[1] + extra;
 }
@@ -261,7 +261,8 @@ double WaveSea::SampleHeights(double x, double z, double down, double& pushing)
 		x0 = x - d[0];
 		z0 = z - d[2];
 	}
-	const double extra = wakeHeight ? wakeHeight(x0, z0) : 0;
+	// (The surf is a long wave in shallow water: felt all the way down.)
+	const double extra = (wakeHeight ? wakeHeight(x0, z0) : 0) + (shoreHeight ? shoreHeight(x, z) : 0);
 	Displace(x0, z0, false, 0, d);
 	const double surface = d[1] + extra;
 	pushing = surface;

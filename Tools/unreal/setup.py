@@ -290,10 +290,17 @@ def custom(material, x, y, title, code, inputs, kind, extra=()):
 
 
 def land_material():
+    """The land in its vertex colours; the colour's alpha is how wet the sand is
+    (Game/ShipWorld's beaches): wet sand is smoother, and shines."""
     material = new_material("M_Land")
     colour = node(material, unreal.MaterialExpressionVertexColor, -400, 0)
     mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    rough = node(material, unreal.MaterialExpressionConstant, -400, 200, r=0.95)
+    dry = node(material, unreal.MaterialExpressionConstant, -600, 150, r=0.95)
+    wet = node(material, unreal.MaterialExpressionConstant, -600, 220, r=0.3)
+    rough = node(material, unreal.MaterialExpressionLinearInterpolate, -400, 200)
+    link(dry, rough, "A")
+    link(wet, rough, "B")
+    link(colour, rough, "Alpha", "A")
     mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     shine = node(material, unreal.MaterialExpressionConstant, -400, 300, r=0.2)
     mel.connect_material_property(shine, "", unreal.MaterialProperty.MP_SPECULAR)
@@ -568,8 +575,10 @@ def spray_material():
 def ocean_material():
     shader = {}
     folder = os.path.join(PROJECT, "Tools", "unreal")
+    # The beaches' sea bed and surf (surf.hlsl) go in front of each.
+    shared = open(os.path.join(folder, "surf.hlsl")).read()
     for name in ("ocean_offset", "ocean_normal", "ocean_colour"):
-        shader[name] = open(os.path.join(folder, name + ".hlsl")).read()
+        shader[name] = shared + "\n" + open(os.path.join(folder, name + ".hlsl")).read()
 
     material = new_material("M_Ocean")
     material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
@@ -609,6 +618,7 @@ def ocean_material():
     spacing = node(material, unreal.MaterialExpressionTextureCoordinate, -1400, -440, coordinate_index=1)
     depth = texture("Depth")
     shore = texture("Shore")
+    near = texture("Near", clamp)  # the shore map round the camera, fine (Game/ShipOcean)
     sea_x = {(s, t): texture("X%d%d" % (s, t), wrap) for s in range(2) for t in range(3)}
     sea_d = {(s, t): texture("D%d%d" % (s, t), wrap) for s in range(2) for t in range(3)}
     history = [texture("Hist%d" % h, wrap) for h in range(3)]
@@ -623,6 +633,8 @@ def ocean_material():
     j_parts = vector("JParts", (0.01, 0.01, 0.14, 0.0))  # tiles 0 and 1's shares of sigmaJ squared, and sigmaJ
     depth_box = vector("DepthBox", (0.0, 0.0, 1.0, 1.0))
     shore_box = vector("ShoreBox", (1e9, 1e9, 12000.0, 12000.0))
+    near_box = vector("NearBox", (1e9, 1e9, 2048.0, 0.0))  # its corner, size, and whether it is made yet
+    surf_p = vector("SurfP", (0.7, 8.0, 0.0, 0.0))  # the surf's height (m) and period (s) (SimCore/Surf)
     origin = vector("Origin", (0.0, 0.0, 0.0, 0.0))
     wind_dir = vector("WindDir", (0.64, 0.77, 0.0, 0.0))
     tile_size = vector("TileSize", (1134.0, 185.0, 29.4, 0.0))
@@ -653,7 +665,8 @@ def ocean_material():
     offset = custom(material, -700, -500, "Ocean waves", shader["ocean_offset"], [
         ("P", metres), ("Spacing", spacing), ("Shore", shore), ("ShoreBox", shore_box), ("Origin", origin), ("Shelter", shelter),
         ("TileSize", tile_size), ("TileOff01", tile_off01), ("TileOff2", tile_off2), ("ShelterCurve", shelter_curve),
-        ("SeaBlend", blend), ("Wake", wake), ("WakeBox", wake_box)] + tiles("X"), f3)
+        ("SeaBlend", blend), ("Wake", wake), ("WakeBox", wake_box), ("Near", near), ("NearBox", near_box),
+        ("Depth", depth), ("DepthBox", depth_box), ("SurfP", surf_p), ("SimTime", time)] + tiles("X"), f3)
     mel.connect_material_property(offset, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
 
     view = node(material, unreal.MaterialExpressionCameraVectorWS, -1000, -100)
@@ -662,7 +675,8 @@ def ocean_material():
         ("SimTime", time), ("Wind", wind), ("WindDir", wind_dir), ("TileSize", tile_size), ("TileOff01", tile_off01),
         ("TileOff2", tile_off2), ("ShelterCurve", shelter_curve), ("SeaBlend", blend), ("Wake", wake), ("WakeBox", wake_box),
         ("WakeAnchor", wake_anchor), ("BoilScale", boil), ("FoamP", foam_p), ("FoamBox", foam_box), ("JParts", j_parts), ("WaterTune", water_tune), ("Ripple", ripple), ("RippleGain", ripple_gain),
-        ("Hist0", history[0]), ("Hist1", history[1]), ("Hist2", history[2])] + tiles("X") + tiles("D"),
+        ("Hist0", history[0]), ("Hist1", history[1]), ("Hist2", history[2]), ("Near", near), ("NearBox", near_box),
+        ("Depth", depth), ("DepthBox", depth_box), ("SurfP", surf_p)] + tiles("X") + tiles("D"),
         f3, [("Reflection", f3), ("Roughness", f1), ("SkyRough", f1), ("Squeeze", f4), ("WakeData", f4), ("WakePos", f2), ("Height", f1)])
 
     sky = node(material, unreal.MaterialExpressionSkyLightEnvMapSample, -300, 200)
@@ -683,7 +697,8 @@ def ocean_material():
         ("Shore", shore), ("ShoreBox", shore_box), ("Origin", origin), ("SunDirection", sun), ("SunColour", sun_colour),
         ("FoamP", foam_p), ("FoamTau", foam_tau), ("WindDir", wind_dir), ("SigHeight", sig_height), ("SimTime", time),
         ("Under", under), ("UnderOn", under_on), ("UnderGain", under_gain), ("ScreenUV", (screen, "ViewportUV")), ("PixelZ", pixel_z),
-        ("FoamMap", foam_map), ("FoamDetail", foam_detail), ("FoamBox", foam_box), ("WaterDebug", water_debug), ("WaterTune", water_tune)], f3)
+        ("FoamMap", foam_map), ("FoamDetail", foam_detail), ("FoamBox", foam_box), ("WaterDebug", water_debug), ("WaterTune", water_tune),
+        ("Near", near), ("NearBox", near_box), ("SurfP", surf_p)], f3)
     mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
     mel.recompile_material(material)

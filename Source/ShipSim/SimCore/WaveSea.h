@@ -9,6 +9,7 @@
 
 #include "FftSea.h"
 #include "Sea.h"
+#include "Surf.h"
 #include "World.h"
 
 #include <atomic>
@@ -42,6 +43,10 @@ public:
 	double shelter = 1;
 	/** Waves the boats make, m at a world point (the wake simulation); optional. */
 	std::function<double(double, double)> wakeHeight;
+	/** The surf on the beaches, m at a world point (Surf.h); optional. */
+	std::function<double(double, double)> shoreHeight;
+	/** The surf's height and period for this sea (set by the game as the sea changes). */
+	surf::Params surfParams;
 
 	WaveSea();
 	~WaveSea() override;

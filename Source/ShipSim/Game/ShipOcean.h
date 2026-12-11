@@ -5,8 +5,12 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 
+#include "Async/Future.h"
 #include "WakeSim.h"
 #include "WaveSea.h"
+
+#include <memory>
+#include <vector>
 
 #include "ShipOcean.generated.h"
 
@@ -20,6 +24,14 @@ class UTextureRenderTarget2D;
 struct FFoamHull
 {
 	double X = 0, Z = 0, Heading = 0, HalfLength = 1, HalfBeam = 1, Strength = 0;
+};
+
+/** A shore map made on a worker thread (SimCore/ShoreField): where it lies and its cells. */
+struct FShoreMap
+{
+	std::shared_ptr<const std::vector<uint16_t>> Data;
+	double MinX = 0, MinZ = 0, Span = 0;
+	int32 N = 0;
 };
 
 UCLASS()
@@ -49,7 +61,8 @@ public:
 
 private:
 	void Build();
-	void UpdateShoreMap(double X, double Z);
+	/** Keep the shore maps round sim (X, Z): the coarse one far and wide, the fine one round the camera. */
+	void UpdateShoreMaps(double X, double Z);
 	/** One frame of the foam map round sim (X, Z), Dt seconds on (M_FoamAccum). */
 	void StepFoam(const ss::WaveSea& Sea, const ss::FftSpectrum& Spec, const FLinearColor& Blend, double X, double Z, double Dt);
 
@@ -70,7 +83,12 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> DepthTexture;
 	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> ShoreTexture;
+	TObjectPtr<UTexture2DDynamic> ShoreTexture;
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2DDynamic> NearTexture;
+	TFuture<FShoreMap> ShoreJob, NearJob;
+	bool bShoreMade = false, bNearMade = false;
+	double NearX = 1e12, NearZ = 1e12;
 	/** Each tile's share of the waves against shelter, for the sea being drawn (FftSpectrum::shelterCurve). */
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> CurveTexture;

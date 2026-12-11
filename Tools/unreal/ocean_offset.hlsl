@@ -32,5 +32,19 @@ if (WakeBox.z > 0)
 	float wf = 1 - smoothstep(0.4, 0.5, max(e.x, e.y));
 	if (wf > 0) d.y += Wake.SampleLevel(WakeSampler, wuv, 0).r * wf;
 }
+// The surf on the beaches (surf.hlsl): square to the shore, slowing and
+// steepening as it shoals, then breaking. The boats feel the same (SimCore/Surf).
+float3 fld = shoreSurf.Field(Near, NearSampler, NearBox, Shore, ShoreSampler, ShoreBox, sim);
+if (fld.y > 0.001 && fld.x < 600)
+{
+	float2 duv = (sim - DepthBox.xy) / DepthBox.zw;
+	float grid = 400;
+	if (all(duv > 0) && all(duv < 1)) grid = Depth.SampleLevel(DepthSampler, duv, 0).r;
+	float eta, sl;
+	float4 info;
+	float3 more;
+	shoreSurf.Wave(fld.x, fld.y, grid, sim, SimTime, SurfP, Spacing.x * 2.0, eta, sl, info, more);
+	d.y += eta;
+}
 // Sim (x east, y up, z south) to Unreal (X north, Y east, Z up), in cm.
 return float3(-d.z, d.x, d.y) * 100;

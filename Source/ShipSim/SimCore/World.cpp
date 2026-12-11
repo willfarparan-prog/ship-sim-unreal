@@ -1,5 +1,7 @@
 #include "World.h"
 
+#include "Surf.h"
+
 #include <cstring>
 
 namespace ss
@@ -55,6 +57,8 @@ void World::Load(const Json& world, const Json& bathy, const unsigned char* bin,
 			s.bx = p.pts[2 * j];
 			s.bz = p.pts[2 * j + 1];
 			s.r = kShoreR;
+			s.poly = static_cast<int>(coast.size());
+			s.vertex = static_cast<int>(i);
 			s.minX = std::min(s.ax, s.bx) - s.r;
 			s.maxX = std::max(s.ax, s.bx) + s.r;
 			s.minZ = std::min(s.az, s.bz) - s.r;
@@ -69,6 +73,7 @@ void World::Load(const Json& world, const Json& bathy, const unsigned char* bin,
 		coast.push_back(std::move(p));
 	}
 	stamps.assign(shore.size(), 0);
+	ClassifyBeaches();
 
 	footprints.clear();
 	for (const Json& f : world["footprints"].items) footprints.push_back({f.At(0).Num(), f.At(1).Num(), f.At(2).Num(), f.At(3).Num(), f.At(4).Num()});
@@ -180,6 +185,88 @@ double World::DistanceToCoast(double x, double z, double maxR) const
 	return best;
 }
 
+// Sandy beaches: every shore that faces the open sea (the Florida and Bahamas
+// sides of the Straits and the ocean sides of the islands), not the bays,
+// sounds and harbours behind them, nor made land or Cuba. A stretch of coast
+// counts if four of five lines out to sea from its middle, fanned over 90
+// degrees, run 12 km without meeting land (Biscayne Bay is not the open sea).
+void World::ClassifyBeaches()
+{
+	constexpr double kOpen = 12000, kStep = 500;
+	for (CoastPoly& p : coast)
+	{
+		const size_t n = p.pts.size() / 2;
+		double area2 = 0;
+		for (size_t i = 0; i < n; i++)
+		{
+			const size_t j = (i + 1) % n;
+			area2 += p.pts[2 * i] * p.pts[2 * j + 1] - p.pts[2 * j] * p.pts[2 * i + 1];
+		}
+		p.outward = area2 > 0 ? -1 : 1;
+		std::vector<float> seg(n, 0);
+		const bool sandy = p.region != "cuba" && p.name != "PortMiami" && p.name.find("jetty") == std::string::npos;
+		for (size_t i = 0; sandy && i < n; i++)
+		{
+			if (i < p.cut.size() && p.cut[i]) continue;
+			const size_t j = (i + 1) % n;
+			const double ax = p.pts[2 * i], az = p.pts[2 * i + 1];
+			const double dx = p.pts[2 * j] - ax, dz = p.pts[2 * j + 1] - az;
+			const double len = std::hypot(dx, dz);
+			if (len < 1) continue;
+			const double nx = -dz / len * p.outward, nz = dx / len * p.outward;
+			const double mx = ax + dx / 2, mz = az + dz / 2;
+			// Government Cut's jetties are rock.
+			if (mx > -1700 && mx < 100 && mz > -600 && mz < 0) continue;
+			int open = 0;
+			for (double a : {-0.8, -0.4, 0.0, 0.4, 0.8})
+			{
+				const double rx = nx * std::cos(a) - nz * std::sin(a), rz = nx * std::sin(a) + nz * std::cos(a);
+				bool clear = true;
+				for (double t = 60; t <= kOpen && clear; t += kStep) clear = !IsLand(mx + rx * t, mz + rz * t);
+				open += clear ? 1 : 0;
+			}
+			seg[i] = open >= 4 ? 1.f : (open == 3 ? 0.5f : 0.f);
+		}
+		p.beach.assign(n, 0);
+		for (size_t i = 0; i < n; i++) p.beach[i] = 0.5f * (seg[(i + n - 1) % n] + seg[i]);
+	}
+	for (Segment& s : shore)
+	{
+		const CoastPoly& p = coast[s.poly];
+		const size_t n = p.beach.size();
+		s.wa = p.beach[s.vertex];
+		s.wb = p.beach[(s.vertex + 1) % n];
+	}
+}
+
+bool World::CoastInfo(double x, double z, double maxR, double& d, double& w) const
+{
+	double best = maxR * maxR;
+	bool found = false;
+	w = 0;
+	ForCells(x - maxR, z - maxR, x + maxR, z + maxR, kSegCell, [&](long long k) {
+		const auto it = segGrid.find(k);
+		if (it == segGrid.end()) return;
+		for (int id : it->second)
+		{
+			const Segment& s = shore[id];
+			const double dx = s.bx - s.ax, dz = s.bz - s.az;
+			const double l2 = dx * dx + dz * dz;
+			const double t = l2 > 0 ? Clamp(((x - s.ax) * dx + (z - s.az) * dz) / l2, 0, 1) : 0;
+			const double ex = x - s.ax - dx * t, ez = z - s.az - dz * t;
+			const double dd = ex * ex + ez * ez;
+			if (dd < best)
+			{
+				best = dd;
+				w = s.wa + (s.wb - s.wa) * t;
+				found = true;
+			}
+		}
+	});
+	d = found ? std::sqrt(best) : maxR;
+	return found;
+}
+
 double World::SeabedDepth(double x, double z) const
 {
 	if (depths.empty()) return 200;
@@ -194,9 +281,16 @@ double World::SeabedDepth(double x, double z) const
 
 double World::ChartedDepth(double x, double z, const std::vector<Basin>* basins) const
 {
-	const double natural = SeabedDepth(x, z);
+	double natural = SeabedDepth(x, z);
 	// The depth grid runs a little way inland: the coastline decides.
 	if (natural < 12 && IsLand(x, z)) return 0;
+	// Off a sandy beach the sea bed shelves up to the sand (Surf.h): the
+	// survey's grid is far too coarse to show it.
+	if (beachBeds && natural < 25)
+	{
+		double d = 0, w = 0;
+		if (CoastInfo(x, z, surf::kFarBlend1 + surf::kBeachWaterline, d, w) && w > 0) natural = surf::BedDepth(d, w, natural);
+	}
 	double best = 0;
 	for (const Channel& c : channels)
 	{

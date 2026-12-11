@@ -129,8 +129,33 @@ if (WakeBox.z > 0)
 		wp = (wuv - 0.5) * WakeBox.z + WakeAnchor.xy;
 	}
 }
-// Turbulence and bubbles flatten the finest ripples.
-float slick = smoothstep(0.02, 0.5, boil + 0.5 * aer);
+// --- The surf on the beaches (surf.hlsl) ---
+// Its slope lies along the way out from the shore (the distance map's gradient).
+float surfBreak = 0;
+float3 fld = shoreSurf.Field(Near, NearSampler, NearBox, Shore, ShoreSampler, ShoreBox, sim);
+if (fld.y > 0.001 && fld.x < 600)
+{
+	float2 duv = (sim - DepthBox.xy) / DepthBox.zw;
+	float grid = 400;
+	if (all(duv > 0) && all(duv < 1)) grid = Depth.SampleLevel(DepthSampler, duv, 0).r;
+	float eta, sl;
+	float4 info;
+	float3 more;
+	shoreSurf.Wave(fld.x, fld.y, grid, sim, SimTime, SurfP, footprint * 2.0, eta, sl, info, more);
+	if (abs(sl) > 1e-5)
+	{
+		float ddx_ = shoreSurf.Field(Near, NearSampler, NearBox, Shore, ShoreSampler, ShoreBox, sim + float2(1, 0)).x - fld.x;
+		float ddz_ = shoreSurf.Field(Near, NearSampler, NearBox, Shore, ShoreSampler, ShoreBox, sim + float2(0, 1)).x - fld.x;
+		float2 gd = float2(ddx_, ddz_) / max(length(float2(ddx_, ddz_)), 1e-4);
+		sl = clamp(sl, -1.2, 1.2);
+		ns.x -= sl * gd.x;
+		ns.z -= sl * gd.y;
+	}
+	height += eta;
+	surfBreak = info.x;
+}
+// Turbulence and bubbles flatten the finest ripples (and broken surf).
+float slick = max(smoothstep(0.02, 0.5, boil + 0.5 * aer), surfBreak * 0.6);
 
 // --- Ripples, finer than the smallest tile ---
 // A repeating square of small waves (Ripple: slopes and slope squared, from

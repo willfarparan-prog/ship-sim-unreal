@@ -42,6 +42,9 @@ void FShipSession::Start()
 	Sea.world = &World;
 	// The boats float on the waves your boat's wake makes too.
 	Sea.wakeHeight = [this](double X, double Z) { return bWakeSim ? Wake.Sample(X, Z) : 0.0; };
+	// And on the surf on the beaches. Testing: -ShipSurf=0 none.
+	static const bool bSurf = [] { int32 V = 1; FParse::Value(FCommandLine::Get(), TEXT("ShipSurf="), V); return V != 0; }();
+	if (bSurf) Sea.shoreHeight = [this](double X, double Z) { return ss::surf::HeightAt(ShipData::World(), X, Z, Sea.time, Sea.surfParams); };
 	SetSeaPreset(SeaPreset);
 	Boats.clear();
 	for (const ss::BoatDef& Def : ShipData::Boats())
@@ -375,6 +378,8 @@ void FShipSession::Advance(double Dt)
 	if (Job.Paused()) return;  // the briefing or the result is up
 	Job.MessageLeft = FMath::Max(0.0, Job.MessageLeft - Dt);
 	StepWeather(FMath::Min(Dt, 0.1));
+	// The surf follows the sea (SimCore/Surf).
+	Sea.surfParams = ss::surf::ParamsFor(Sea.SignificantHeight(), Sea.swellPeriod);
 	Accumulator += FMath::Min(Dt, 0.1);
 	while (Accumulator >= ss::kTick && !Job.Paused())
 	{

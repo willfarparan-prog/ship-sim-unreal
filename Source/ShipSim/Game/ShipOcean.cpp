@@ -3,6 +3,10 @@
 #include "FoamDetail.h"
 #include "RippleDetail.h"
 #include "ShipData.h"
+#include "ShoreField.h"
+#include "Surf.h"
+
+#include "Async/Async.h"
 
 #include "Engine/Texture2D.h"
 #include "Engine/Texture2DDynamic.h"
@@ -24,7 +28,8 @@ namespace
 	constexpr double kHullFoamFade = 2.5; // s: foam left by a hull halves in about 1.7 s
 	constexpr int32 kShoreSize = 512;    // shore map, cells a side
 	constexpr double kShoreSpan = 12000; // m covered by it
-	constexpr double kShoreFade = 180;   // m over which waves die at a beach
+	constexpr int32 kNearSize = 1024;    // the fine shore map round the camera, cells a side
+	constexpr double kNearSpan = 2048;   // m covered by it (2 m cells)
 
 	UTexture2D* MakeTexture(int32 W, int32 H, EPixelFormat Format, TextureFilter Filter)
 	{
@@ -272,91 +277,80 @@ void AShipOcean::Build()
 		Material->SetTextureParameterValue(TEXT("Depth"), DepthTexture);
 		Material->SetVectorParameterValue(TEXT("DepthBox"), FLinearColor(World.gridMinX, World.gridMinZ, World.gridSizeX, World.gridSizeZ));
 	}
-	ShoreTexture = nullptr;
-	ShoreX = ShoreZ = 1e12;
+	// The shore maps (half-float RGBA, SimCore/ShoreField), made as the camera moves.
+	ShoreTexture = MakeDynamic(kShoreSize, kShoreSize, 1, true);
+	NearTexture = MakeDynamic(kNearSize, kNearSize, 1, true);
+	Material->SetTextureParameterValue(TEXT("Shore"), ShoreTexture);
+	Material->SetTextureParameterValue(TEXT("Near"), NearTexture);
+	if (FoamMaterial) FoamMaterial->SetTextureParameterValue(TEXT("Shore"), ShoreTexture);
+	Material->SetVectorParameterValue(TEXT("NearBox"), FLinearColor(0, 0, kNearSpan, 0));
+	ShoreX = ShoreZ = NearX = NearZ = 1e12;
+	bShoreMade = bNearMade = false;
 }
 
-// How far each patch of water is from land, so the drawn waves die away at
-// the beaches instead of washing over them.
-void AShipOcean::UpdateShoreMap(double X, double Z)
+namespace
 {
-	if (!Material || (FMath::Abs(X - ShoreX) < kShoreSpan / 6 && FMath::Abs(Z - ShoreZ) < kShoreSpan / 6)) return;
-	ShoreX = X;
-	ShoreZ = Z;
-	const ss::World& World = ShipData::World();
-	const double Cell = kShoreSpan / kShoreSize;
-	const double MinX = X - kShoreSpan / 2, MinZ = Z - kShoreSpan / 2;
-
-	TArray<float> Dist;
-	Dist.Init(1e9f, kShoreSize * kShoreSize);
-	std::vector<double> Cross;
-	for (const ss::CoastPoly& P : World.coast)
+	/** A shore map centred on sim (X, Z) (runs on a worker thread). */
+	FShoreMap MakeShoreMap(double X, double Z, double Span, int32 N, double Reach)
 	{
-		if (P.maxX < MinX || P.minX > MinX + kShoreSpan || P.maxZ < MinZ || P.minZ > MinZ + kShoreSpan) continue;
-		const int32 N = static_cast<int32>(P.pts.size() / 2);
-		// Fill the island, row by row.
-		for (int32 Row = 0; Row < kShoreSize; Row++)
-		{
-			const double RZ = MinZ + (Row + 0.5) * Cell;
-			if (RZ < P.minZ || RZ > P.maxZ) continue;
-			Cross.clear();
-			for (int32 I = 0, J = N - 1; I < N; J = I++)
-			{
-				const double XI = P.pts[2 * I], ZI = P.pts[2 * I + 1], XJ = P.pts[2 * J], ZJ = P.pts[2 * J + 1];
-				if ((ZI > RZ) != (ZJ > RZ)) Cross.push_back(((XJ - XI) * (RZ - ZI)) / (ZJ - ZI) + XI);
-			}
-			std::sort(Cross.begin(), Cross.end());
-			for (size_t K = 0; K + 1 < Cross.size(); K += 2)
-			{
-				const int32 C0 = FMath::Max(0, FMath::CeilToInt32((Cross[K] - MinX) / Cell - 0.5));
-				const int32 C1 = FMath::Min(kShoreSize - 1, FMath::FloorToInt32((Cross[K + 1] - MinX) / Cell - 0.5));
-				for (int32 C = C0; C <= C1; C++) Dist[Row * kShoreSize + C] = 0;
-			}
-		}
+		FShoreMap Map;
+		Map.MinX = X - Span / 2;
+		Map.MinZ = Z - Span / 2;
+		Map.Span = Span;
+		Map.N = N;
+		Map.Data = std::make_shared<const std::vector<uint16_t>>(ss::MakeShoreField(ShipData::World(), Map.MinX, Map.MinZ, Span, N, Reach));
+		return Map;
 	}
-	// Distance to the nearest land cell (two sweeps).
-	const float A = 1.f, B = 1.4142f;
-	const auto Relax = [&](int32 I, int32 J, int32 DI, int32 DJ, float Step) {
-		const int32 II = I + DI, JJ = J + DJ;
-		if (II < 0 || JJ < 0 || II >= kShoreSize || JJ >= kShoreSize) return;
-		float& V = Dist[J * kShoreSize + I];
-		V = FMath::Min(V, Dist[JJ * kShoreSize + II] + Step);
+}
+
+// How far each patch of water is from the coastline, and whether that shore is
+// a sandy beach: the drawn waves die away at the shore, the sea bed shelves up
+// to the beaches and the surf runs in on them. Both maps are remade on a worker
+// thread as the camera moves on (the first of each straight away), and
+// swapped in when done.
+void AShipOcean::UpdateShoreMaps(double X, double Z)
+{
+	if (!Material) return;
+	const auto Apply = [&](const FShoreMap& Map, UTexture2DDynamic* Texture, bool bNear) {
+		if (!Map.Data || !Texture) return;
+		TArray<FMipSpan> Level;
+		Level.Add({Map.Data->data(), Map.N, Map.N});
+		UploadLevels(Texture, MoveTemp(Level), Map.Data);
+		if (bNear) Material->SetVectorParameterValue(TEXT("NearBox"), FLinearColor(Map.MinX, Map.MinZ, Map.Span, 1));
+		else
+		{
+			ShoreBoxValue = FLinearColor(Map.MinX, Map.MinZ, Map.Span, Map.Span);
+			Material->SetVectorParameterValue(TEXT("ShoreBox"), ShoreBoxValue);
+		}
 	};
-	for (int32 J = 0; J < kShoreSize; J++)
-		for (int32 I = 0; I < kShoreSize; I++)
-		{
-			Relax(I, J, -1, 0, A);
-			Relax(I, J, 0, -1, A);
-			Relax(I, J, -1, -1, B);
-			Relax(I, J, 1, -1, B);
-		}
-	for (int32 J = kShoreSize - 1; J >= 0; J--)
-		for (int32 I = kShoreSize - 1; I >= 0; I--)
-		{
-			Relax(I, J, 1, 0, A);
-			Relax(I, J, 0, 1, A);
-			Relax(I, J, 1, 1, B);
-			Relax(I, J, -1, 1, B);
-		}
-
-	TArray<uint8> Data;
-	Data.SetNumUninitialized(kShoreSize * kShoreSize * 4);
-	for (int32 K = 0; K < kShoreSize * kShoreSize; K++)
+	if (ShoreJob.IsValid() && ShoreJob.IsReady())
 	{
-		const uint8 V = static_cast<uint8>(FMath::Clamp(Dist[K] * Cell / kShoreFade, 0.0, 1.0) * 255);
-		Data[4 * K] = Data[4 * K + 1] = Data[4 * K + 2] = V;
-		Data[4 * K + 3] = 255;
+		const FShoreMap Map = ShoreJob.Get();
+		ShoreJob = TFuture<FShoreMap>();
+		Apply(Map, ShoreTexture, false);
 	}
-	if (!ShoreTexture)
+	if (NearJob.IsValid() && NearJob.IsReady())
 	{
-		ShoreTexture = MakeTexture(kShoreSize, kShoreSize, PF_B8G8R8A8, TF_Bilinear);
-		Fill(ShoreTexture, Data.GetData(), Data.Num());
-		Material->SetTextureParameterValue(TEXT("Shore"), ShoreTexture);
-		if (FoamMaterial) FoamMaterial->SetTextureParameterValue(TEXT("Shore"), ShoreTexture);
+		const FShoreMap Map = NearJob.Get();
+		NearJob = TFuture<FShoreMap>();
+		Apply(Map, NearTexture, true);
 	}
-	else Fill(ShoreTexture, Data.GetData(), Data.Num());
-	ShoreBoxValue = FLinearColor(MinX, MinZ, kShoreSpan, kShoreSpan);
-	Material->SetVectorParameterValue(TEXT("ShoreBox"), ShoreBoxValue);
+	if (!ShoreJob.IsValid() && (FMath::Abs(X - ShoreX) > kShoreSpan / 6 || FMath::Abs(Z - ShoreZ) > kShoreSpan / 6))
+	{
+		ShoreX = X;
+		ShoreZ = Z;
+		if (!bShoreMade) Apply(MakeShoreMap(X, Z, kShoreSpan, kShoreSize, 600), ShoreTexture, false);
+		else ShoreJob = Async(EAsyncExecution::ThreadPool, [X, Z] { return MakeShoreMap(X, Z, kShoreSpan, kShoreSize, 600); });
+		bShoreMade = true;
+	}
+	if (!NearJob.IsValid() && (FMath::Abs(X - NearX) > kNearSpan / 4 || FMath::Abs(Z - NearZ) > kNearSpan / 4))
+	{
+		NearX = X;
+		NearZ = Z;
+		if (!bNearMade) Apply(MakeShoreMap(X, Z, kNearSpan, kNearSize, 520), NearTexture, true);
+		else NearJob = Async(EAsyncExecution::ThreadPool, [X, Z] { return MakeShoreMap(X, Z, kNearSpan, kNearSize, 520); });
+		bNearMade = true;
+	}
 }
 
 void AShipOcean::SetUnder(UTexture* Picture, bool bOn)
@@ -383,7 +377,10 @@ void AShipOcean::Show(ss::WaveSea& Sea, double X, double Z, double Shelter, cons
 	const double OX = FMath::RoundToDouble(X), OZ = FMath::RoundToDouble(Z);
 	SetActorLocation(ShipData::ToUE(OX, 0, OZ));
 	if (!Material) return;
-	UpdateShoreMap(OX, OZ);
+	UpdateShoreMaps(OX, OZ);
+	// The surf on the beaches (SimCore/Surf), as the boats feel it. Testing: -ShipSurf=0 none.
+	static const bool bSurf = [] { int32 V = 1; FParse::Value(FCommandLine::Get(), TEXT("ShipSurf="), V); return V != 0; }();
+	Material->SetVectorParameterValue(TEXT("SurfP"), FLinearColor(bSurf ? Sea.surfParams.height : 0, Sea.surfParams.period, 0, 0));
 
 	// The two snapshots round now.
 	ss::SeaPair Pair;
