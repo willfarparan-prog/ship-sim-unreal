@@ -1,6 +1,7 @@
 // Checks the C++ navigation and buoy lights against what the browser draws in
 // the same cases, then that the boats' lamps obey the arcs from every bearing. Build and run with Tools/parity/lights.sh.
 #include "NavLights.h"
+#include "Vessel.h"
 #include "SimJson.h"
 
 #include <cmath>
@@ -49,6 +50,7 @@ static size_t Compare(const std::vector<Glow>& got, const Json& want, const std:
 
 int main(int argc, char** argv)
 {
+	ss::Vessel::classicHydro = true;  // the recorded runs were made with the browser's forces
 	const std::string root = argc > 1 ? argv[1] : ".";
 	Json ref;
 	if (!Json::Parse(ReadText(root + "/Tools/parity/reference-lights.json"), ref)) return 2;

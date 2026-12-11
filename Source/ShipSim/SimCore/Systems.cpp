@@ -218,7 +218,8 @@ void Systems::Update(Vessel& v, double dt, const Waypoint* waypoint)
 			e.rpm = cfg->idleRpm * 0.25 * (0.8 + 0.2 * std::sin(e.t * 30));
 			if (e.t >= cfg->startTime) e.state = EngineState::Running;
 		}
-		const double target = e.state == EngineState::Running ? cfg->idleRpm + (cfg->maxRpm - cfg->idleRpm) * std::fabs(v.engine)
+		const double revs = Vessel::classicHydro ? std::fabs(v.engine) : Hydro::Revs(v.engine);
+		const double target = e.state == EngineState::Running ? cfg->idleRpm + (cfg->maxRpm - cfg->idleRpm) * revs
 		                      : e.state == EngineState::Off   ? 0
 		                                                      : e.rpm;
 		e.rpm += (target - e.rpm) * std::min(1.0, dt * 2.5);

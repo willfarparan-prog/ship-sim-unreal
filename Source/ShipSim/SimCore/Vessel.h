@@ -6,6 +6,7 @@
 #include "BoatDef.h"
 #include "DeckWater.h"
 #include "Fenders.h"
+#include "Hydro.h"
 #include "Sea.h"
 #include "Shallow.h"
 #include "Stabilisers.h"
@@ -40,6 +41,11 @@ public:
 	Vec3 propR, rudderR, clr;
 	double vMax = 0, T0 = 0, kU = 0, kV = 0, cV = 0, cR = 0, kR2 = 0, rudderArea = 0;
 
+	/** The hull and screw forces (Hydro.h). */
+	Hydro hydro;
+	/** The browser sim's simpler forces instead, for the checks against its recorded runs. */
+	static inline bool classicHydro = false;
+
 	// State.
 	Vec3 pos, vel, omega;
 	Quat q;
@@ -64,6 +70,7 @@ public:
 	void Place(double x, double z, double headingDeg);
 	/** Right the boat where it is. */
 	void Reset();
+	/** Advance by dt seconds; any length, taken as ticks of kTick or less. */
 	void Tick(double dt, const Waypoint* waypoint = nullptr);
 	double Heading() const;
 	/** Pitch (+ bow up) and roll (+ starboard down), degrees. */

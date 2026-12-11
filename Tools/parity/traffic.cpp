@@ -112,6 +112,7 @@ static bool Overlap(const TrafficShip& a, const Segment& b)
 
 int main(int argc, char** argv)
 {
+	ss::Vessel::classicHydro = true;  // the recorded runs were made with the browser's forces
 	const std::string root = argc > 1 ? argv[1] : ".";
 	const std::string data = root + "/Content/Data/";
 	World world;

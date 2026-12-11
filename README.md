@@ -108,6 +108,33 @@ branch `main`). Only what Unreal can't rebuild is kept: `Source`, `Config`,
 LFS; add it before committing big textures or meshes. `Play.command` finds the
 engine under your home folder, or wherever `SHIPSIM_UE` points.
 
+## Ship physics
+
+The boats are our own rigid bodies (`SimCore/Vessel`), not Chaos, so they are
+sub-stepped rather than run on Unreal's async physics tick: `Vessel::Tick(dt)`
+takes any `dt` as ticks of 1/60 s or less, each in four substeps (1/240 s).
+The game feeds it fixed 1/60 s ticks and drops anything over 0.1 s a frame.
+
+The hull and screw forces are in `SimCore/Hydro`:
+
+- **Resistance**: ITTC-57 skin friction plus wave-making that climbs with speed
+  (a planing hull has a hump to get over). Top speeds are as rated.
+- **Propeller**: the lever asks for thrust; shaft revs are its square root, and
+  the pull falls as the water comes at the screw faster for its revs. Single
+  screws walk the stern to port going astern.
+- **Rudder**: in the screw's wash, with the angle changed by the stern's own
+  sideways motion, drag, and stall past about 35 degrees.
+- **Added mass** on all six axes, from each hull's proportions.
+- **Roll damping** linear, more with way on, and with the square of the rate;
+  **yaw damping** with speed, with the square of the rate, and a little at rest.
+
+Left out: the coupling between sway and yaw added mass (the Munk moment).
+
+`Vessel::classicHydro` switches back to the browser sim's simpler forces; the
+tests that compare with its recorded runs set it. `Tools/parity/handling.sh`
+prints each boat's telegraph speeds, turning circle, crash stop and roll, old
+against new, and fails if a long time step ends anywhere else than short ones.
+
 ## Graphics
 
 The game caps itself at 60 frames a second and by default draws at 70%

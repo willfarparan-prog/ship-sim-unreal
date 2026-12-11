@@ -5,6 +5,10 @@
 namespace ss
 {
 static constexpr double kAboveDeck = 30;  // m, how far up an open column floats
+// The hull's yaw damping against the browser's: a little less, as the rudder's
+// own sideways motion now damps the swing too. Set for about the same turning
+// circles.
+static constexpr double kYawGain = 0.9;
 
 Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 {
@@ -66,6 +70,7 @@ Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 	cR = 0.017 * kRho * d.T * std::pow(d.L, 3) * p.yawDamping;
 	kR2 = (kRho * d.T * std::pow(d.L, 4)) / 64;
 	rudderArea = p.rudderArea;
+	hydro.Init(d, mass, I, T0, vMax);
 
 	stabilisers.Init(*this);
 	systems.Init(*this);
@@ -171,8 +176,19 @@ double Vessel::WettedFraction() const
 
 void Vessel::Tick(double dt, const Waypoint* waypoint)
 {
-	systems.Update(*this, dt, waypoint);
-	Step(dt);
+	// However long a step is asked for, it is taken in ticks no longer than
+	// kTick (each of kSubsteps), so a slow frame cannot upset the sums.
+	const int ticks = std::max(1, static_cast<int>(std::ceil(dt / kTick - 1e-6)));
+	const double each = dt / ticks;
+	// The sea's clock stands at the end of the step: each tick sees its own moment.
+	const double end = sea->time;
+	for (int i = 0; i < ticks; i++)
+	{
+		sea->time = end - each * (ticks - 1 - i);
+		systems.Update(*this, each, waypoint);
+		Step(each);
+	}
+	sea->time = end;
 }
 
 void Vessel::Step(double dt)
@@ -261,7 +277,8 @@ void Vessel::Substep(double h)
 		if (!pl.house) wetArea += pl.area;
 		wetVol += pl.area * d;
 		const double vy = vel.y + (omegaW.z * r.x - omegaW.x * r.z) - pl.vy;
-		double fy = kRho * kGrav * pl.area * d - pl.damp * vy * std::min(d / def->T, 1.0);
+		const double damp = classicHydro ? pl.damp : pl.damp * hydro.heaveScale;
+		double fy = kRho * kGrav * pl.area * d - damp * vy * std::min(d / def->T, 1.0);
 		if (p.planing != 0 && u > 0) fy += 0.5 * kRho * pl.area * p.planing * u * u * std::min(d / 0.25, 1.0);
 		// Push at the centre of the submerged part, up the hull's own vertical.
 		r = Vec3(pl.r.x, pl.r.y + d * 0.5, pl.r.z).Rotated(q);
@@ -297,16 +314,31 @@ void Vessel::Substep(double h)
 	// Hydrodynamic forces in the body frame.
 	Vec3 FB, TB;
 	const double dragScale = (p.planing != 0 ? 0.3 + 0.7 * wet : wet) * shallow.drag;
-	FB.z += kU * u * std::fabs(u) * dragScale;
+	if (classicHydro) FB.z += kU * u * std::fabs(u) * dragScale;
+	else FB.z += (u >= 0 ? 1 : -1) * hydro.Resistance(u) * dragScale;
 
 	const double fs = -(kV * sv * std::fabs(sv) + cV * std::fabs(u) * sv) * wet * shallow.sway;
 	FB.x += fs;
 	TB.z += -clr.y * fs;
 
 	const double yawRate = omega.y;
-	TB.y += -(cR * std::fabs(u) * yawRate + kR2 * yawRate * std::fabs(yawRate)) * wet * shallow.sway;
-	TB.x += -I.x * p.pitchDamping * omega.x * wet;
-	TB.z += -I.z * p.rollDamping * omega.z * wet;
+	const double yawGain = classicHydro ? 1.0 : kYawGain;
+	TB.y += -(cR * std::fabs(u) * yawRate + kR2 * yawRate * std::fabs(yawRate)) * yawGain * wet * shallow.sway;
+	if (classicHydro)
+	{
+		TB.x += -I.x * p.pitchDamping * omega.x * wet;
+		TB.z += -I.z * p.rollDamping * omega.z * wet;
+	}
+	else
+	{
+		TB.x += -(I.x + hydro.addedInertia.x) * p.pitchDamping * omega.x * wet;
+		TB.z += hydro.RollDamping(omega.z, u) * wet;
+		TB.y += hydro.YawDamping(yawRate) * wet;
+		// The water a wave accelerates carries the added mass along too.
+		const Vec3 accB = waterAcc.Rotated(qInv);
+		FB.x += hydro.addedMass.x * accB.x * wet;
+		FB.z += hydro.addedMass.z * accB.z * wet;
+	}
 	TB.z += stabilisers.RollMoment(std::max(u, 0.0), omega.z) * wet;
 
 	// Wind.
@@ -325,7 +357,9 @@ void Vessel::Substep(double h)
 	if (propWater > 0)
 	{
 		const double lvl = engine;
-		const double thrust = (lvl >= 0 ? lvl * T0 * (1 - 0.5 * std::max(u, 0.0) / vMax) : lvl * T0 * 0.6) * systems.Power();
+		const double thrust = classicHydro
+			? (lvl >= 0 ? lvl * T0 * (1 - 0.5 * std::max(u, 0.0) / vMax) : lvl * T0 * 0.6) * systems.Power()
+			: hydro.Thrust(lvl, u) * systems.Power();
 		// Twin screws with one engine stopped push off the centreline.
 		TB.y += systems.ThrustX() * thrust;
 		if (p.vectorSteering)
@@ -343,8 +377,28 @@ void Vessel::Substep(double h)
 			FB.z += -thrust;
 			TB.x += propR.y * -thrust;
 			// Rudder in the propeller wash.
-			const double flow = std::pow(std::max(u, 0.0), 2) + (std::max(thrust, 0.0) * 2) / (kRho * std::max(rudderArea, 1.0));
-			const double lift = 0.5 * kRho * rudderArea * 1.3 * std::sin(2 * steer) * flow;
+			double lift = 0;
+			if (classicHydro)
+			{
+				const double flow = std::pow(std::max(u, 0.0), 2) + (std::max(thrust, 0.0) * 2) / (kRho * std::max(rudderArea, 1.0));
+				lift = 0.5 * kRho * rudderArea * 1.3 * std::sin(2 * steer) * flow;
+			}
+			else
+			{
+				// The rudder moves sideways with the sway and the swing.
+				const double side = sv + omega.y * rudderR.z - omega.z * rudderR.y;
+				const Hydro::RudderForce rf = Hydro::Rudder(rudderArea, steer, u, side, thrust);
+				lift = rf.side;
+				FB.z += rf.drag;
+				// Prop walk: a single right-handed screw kicks the stern to
+				// port going astern, and a little to starboard going ahead.
+				if (def->systems.engines.size() == 1)
+				{
+					const double walk = thrust >= 0 ? 0.008 * thrust : 0.04 * thrust;
+					FB.x += walk;
+					TB.y += propR.z * walk;
+				}
+			}
 			FB.x += -lift;
 			TB.y += rudderR.z * -lift;
 			TB.z += -rudderR.y * -lift;
@@ -364,20 +418,22 @@ void Vessel::Substep(double h)
 
 	// Semi-implicit Euler, with added mass per body axis.
 	Vec3 Fb = F.Rotated(qInv);
-	Fb.x /= m * 1.6;
-	Fb.y /= m * 1.0;
-	Fb.z /= m * 1.08;
+	const Vec3 added = classicHydro ? Vec3(m * 0.6, 0, m * 0.08) : hydro.addedMass;
+	Fb.x /= m + added.x;
+	Fb.y /= m + added.y;
+	Fb.z /= m + added.z;
 	vel += Fb.Rotated(q) * h;
 	pos += vel * h;
 
 	const Vec3 tB = Tq.Rotated(qInv);
 	Vec3& w = omega;
-	const double gx = w.y * I.z * w.z - w.z * I.y * w.y;
-	const double gy = w.z * I.x * w.x - w.x * I.z * w.z;
-	const double gz = w.x * I.y * w.y - w.y * I.x * w.x;
-	w.x += ((tB.x - gx) / I.x) * h;
-	w.y += ((tB.y - gy) / I.y) * h;
-	w.z += ((tB.z - gz) / I.z) * h;
+	const Vec3 J = classicHydro ? I : I + hydro.addedInertia;
+	const double gx = w.y * J.z * w.z - w.z * J.y * w.y;
+	const double gy = w.z * J.x * w.x - w.x * J.z * w.z;
+	const double gz = w.x * J.y * w.y - w.y * J.x * w.x;
+	w.x += ((tB.x - gx) / J.x) * h;
+	w.y += ((tB.y - gy) / J.y) * h;
+	w.z += ((tB.z - gz) / J.z) * h;
 
 	const double ang = w.Length() * h;
 	if (ang > 1e-9)

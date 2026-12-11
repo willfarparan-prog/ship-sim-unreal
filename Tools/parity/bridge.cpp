@@ -3,6 +3,7 @@
 // to a unit), then where the words go and what they say.
 // Give a folder to also write each pair as a .png: browser left, ours right.
 #include "BoatDef.h"
+#include "Vessel.h"
 #include "Bridge.h"
 #include "FftSea.h"
 #include "WaveSea.h"
@@ -68,6 +69,7 @@ static void Png(const std::string& path, int w, int h, const std::vector<uint8_t
 
 int main(int argc, char** argv)
 {
+	ss::Vessel::classicHydro = true;  // the recorded runs were made with the browser's forces
 	const std::string root = argc > 1 ? argv[1] : ".";
 	const std::string out = argc > 2 ? argv[2] : "";
 	const std::string data = root + "/Content/Data/", parity = root + "/Tools/parity/";

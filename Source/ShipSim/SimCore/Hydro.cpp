@@ -1,0 +1,133 @@
+#include "Hydro.h"
+
+#include "Sky.h"  // SmoothStep
+
+#include <algorithm>
+#include <cmath>
+
+namespace ss
+{
+namespace
+{
+	constexpr double kNu = 1.19e-6;  // sea water's kinematic viscosity, m^2/s
+	constexpr double kWake = 0.45;   // how much of the stern's sideways motion reaches the rudder
+}
+
+void Hydro::Init(const BoatDef& d, double mass, const Vec3& inertia, double bollardPull, double topSpeed)
+{
+	planing = d.physics.planing != 0;
+	length = d.L;
+	vTop = std::max(topSpeed, 1.0);
+	pull = bollardPull;
+	const double volume = mass / kRho;
+	// Wetted area (Denny and Mumford).
+	wetted = 1.7 * d.L * d.T + volume / std::max(d.T, 0.1);
+
+	// Added mass. Sideways a hull drags much more water with it than ahead:
+	// more the deeper and finer she is.
+	const double Cb = Clamp(volume / (d.L * d.B * d.T), 0.3, 0.9);
+	const double sway = Clamp(1.4 * d.T / (d.B * Cb), 0.3, 1.0);
+	addedMass = Vec3(mass * sway, mass * (planing ? 0.3 : 0.7), mass * 0.07);
+	addedInertia = Vec3(inertia.x * (planing ? 0.25 : 0.6), inertia.y * (planing ? 0.2 : 0.6), inertia.z * 0.12);
+	heaveScale = std::sqrt(1 + addedMass.y / mass);
+	rollInertia = inertia.z + addedInertia.z;
+	yawInertia = inertia.y + addedInertia.y;
+	rollRate = d.physics.rollDamping;
+
+	// Resistance at top speed is what the screws still give there, so she
+	// reaches the speed she is rated for. Friction comes from the ITTC line;
+	// the rest is wave-making.
+	const double atTop = Thrust(1, vTop);
+	frictionScale = 1;
+	frictionScale = std::min(1.0, 0.7 * atTop / std::max(Friction(vTop), 1.0));
+	waveK = std::max(atTop - Friction(vTop), 0.0) / (WaveShape(vTop) * vTop * vTop);
+}
+
+double Hydro::Friction(double u) const
+{
+	const double v = std::fabs(u);
+	const double Re = std::max(v * length / kNu, 1e5);
+	const double l = std::log10(Re) - 2;
+	const double Cf = 0.075 / (l * l);
+	return 0.5 * kRho * wetted * Cf * 1.15 * v * v * frictionScale;  // 1.15: the hull's form
+}
+
+double Hydro::WaveShape(double u) const
+{
+	const double v = std::fabs(u);
+	if (planing)
+	{
+		// A hump where she climbs over her own bow wave, then she is up and over.
+		const double Fn = v / std::sqrt(kGrav * length);
+		const double x = (Fn - 0.9) / 0.45;
+		return 1 + 2.5 * std::exp(-x * x);
+	}
+	// Little at slow speed, steep as she nears the speed her length allows.
+	const double r = std::min(v / vTop, 1.35);
+	return 0.25 + 0.75 * r * r * r * r;
+}
+
+double Hydro::Resistance(double u) const
+{
+	return Friction(u) + waveK * WaveShape(u) * u * u;
+}
+
+double Hydro::Revs(double lever)
+{
+	return std::sqrt(std::min(std::fabs(lever), 1.0));
+}
+
+double Hydro::Thrust(double lever, double u) const
+{
+	const double n = Revs(lever);
+	if (n < 1e-3) return 0;
+	// A screw's pull falls as the water comes at it faster for its revs (the
+	// advance ratio); half the bollard pull is left at full revs and top speed.
+	if (lever > 0)
+	{
+		const double J = u / (n * vTop);
+		return pull * n * n * Clamp(1 - 0.5 * J, -0.15, 1.1);
+	}
+	const double J = -u / (n * vTop);  // + once she is going astern
+	return -0.6 * pull * n * n * Clamp(1 - 0.6 * J, -0.15, 1.1);
+}
+
+Hydro::RudderForce Hydro::Rudder(double area, double angle, double u, double sideways, double thrust)
+{
+	RudderForce out;
+	if (area <= 0) return out;
+	const double wash = std::max(thrust, 0.0) * 2 / (kRho * std::max(area, 1.0));
+	if (u < -0.2 && thrust <= 0)
+	{
+		// Going astern the water meets it from behind: weak, and the same way round.
+		const double q = 0.5 * kRho * area * u * u * 0.6;
+		out.side = -q * 1.3 * std::sin(2 * angle);
+		out.drag = -q * std::sin(angle) * std::sin(angle);
+		return out;
+	}
+	const double ahead = std::max(u, 0.0);
+	const double flow2 = ahead * ahead + wash;
+	if (flow2 < 1e-6) return out;
+	const double flow = std::sqrt(flow2);
+	// The angle the water really meets it at: the helm, plus the stern's own swing.
+	const double a = Clamp(angle + std::atan2(kWake * sideways, std::max(flow, 0.5)), -1.2, 1.2);
+	const double stall = 1 - 0.35 * SmoothStep(std::fabs(a), Deg2Rad(35), Deg2Rad(52));
+	const double q = 0.5 * kRho * area * flow2;
+	out.side = q * 1.3 * std::sin(2 * a) * stall;
+	out.drag = q * 0.9 * std::sin(a) * std::sin(a);
+	return out;
+}
+
+double Hydro::RollDamping(double p, double u) const
+{
+	// Linear (waves it makes), more with way on (the hull and rudder act as
+	// wings), and with the square of the rate (eddies off the bilges).
+	const double lift = 1 + 0.8 * std::min(std::fabs(u) / vTop, 1.0);
+	return -rollInertia * p * (rollRate * lift + 0.5 * std::fabs(p));
+}
+
+double Hydro::YawDamping(double r) const
+{
+	return -yawInertia * 0.012 * r;
+}
+} // namespace ss
