@@ -25,7 +25,7 @@ public:
 
 private:
 	void Build();
-	void BuildShore(const ss::CoastPoly& P, class UMaterialInterface* Material);
+	void BuildShore(const ss::CoastPoly& P, class UMaterialInterface* Material, const FLinearColor& Land);
 	TArray<bool> IsBuilding;  // beside Parts
 
 	UPROPERTY(Transient)

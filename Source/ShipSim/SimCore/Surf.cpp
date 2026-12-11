@@ -147,7 +147,12 @@ const std::vector<ShoreRow>& ShoreRows()
 	static const std::vector<ShoreRow> rows = [] {
 		// Linear colours: the dune, dry sand, the beach face and sand under water;
 		// an ordinary shore's sand, wet sand and sea bed (the browser's land.js).
-		const float dune[4] = {0.55f, 0.51f, 0.40f, 0}, dry[4] = {0.62f, 0.56f, 0.44f, 0};
+		// Alpha: inland of the coastline how overgrown (dune scrub, giving way to the
+		// land's own colour on the first two rows: Game/ShipWorld puts it there); seaward
+		// how wet an ordinary shore is.
+		const float back[4] = {0.55f, 0.51f, 0.40f, 1}, dune75[4] = {0.55f, 0.51f, 0.40f, 0.85f};
+		const float dune45[4] = {0.55f, 0.51f, 0.40f, 0.65f}, dune20[4] = {0.55f, 0.51f, 0.40f, 0.4f};
+		const float dry05[4] = {0.62f, 0.56f, 0.44f, 0.15f}, dry[4] = {0.62f, 0.56f, 0.44f, 0};
 		const float under[4] = {0.34f, 0.31f, 0.25f, 1};
 		const float sand[4] = {0.694f, 0.584f, 0.37f, 0}, wetSand[4] = {0.397f, 0.323f, 0.188f, 0.6f};
 		const float seabed[4] = {0.205f, 0.254f, 0.195f, 1};
@@ -157,11 +162,11 @@ const std::vector<ShoreRow>& ShoreRows()
 			r.push_back(row);
 		};
 		// The dune (rising above the land behind it, 2.5 m), then the dry sand.
-		add(-50, 2.50, dune, 0, 2.5, sand);
-		add(-46, 3.00, dune, 0, 2.5, sand);
-		add(-42, 3.25, dune, 0, 2.5, sand);
-		add(-37, 2.95, dune, 0, 2.5, sand);
-		add(-32, 2.72, dry, 0, 2.5, sand);
+		add(-50, 2.50, back, 0, 2.5, sand);
+		add(-46, 3.00, dune75, 0, 2.5, sand);
+		add(-42, 3.25, dune45, 0, 2.5, sand);
+		add(-37, 2.95, dune20, 0, 2.5, sand);
+		add(-32, 2.72, dry05, 0, 2.5, sand);
 		add(-14, 2.68, dry, 0, 2.5, sand);
 		add(4, 2.62, dry, 0, 2.5, sand);
 		// The beach face, 1 in 9, packed a little darker toward the water. (How wet

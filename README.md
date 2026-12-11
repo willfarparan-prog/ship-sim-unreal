@@ -342,7 +342,10 @@ the coastline: a low dune 50 m inland, about 35 m of dry sand, a 1 in 9 beach
 face, the waterline 27.6 m off the coastline (7 m on an ordinary shore, as
 before) and the sand shelving away under water. Small islands get a narrower
 beach. Each edge of the coastline has its own vertices, which carry where they
-lie on the shore for the sand's material (below).
+lie on the shore for the sand's material (below). The two rows at the back are
+the island's own colour, so the beach runs into the land with no seam; the
+colour's alpha says how overgrown each inland row is (seaward, how wet an
+ordinary shore is).
 
 **The sea bed off a beach** (`Surf::Profile`, `BedDepth`). The depth survey's
 400 m cells cannot show a beach, so off a beach the bed follows Dean's
@@ -380,8 +383,8 @@ Haven, all CC0: *Aerial Beach 03* by Rob Tuytel (a raked beach with tractor
 tracks and footprints, 20 m a repeat), *Sand 03* by Charlotte Baglioni (dry
 trampled sand, 2 m) and *Damp Beach Sand* by Dimitrios Savva (2 m).
 `Tools/textures/fetch.sh` downloads them (about 29 MB, left out of git); the
-setup script's `beach` step brings them in as `Content/Textures/Beach` and
-makes the material. They are laid in the shore's own coordinates, metres along
+setup script's `beach` step brings them in as `Content/Textures/Beach` (once:
+`SHIPSIM_REIMPORT=1` brings them in again) and makes the material. They are laid in the shore's own coordinates, metres along
 the coast and metres out to sea (in the mesh's UVs: half floats, so the
 distance along is split into whole 64s and the rest, and wraps every 4000 m),
 so the tracks run along every beach. The colour is the mesh's sand times the
@@ -393,9 +396,16 @@ throws long little shadows. The wet sand follows the surf on the water
 sheet with foam lace on its front; the sand it leaves shines like glass for a
 couple of seconds; below the reach of the bigger waves a ragged band stays
 soaked and darker, the damp scan's texture, with damp sand a few metres above
-it. Testing: `-ShipBeachTune=relief,contrast,wetband,debug` (default
-`0.05,1,1,0`; debug 1 paints the soaked sand red, the glassy film green and the
-swash blue, 2 the shore's coordinates).
+it. Dune scrub, dark sea grape and straw-green sea oats, grows in clumps on
+the dune and thickens into the land behind, with a tuft here and there on the
+slope; each clump shades the sand away from the sun. A line of sargassum lies
+just above the reach of the bigger waves, golden brown and in clumps, with an
+older, darker, sparser line a few metres higher and the odd stray strand
+between; some beaches get more than others. Testing:
+`-ShipBeachTune=relief,contrast,wetband,debug[,seaweed,scrub]` (default
+`0.05,1,1,0,1,1`; debug 1 paints the soaked sand red, the glassy film green and
+the swash blue, 2 the shore's coordinates, 3 the seaweed red, the scrub green
+and how overgrown blue).
 
 ### Wakes, prop wash and spray
 

@@ -325,6 +325,10 @@ def beach_textures():
                 log("no %s %s: run Tools/textures/fetch.sh" % (name, part))
                 continue
             target = "T_%s%s" % (short, letter)
+            # Once in, left alone (each import would put 28 MB more in git);
+            # SHIPSIM_REIMPORT=1 brings them in again.
+            if library.does_asset_exist("/Game/Textures/Beach/" + target) and not os.environ.get("SHIPSIM_REIMPORT"):
+                continue
             task = unreal.AssetImportTask()
             task.filename = os.path.join(BEACH_SOURCE, sorted(found)[-1])
             task.destination_path = "/Game/Textures/Beach"
@@ -399,6 +403,8 @@ def beach_material():
         ("SurfP", vector("SurfP", (0.7, 8.0, 0.0, 0.0), 140)),
         # Depth of the relief (m), contrast of the scans, the wet band's reach, debug.
         ("BeachTune", vector("BeachTune", (0.05, 1.0, 1.0, 0.0), 220)),
+        # How much seaweed, how much dune scrub.
+        ("BeachMore", vector("BeachMore", (1.0, 1.0, 0.0, 0.0), 300)),
     ]
     sand = custom(material, -600, 0, "Sand", code, inputs, f3, [("N", f3), ("Rough", f1), ("Spec", f1), ("AO", f1)])
     mel.connect_material_property(sand, "", unreal.MaterialProperty.MP_BASE_COLOR)

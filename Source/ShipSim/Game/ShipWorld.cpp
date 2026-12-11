@@ -43,6 +43,7 @@ void AShipWorld::Build()
 	};
 	int32 Count = 0;
 	Read(&Count, 4);
+	FLinearColor Land(0.2f, 0.24f, 0.094f);  // the last island top's colour, for its beach's inland edge
 	const ss::World& World = ShipData::World();
 	const int32 Islands = static_cast<int32>(World.coast.size());
 	for (int32 M = 0; M < Count; M++)
@@ -58,7 +59,7 @@ void AShipWorld::Build()
 			At += static_cast<int64>(NumVerts) * 16 + static_cast<int64>(NumIndices) * 4;
 			// (The beach material, or the land's if it has not been made.)
 			UMaterialInterface* Sand = BeachMaterial();
-			BuildShore(World.coast[M / 2], Sand ? Sand : Material);
+			BuildShore(World.coast[M / 2], Sand ? Sand : Material, Land);
 			continue;
 		}
 		TArray<float> Pos;
@@ -80,6 +81,7 @@ void AShipWorld::Build()
 			Verts[I] = ShipData::ToUE(Pos[3 * I], Pos[3 * I + 1], Pos[3 * I + 2]);
 			Colors[I] = FLinearColor(Col[4 * I] / 255.f, Col[4 * I + 1] / 255.f, Col[4 * I + 2] / 255.f, 0.f);  // alpha: dry (M_Land)
 		}
+		if (M % 2 == 0 && NumVerts > 0) Land = Colors[0];  // (an island's top is all one colour)
 		for (int32 I = 0; I + 2 < NumIndices; I += 3)
 		{
 			const int32 A = Index[I], B = Index[I + 1], C = Index[I + 2];
@@ -121,7 +123,7 @@ void AShipWorld::Build()
 // coast (in whole 64s, then the rest: wrapped at 4000 m, a multiple of every
 // pattern's repeat, and each edge has its own vertices so the wrap falls
 // between edges), UV2 metres off the coastline and how much a beach it is.
-void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material)
+void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material, const FLinearColor& Land)
 {
 	const int32 N = static_cast<int32>(P.pts.size() / 2);
 	if (N < 3 || P.beach.size() != static_cast<size_t>(N)) return;
@@ -173,19 +175,24 @@ void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material
 		const double Miter = 1 / FMath::Max(NX * BX + NZ * BZ, 0.5);
 		const double W = FMath::Clamp(static_cast<double>(P.beach[I]), 0.0, 1.0);
 		Wt.Add(W);
-		for (const ss::surf::ShoreRow& Row : Rows)
+		for (int32 K = 0; K < R; K++)
 		{
+			const ss::surf::ShoreRow& Row = Rows[K];
 			const double D = FMath::Lerp(Row.plainD, Row.beachD * (Row.beachD < 0 ? Inland : 1.0), W);
 			const double H = FMath::Lerp(Row.plainH, Row.beachH, W);
 			const double PX = X + NX * D * Miter, PZ = Z + NZ * D * Miter;
 			Pos.Add(ShipData::ToUE(PX - CX, H, PZ - CZ));
 			RowD.Add(D);
 			Normals.Add(FVector::ZeroVector);
+			// The first two rows are the land's own colour, so the beach runs into it unseen.
+			const float* BC = Row.beachColour;
+			const float Back[4] = {Land.R, Land.G, Land.B, BC[3]};
+			if (K < 2) BC = Back;
 			Colors.Add(FLinearColor(
-				FMath::Lerp(Row.plainColour[0], Row.beachColour[0], static_cast<float>(W)),
-				FMath::Lerp(Row.plainColour[1], Row.beachColour[1], static_cast<float>(W)),
-				FMath::Lerp(Row.plainColour[2], Row.beachColour[2], static_cast<float>(W)),
-				FMath::Lerp(Row.plainColour[3], Row.beachColour[3], static_cast<float>(W))));
+				FMath::Lerp(Row.plainColour[0], BC[0], static_cast<float>(W)),
+				FMath::Lerp(Row.plainColour[1], BC[1], static_cast<float>(W)),
+				FMath::Lerp(Row.plainColour[2], BC[2], static_cast<float>(W)),
+				FMath::Lerp(Row.plainColour[3], BC[3], static_cast<float>(W))));
 		}
 	}
 	// Smooth normals over the shared points, faces between neighbouring rows
@@ -277,16 +284,19 @@ UMaterialInstanceDynamic* AShipWorld::BeachMaterial()
 	{
 		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Beach.M_Beach"));
 		if (Base) Beach = UMaterialInstanceDynamic::Create(Base, this);
-		// Testing: -ShipBeachTune=relief,contrast,wetband,debug (M_Beach's BeachTune;
-		// debug 1 paints wet red, the film green, the swash blue; 2 the shore's coordinates).
+		// Testing: -ShipBeachTune=relief,contrast,wetband,debug[,seaweed,scrub] (M_Beach's
+		// BeachTune and BeachMore; debug 1 paints wet red, the film green, the swash blue;
+		// 2 the shore's coordinates; 3 seaweed red, scrub green, how overgrown blue).
 		FString Text;
 		if (Beach && FParse::Value(FCommandLine::Get(), TEXT("ShipBeachTune="), Text, false))
 		{
 			TArray<FString> Values;
 			Text.ParseIntoArray(Values, TEXT(","));
-			if (Values.Num() == 4)
+			if (Values.Num() >= 4)
 				Beach->SetVectorParameterValue(TEXT("BeachTune"), FLinearColor(FCString::Atof(*Values[0]), FCString::Atof(*Values[1]),
 					FCString::Atof(*Values[2]), FCString::Atof(*Values[3])));
+			if (Values.Num() >= 6)
+				Beach->SetVectorParameterValue(TEXT("BeachMore"), FLinearColor(FCString::Atof(*Values[4]), FCString::Atof(*Values[5]), 0, 0));
 		}
 	}
 	return Beach;
