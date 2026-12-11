@@ -7,6 +7,7 @@
 #include "Colregs.h"
 #include "Mission.h"
 #include "ShipConsole.h"
+#include "ShipStyle.h"
 
 #include "ShipHUD.generated.h"
 
@@ -30,7 +31,13 @@ public:
 
 private:
 	void Panel(float X, float Y, float W, float H);
+	/** Text with its top at Y; the face picked for it (numbers in mono). Size is the old HUD size. */
 	void Line(const FString& Text, float X, float Y, float Size, const FLinearColor& Colour, bool bCentre = false);
+	/** As Line, in a chosen face. Align: -1 left, 0 centre, 1 right. */
+	void Say(const FString& Text, float X, float Y, float Size, const FLinearColor& Colour, ShipStyle::EFace Face, int32 Align = -1);
+	float WidthAs(const FString& Text, float Size, ShipStyle::EFace Face) const;
+	/** A rounded pill behind a message: tinted fill and a rim in its colour. */
+	void Pill(float X, float Y, float W, float H, const FLinearColor& Colour);
 	void Instruments(AShipGameMode& Game);
 	void Alarms(AShipGameMode& Game);
 	void Help(AShipGameMode& Game);

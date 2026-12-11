@@ -16,13 +16,18 @@
 
 namespace
 {
-	const FLinearColor kInk(0.92f, 0.95f, 0.97f);
-	const FLinearColor kDim(0.58f, 0.68f, 0.74f);
-	const FLinearColor kAmber(1.f, 0.72f, 0.18f);
-	const FLinearColor kRed(1.f, 0.28f, 0.22f);
-	const FLinearColor kTraffic(0.35f, 0.85f, 1.f);
+	// The bridge palette (ShipStyle): cyan for traffic and settings, amber for
+	// cautions, red for alarms.
+	using ShipStyle::EFace;
+	const FLinearColor& kInk = ShipStyle::Ink;
+	const FLinearColor& kDim = ShipStyle::Dim;
+	const FLinearColor& kAmber = ShipStyle::Amber;
+	const FLinearColor& kRed = ShipStyle::Red;
+	const FLinearColor& kTraffic = ShipStyle::Accent;
+	const FLinearColor& kGood = ShipStyle::Good;
 	const FLinearColor kBerth(1.f, 0.64f, 0.05f);
-	const FLinearColor kGood(0.2f, 0.9f, 0.4f);
+	// The old HUD sizes were the bitmap font's line height; this turns them into font pixels.
+	constexpr float kEm = 0.9f;
 	const FLinearColor kWaypoint = FLinearColor::FromSRGBColor(FColor(0xff, 0x4f, 0xa3));
 
 	FString Degrees(double A) { return FString::Printf(TEXT("%03d°"), FMath::RoundToInt(ss::Wrap360(A)) % 360); }
@@ -66,20 +71,28 @@ namespace
 
 void AShipHUD::Panel(float X, float Y, float W, float H)
 {
-	DrawRect(FLinearColor(0.01f, 0.025f, 0.04f, 0.62f), X, Y, W, H);
+	ShipStyle::Panel(Canvas, X, Y, W, H, ShipStyle::Glass(Scale));
 }
 
 void AShipHUD::Line(const FString& Text, float X, float Y, float Size, const FLinearColor& Colour, bool bCentre)
 {
-	const UFont* Font = GEngine->GetMediumFont();
-	if (!Font) return;
-	FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(Text), Font, Colour);
-	const float Height = FMath::Max(1.f, Font->GetMaxCharHeight());
-	Item.Scale = FVector2D(Size * Scale / Height);
-	if (bCentre) Item.bCentreX = true;
-	Item.EnableShadow(FLinearColor(0, 0, 0, 0.7f));
-	Item.BlendMode = SE_BLEND_Translucent;
-	Canvas->DrawItem(Item);
+	Say(Text, X, Y, Size, Colour, ShipStyle::Pick(Text, false), bCentre ? 0 : -1);
+}
+
+void AShipHUD::Say(const FString& Text, float X, float Y, float Size, const FLinearColor& Colour, EFace Face, int32 Align)
+{
+	ShipStyle::Text(Canvas, Text, X, Y, Face, Size * kEm * Scale, Colour, Align);
+}
+
+float AShipHUD::WidthAs(const FString& Text, float Size, EFace Face) const
+{
+	return ShipStyle::Measure(Text, Face, Size * kEm * Scale).X;
+}
+
+void AShipHUD::Pill(float X, float Y, float W, float H, const FLinearColor& Colour)
+{
+	ShipStyle::RoundRect(Canvas, X, Y, W, H, H / 2, FLinearColor(Colour.R * 0.16f, Colour.G * 0.16f, Colour.B * 0.16f, 0.82f));
+	ShipStyle::RoundEdge(Canvas, X, Y, W, H, H / 2, FMath::Max(1.f, 1.5f * Scale), FLinearColor(Colour.R, Colour.G, Colour.B, 0.85f));
 }
 
 // Break a long message into lines of about `Width` letters, between words.
@@ -142,11 +155,7 @@ void AShipHUD::DrawHUD()
 
 float AShipHUD::TextWidth(const FString& Text, float Size) const
 {
-	const UFont* Font = GEngine->GetMediumFont();
-	if (!Font) return 0;
-	float W = 0, H = 0;
-	Canvas->StrLen(Font, Text, W, H);
-	return W * Size * Scale / FMath::Max(1.f, Font->GetMaxCharHeight());
+	return WidthAs(Text, Size, ShipStyle::Pick(Text, false));
 }
 
 TArray<FString> AShipHUD::Fitted(const FString& Text, float Wide, float Size) const
@@ -229,9 +238,9 @@ void AShipHUD::JobPanel(AShipGameMode& Game)
 	float Y = 16 * Scale;
 	Panel(X, Y, W, H);
 	Y += 9 * Scale;
-	Line(UTF8_TO_TCHAR(M.title.c_str()), Left, Y, 17, kInk);
+	Say(UTF8_TO_TCHAR(M.title.c_str()), Left, Y, 17, kInk, EFace::Bold);
 	const FString Clock = FString(UTF8_TO_TCHAR(ss::FormatTime(M.time).c_str())) + TEXT(" / ") + UTF8_TO_TCHAR(ss::FormatTime(M.timeLimit).c_str());
-	Line(Clock, X + W - 12 * Scale - TextWidth(Clock, 17), Y, 17, M.timeLimit - M.time < 120 ? kAmber : kInk);
+	Say(Clock, X + W - 12 * Scale, Y, 17, M.timeLimit - M.time < 120 ? kAmber : kInk, EFace::Mono, 1);
 	Y += 29 * Scale;
 	for (const ss::Objective& Goal : M.objectives)
 	{
@@ -250,9 +259,9 @@ void AShipHUD::JobPanel(AShipGameMode& Game)
 	AlarmsTop = 16 * Scale + H + 8 * Scale;
 	if (Job.MessageLeft > 0 && !Job.Message.IsEmpty())
 	{
-		const float Wide = FMath::Min(W, TextWidth(Job.Message, 18) + 28 * Scale);
-		Panel((Canvas->SizeX - Wide) * 0.5f, AlarmsTop, Wide, 32 * Scale);
-		Line(Job.Message, Canvas->SizeX * 0.5f, AlarmsTop + 6 * Scale, 18, kAmber, true);
+		const float Wide = FMath::Min(W, WidthAs(Job.Message, 18, EFace::Bold) + 36 * Scale);
+		Pill((Canvas->SizeX - Wide) * 0.5f, AlarmsTop, Wide, 32 * Scale, kAmber);
+		Say(Job.Message, Canvas->SizeX * 0.5f, AlarmsTop + 6 * Scale, 18, kAmber, EFace::Bold, 0);
 		AlarmsTop += 42 * Scale;
 	}
 }
@@ -269,12 +278,15 @@ void AShipHUD::JobCard(AShipGameMode& Game)
 		float Size = 16, Gap = 0;
 		FLinearColor Colour;
 		int32 Stars = -1;
+		EFace Face = EFace::Body;
 	};
 	TArray<FRow> Rows;
 	const auto Add = [&](const FString& Text, float Size, const FLinearColor& Colour, float Gap = 0) {
-		for (const FString& Part : Fitted(Text, Inner, Size))
+		// Big lines are headings; the small dim line on top is a caption in capitals.
+		const EFace Face = Size >= 19 ? EFace::Bold : Rows.IsEmpty() ? EFace::Label : EFace::Body;
+		for (const FString& Part : Fitted(Face == EFace::Label ? Text.ToUpper() : Text, Inner, Size))
 		{
-			Rows.Add({Part, FString(), FString(), Size, Gap, Colour});
+			Rows.Add({Part, FString(), FString(), Size, Gap, Colour, -1, Face});
 			Gap = 0;
 		}
 	};
@@ -307,7 +319,7 @@ void AShipHUD::JobCard(AShipGameMode& Game)
 		}
 		if (!Others.IsEmpty()) Add(TEXT("Left / Right arrow: ") + FString::Join(Others, TEXT(" · ")), 14, kDim, 4);
 		if (!Locked.IsEmpty()) Add(TEXT("Locked: ") + FString::Join(Locked, TEXT(" · ")), 14, kDim, Others.IsEmpty() ? 4 : 0);
-		Add(TEXT("Enter: take the helm   ·   P: back"), 19, kAmber, 14);
+		Add(TEXT("Enter: take the helm   ·   P: back"), 19, kTraffic, 14);
 	}
 	else
 	{
@@ -331,15 +343,17 @@ void AShipHUD::JobCard(AShipGameMode& Game)
 			Add(Utf(D.log[I]), 14, kDim, Gap);
 			Gap = 0;
 		}
-		Add(TEXT("Enter: try again   ·   P: free sailing"), 19, kAmber, 16);
+		Add(TEXT("Enter: try again   ·   P: free sailing"), 19, kTraffic, 16);
 	}
 
 	float H = 36 * Scale;
 	for (const FRow& Row : Rows) H += (Row.Size * 1.32f + Row.Gap) * Scale;
 	const float X = (Canvas->SizeX - W) * 0.5f;
 	float Y = FMath::Max(8.f, (Canvas->SizeY - H) * 0.5f);
-	DrawRect(FLinearColor(0, 0, 0, 0.35f), 0, 0, Canvas->SizeX, Canvas->SizeY);
-	DrawRect(FLinearColor(0.008f, 0.02f, 0.032f, 0.94f), X, Y, W, H);
+	DrawRect(ShipStyle::Hex(0x02060c, 0.45f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+	ShipStyle::Panel(Canvas, X, Y, W, H, ShipStyle::DeepGlass(Scale));
+	// A cyan line across the top, like a bridge display's title bar.
+	ShipStyle::RoundRect(Canvas, X + 28 * Scale, Y + 1, W - 56 * Scale, 2 * Scale, Scale, ShipStyle::Hex(0x4fd8ff, 0.7f));
 	Y += 18 * Scale;
 	const float Left = X + 28 * Scale;
 	for (const FRow& Row : Rows)
@@ -349,9 +363,9 @@ void AShipHUD::JobCard(AShipGameMode& Game)
 			for (int32 I = 0; I < 3; I++) Star(Left + (18 + I * 44) * Scale, Y + 22 * Scale, 18 * Scale, I < Row.Stars);
 		else
 		{
-			Line(Row.Text, Left, Y, Row.Size, Row.Colour);
-			if (!Row.Detail.IsEmpty()) Line(Row.Detail, Left + 190 * Scale, Y, Row.Size, kDim);
-			if (!Row.Right.IsEmpty()) Line(Row.Right, Left + Inner - TextWidth(Row.Right, Row.Size), Y, Row.Size, kInk);
+			Say(Row.Text, Left, Y, Row.Size, Row.Colour, Row.Face);
+			if (!Row.Detail.IsEmpty()) Say(Row.Detail, Left + 190 * Scale, Y, Row.Size, kDim, EFace::Body);
+			if (!Row.Right.IsEmpty()) Say(Row.Right, Left + Inner, Y, Row.Size, kInk, EFace::Mono, 1);
 		}
 		Y += Row.Size * 1.32f * Scale;
 	}
@@ -364,82 +378,117 @@ void AShipHUD::Instruments(AShipGameMode& Game)
 	const ss::Systems& Sys = V.systems;
 	const ss::World& World = ShipData::World();
 
-	const float X = 16 * Scale, W = 330 * Scale;
-	float Y = 16 * Scale;
-	Panel(X, Y, W, (Session.bWaypoint ? 484 : 461) * Scale);
-	const float Left = X + 14 * Scale, Right = X + 128 * Scale;
-	Y += 10 * Scale;
-	Line(UTF8_TO_TCHAR(V.def->name.c_str()), Left, Y, 22, kInk);
-	Y += 34 * Scale;
+	const float X = 16 * Scale, W = 350 * Scale;
+	const float Left = X + 16 * Scale, Right = X + 124 * Scale, Inner = W - 32 * Scale;
 
+	// Laid out twice: once to measure the panel, then to draw on it.
+	float Y = 0;
+	bool bDraw = false;
+	const auto Rule = [&]() {
+		Y += 4 * Scale;
+		if (bDraw) DrawRect(ShipStyle::Rule, Left, Y, Inner, FMath::Max(1.f, Scale));
+		Y += 6 * Scale;
+	};
 	const auto Row = [&](const TCHAR* Label, const FString& Value, const FLinearColor& Colour = kInk) {
-		Line(Label, Left, Y + 2 * Scale, 15, kDim);
-		Line(Value, Right, Y, 18, Colour);
-		Y += 23 * Scale;
+		if (bDraw)
+		{
+			Say(FString(Label).ToUpper(), Left, Y + 2 * Scale, 13.5f, kDim, EFace::Label);
+			Line(Value, Right, Y, 16.5f, Colour);
+		}
+		Y += 20 * Scale;
+	};
+	// A big reading with its caption above and its unit after.
+	const auto Hero = [&](float At, float Wide, const TCHAR* Caption, const FString& Value, const FString& Unit, const FString& Under) {
+		if (!bDraw) return;
+		ShipStyle::RoundRect(Canvas, At, Y, Wide, 66 * Scale, 8 * Scale, ShipStyle::Hex(0x02080f, 0.38f));
+		Say(Caption, At + 10 * Scale, Y + 6 * Scale, 12.5f, kDim, EFace::Label);
+		Say(Value, At + 10 * Scale, Y + 20 * Scale, 34, kInk, EFace::Mono);
+		Say(Unit, At + 14 * Scale + WidthAs(Value, 34, EFace::Mono), Y + 33 * Scale, 15, kDim, EFace::Body);
+		if (!Under.IsEmpty()) Say(Under, At + Wide - 10 * Scale, Y + 7 * Scale, 12.5f, kDim, EFace::Mono, 1);
 	};
 
-	Row(TEXT("Speed"), FString::Printf(TEXT("%.1f kt"), V.speed / ss::kKnot));
-	Row(TEXT("Over ground"), FString::Printf(TEXT("%.1f kt  %s"), V.sog / ss::kKnot, V.sog > 0.15 ? *Degrees(V.cog) : TEXT("---")));
-	Row(TEXT("Heading"), Degrees(V.Heading()) + FString::Printf(TEXT("   ROT %.0f°/min"), Sys.rot));
-	if (Sys.cfg->telegraph)
-		Row(TEXT("Telegraph"), UTF8_TO_TCHAR(ss::kTelegraph[FMath::Clamp(Sys.order, 0, ss::kTelegraphSteps - 1)].name), kAmber);
-	else
-		Row(TEXT("Throttle"), FString::Printf(TEXT("%+.0f %%"), V.throttleCmd * 100), kAmber);
-	const double Rudder = ss::Rad2Deg(V.steer);
-	Row(TEXT("Rudder"), FString::Printf(TEXT("%.0f° %s"), FMath::Abs(Rudder), Rudder > 0.5 ? TEXT("stbd") : Rudder < -0.5 ? TEXT("port") : TEXT("")));
+	const auto Body = [&]() {
+		Y = 16 * Scale + 12 * Scale;
+		if (bDraw) Say(UTF8_TO_TCHAR(V.def->name.c_str()), Left, Y, 22, kInk, EFace::Bold);
+		Y += 32 * Scale;
 
-	FString Engines;
-	for (const ss::Engine& E : Sys.engines)
-		Engines += E.state == ss::EngineState::Running ? FString::Printf(TEXT("%.0f "), E.rpm)
-			: FString(E.state == ss::EngineState::Starting ? TEXT("start ") : TEXT("off "));
-	Row(TEXT("Engines"), Engines + TEXT("rpm"));
-	Row(TEXT("Fuel"), FString::Printf(TEXT("%.0f %%"), 100 * Sys.fuel / Sys.cfg->fuelLitres));
+		const float Half = (Inner - 8 * Scale) / 2;
+		Hero(Left, Half, TEXT("SPEED"), FString::Printf(TEXT("%.1f"), V.speed / ss::kKnot), TEXT("kt"), FString());
+		Hero(Left + Half + 8 * Scale, Half, TEXT("HEADING"), Degrees(V.Heading()), FString(),
+			FString::Printf(TEXT("ROT %+.0f"), Sys.rot));
+		Y += 74 * Scale;
 
-	const FString Autopilot = Sys.ap.mode == ss::ApMode::Off ? FString(TEXT("off"))
-		: Sys.ap.mode == ss::ApMode::Nav ? TEXT("NAV, steering ") + Degrees(Sys.ap.course) : TEXT("holding ") + Degrees(Sys.ap.course);
-	Row(TEXT("Autopilot"), Autopilot, Sys.ap.mode == ss::ApMode::Off ? kDim : kAmber);
-	const TCHAR* Anchor = Sys.anchor.state == ss::AnchorState::Up ? TEXT("up") : Sys.anchor.state == ss::AnchorState::Down ? TEXT("down") : TEXT("weighing");
-	Row(TEXT("Anchor"), Anchor, Sys.anchor.state == ss::AnchorState::Up ? kDim : kAmber);
+		Row(TEXT("Over ground"), FString::Printf(TEXT("%.1f kt  %s"), V.sog / ss::kKnot, V.sog > 0.15 ? *Degrees(V.cog) : TEXT("---")));
+		if (Sys.cfg->telegraph)
+			Row(TEXT("Telegraph"), UTF8_TO_TCHAR(ss::kTelegraph[FMath::Clamp(Sys.order, 0, ss::kTelegraphSteps - 1)].name), kTraffic);
+		else
+			Row(TEXT("Throttle"), FString::Printf(TEXT("%+.0f %%"), V.throttleCmd * 100), kTraffic);
+		const double Rudder = ss::Rad2Deg(V.steer);
+		Row(TEXT("Rudder"), FString::Printf(TEXT("%.0f° %s"), FMath::Abs(Rudder), Rudder > 0.5 ? TEXT("stbd") : Rudder < -0.5 ? TEXT("port") : TEXT("")));
 
-	const bool bShallow = Sys.underKeel < V.def->T * 0.3 + 0.5;
-	Row(TEXT("Under keel"), FString::Printf(TEXT("%.1f m   depth %.1f"), Sys.underKeel, Sys.depth), bShallow ? kRed : kInk);
-	double CX = 0, CZ = 0;
-	World.CurrentAt(V.pos.x, V.pos.z, CX, CZ);
-	const double Drift = std::hypot(CX, CZ);
-	Row(TEXT("Current"), Drift > 0.05 ? FString::Printf(TEXT("%.1f kt to %s"), Drift / ss::kKnot, *Degrees(ss::Rad2Deg(std::atan2(CX, -CZ)))) : FString(TEXT("none")));
-	const ss::WxLocal& Here = Session.Here;
-	const int32 Hours = static_cast<int32>(Session.Hour()), Minutes = static_cast<int32>((Session.Hour() - Hours) * 60);
-	Row(TEXT("Time"), FString::Printf(TEXT("%02d:%02d   %s%s"), Hours, Minutes, *Session.WeatherName(),
-		Session.WxRate == 1 ? TEXT("") : Session.WxRate == 0 ? TEXT("  (stopped)") : *FString::Printf(TEXT("  x%.0f"), Session.WxRate)));
-	Row(TEXT("Wind"), FString::Printf(TEXT("%.0f kt from %s"), Here.windSpeed / ss::kKnot, *Degrees(Here.windFrom)), Here.squall > 0.3 ? kAmber : kInk);
-	Row(TEXT("Visibility"), FString(UTF8_TO_TCHAR(ss::WxVisibilityText(Here.visibility).c_str())) + TEXT("   ") + UTF8_TO_TCHAR(ss::WxConditions(Here).c_str()),
-		Here.visibility < 3704 ? kAmber : kInk);
-	Row(TEXT("Sea"), FString::Printf(TEXT("%.1f m here%s"), Session.Sea.SignificantHeight() * Session.CurrentBoat().Shelter,
-		Session.bWxChanging ? TEXT("") : *(FString(TEXT(", ")) + UTF8_TO_TCHAR(ss::kSeaPresets[Session.SeaPreset].name))));
+		FString Engines;
+		for (const ss::Engine& E : Sys.engines)
+			Engines += E.state == ss::EngineState::Running ? FString::Printf(TEXT("%.0f "), E.rpm)
+				: FString(E.state == ss::EngineState::Starting ? TEXT("start ") : TEXT("off "));
+		Row(TEXT("Engines"), Engines + TEXT("rpm"));
+		Row(TEXT("Fuel"), FString::Printf(TEXT("%.0f %%"), 100 * Sys.fuel / Sys.cfg->fuelLitres));
 
-	const FSimBoat& Boat = Session.CurrentBoat();
-	Row(TEXT("VHF"), FString(TEXT("ch ")) + UTF8_TO_TCHAR(ss::kVhfChannels[Boat.VhfChannel].name) + (Boat.bDualWatch ? TEXT("   + 16") : TEXT("")));
+		const FString Autopilot = Sys.ap.mode == ss::ApMode::Off ? FString(TEXT("off"))
+			: Sys.ap.mode == ss::ApMode::Nav ? TEXT("NAV, steering ") + Degrees(Sys.ap.course) : TEXT("holding ") + Degrees(Sys.ap.course);
+		Row(TEXT("Autopilot"), Autopilot, Sys.ap.mode == ss::ApMode::Off ? kDim : kTraffic);
+		const TCHAR* Anchor = Sys.anchor.state == ss::AnchorState::Up ? TEXT("up") : Sys.anchor.state == ss::AnchorState::Down ? TEXT("down") : TEXT("weighing");
+		Row(TEXT("Anchor"), Anchor, Sys.anchor.state == ss::AnchorState::Up ? kDim : kAmber);
+		Rule();
 
-	Y += 4 * Scale;
-	Line(LatLon(V.pos.x, V.pos.z), Left, Y, 14, kDim);
-	Y += 19 * Scale;
-	Line(UTF8_TO_TCHAR(World.ZoneAt(V.pos.x, V.pos.z).c_str()), Left, Y, 15, kInk);
-	// The waypoint set on the map: how far, which way, and when at this speed.
-	if (Session.bWaypoint)
-	{
-		Y += 23 * Scale;
-		const double DX = Session.Waypoint.x - V.pos.x, DZ = Session.Waypoint.z - V.pos.z;
-		const double Nm = std::hypot(DX, DZ) / 1852, Kts = V.speed / ss::kKnot;
-		FString Eta;
-		if (Kts > 1)
+		const bool bShallow = Sys.underKeel < V.def->T * 0.3 + 0.5;
+		Row(TEXT("Under keel"), FString::Printf(TEXT("%.1f m   depth %.1f"), Sys.underKeel, Sys.depth), bShallow ? kRed : kInk);
+		double CX = 0, CZ = 0;
+		World.CurrentAt(V.pos.x, V.pos.z, CX, CZ);
+		const double Drift = std::hypot(CX, CZ);
+		Row(TEXT("Current"), Drift > 0.05 ? FString::Printf(TEXT("%.1f kt to %s"), Drift / ss::kKnot, *Degrees(ss::Rad2Deg(std::atan2(CX, -CZ)))) : FString(TEXT("none")));
+		Rule();
+
+		const ss::WxLocal& Here = Session.Here;
+		const int32 Hours = static_cast<int32>(Session.Hour()), Minutes = static_cast<int32>((Session.Hour() - Hours) * 60);
+		Row(TEXT("Time"), FString::Printf(TEXT("%02d:%02d   %s%s"), Hours, Minutes, *Session.WeatherName(),
+			Session.WxRate == 1 ? TEXT("") : Session.WxRate == 0 ? TEXT("  (stopped)") : *FString::Printf(TEXT("  x%.0f"), Session.WxRate)));
+		Row(TEXT("Wind"), FString::Printf(TEXT("%.0f kt from %s"), Here.windSpeed / ss::kKnot, *Degrees(Here.windFrom)), Here.squall > 0.3 ? kAmber : kInk);
+		Row(TEXT("Visibility"), FString(UTF8_TO_TCHAR(ss::WxVisibilityText(Here.visibility).c_str())) + TEXT("   ") + UTF8_TO_TCHAR(ss::WxConditions(Here).c_str()),
+			Here.visibility < 3704 ? kAmber : kInk);
+		Row(TEXT("Sea"), FString::Printf(TEXT("%.1f m here%s"), Session.Sea.SignificantHeight() * Session.CurrentBoat().Shelter,
+			Session.bWxChanging ? TEXT("") : *(FString(TEXT(", ")) + UTF8_TO_TCHAR(ss::kSeaPresets[Session.SeaPreset].name))));
+
+		const FSimBoat& Boat = Session.CurrentBoat();
+		Row(TEXT("VHF"), FString(TEXT("ch ")) + UTF8_TO_TCHAR(ss::kVhfChannels[Boat.VhfChannel].name) + (Boat.bDualWatch ? TEXT("   + 16") : TEXT("")));
+		Rule();
+
+		if (bDraw)
 		{
-			const double H = Nm / Kts;
-			Eta = H >= 1 ? FString::Printf(TEXT("  ETA %dh %02dm"), static_cast<int32>(H), FMath::RoundToInt(FMath::Fmod(H, 1.0) * 60))
-				: FString::Printf(TEXT("  ETA %d min"), FMath::RoundToInt(H * 60));
+			Say(LatLon(V.pos.x, V.pos.z), Left, Y, 13.5f, kDim, EFace::Mono);
+			Say(UTF8_TO_TCHAR(World.ZoneAt(V.pos.x, V.pos.z).c_str()), Left, Y + 19 * Scale, 15, kInk, EFace::Bold);
 		}
-		Line(TEXT("Waypoint"), Left, Y + 2 * Scale, 15, kDim);
-		Line((Nm < 10 ? FString::Printf(TEXT("%.2f nm  "), Nm) : FString::Printf(TEXT("%.1f nm  "), Nm)) + Degrees(ss::Rad2Deg(std::atan2(DX, -DZ))) + Eta, Right, Y, 18, kWaypoint);
-	}
+		Y += 38 * Scale;
+		// The waypoint set on the map: how far, which way, and when at this speed.
+		if (Session.bWaypoint)
+		{
+			const double DX = Session.Waypoint.x - V.pos.x, DZ = Session.Waypoint.z - V.pos.z;
+			const double Nm = std::hypot(DX, DZ) / 1852, Kts = V.speed / ss::kKnot;
+			FString Eta;
+			if (Kts > 1)
+			{
+				const double H = Nm / Kts;
+				Eta = H >= 1 ? FString::Printf(TEXT(" %dh%02d"), static_cast<int32>(H), FMath::RoundToInt(FMath::Fmod(H, 1.0) * 60))
+					: FString::Printf(TEXT(" %dmin"), FMath::RoundToInt(H * 60));
+			}
+			Row(TEXT("Waypoint"), (Nm < 10 ? FString::Printf(TEXT("%.2f nm "), Nm) : FString::Printf(TEXT("%.1f nm "), Nm)) + Degrees(ss::Rad2Deg(std::atan2(DX, -DZ))) + Eta, kWaypoint);
+		}
+		Y += 4 * Scale;
+	};
+
+	Body();
+	Panel(X, 16 * Scale, W, Y - 16 * Scale);
+	bDraw = true;
+	Body();
 }
 
 void AShipHUD::Alarms(AShipGameMode& Game)
@@ -448,19 +497,26 @@ void AShipHUD::Alarms(AShipGameMode& Game)
 	const ss::Systems& Sys = V.systems;
 	float Y = AlarmsTop;
 	const float Mid = Canvas->SizeX * 0.5f;
-	for (const std::string& Alarm : Sys.alarms)
-	{
-		Line(UTF8_TO_TCHAR(Alarm.c_str()), Mid, Y, 20, kRed, true);
-		Y += 26 * Scale;
-	}
-	if (V.deckWater.Tonnes() > 0.5)
-	{
-		Line(FString::Printf(TEXT("%.0f t of water on deck"), V.deckWater.Tonnes()), Mid, Y, 18, kAmber, true);
-		Y += 24 * Scale;
-	}
+	// Each alarm a red pill, a caution an amber one, stacked down the middle.
+	const auto Alert = [&](const FString& Text, float Size, const FLinearColor& Colour) {
+		const float W = WidthAs(Text, Size, EFace::Bold) + 40 * Scale, H = (Size + 12) * Scale;
+		Pill(Mid - W / 2, Y, W, H, Colour);
+		Say(Text, Mid, Y + 5 * Scale, Size, Colour, EFace::Bold, 0);
+		Y += H + 6 * Scale;
+	};
+	for (const std::string& Alarm : Sys.alarms) Alert(UTF8_TO_TCHAR(Alarm.c_str()), 19, kRed);
+	if (V.deckWater.Tonnes() > 0.5) Alert(FString::Printf(TEXT("%.0f t of water on deck"), V.deckWater.Tonnes()), 17, kAmber);
 	// The console shows messages itself.
 	const bool bConsole = Console && Game.ConsoleUp();
-	if (Sys.messageT > 0 && !bConsole) Line(UTF8_TO_TCHAR(Sys.message.c_str()), Mid, Canvas->SizeY * 0.72f, 22, kInk, true);
+	if (Sys.messageT > 0 && !bConsole)
+	{
+		const FString Message = UTF8_TO_TCHAR(Sys.message.c_str());
+		const float W = WidthAs(Message, 21, EFace::Bold) + 44 * Scale, H = 36 * Scale, MY = Canvas->SizeY * 0.72f;
+		ShipStyle::FPanelLook Look = ShipStyle::Glass(Scale);
+		Look.Radius = H / 2;
+		ShipStyle::Panel(Canvas, Mid - W / 2, MY - 6 * Scale, W, H, Look);
+		Say(Message, Mid, MY, 21, kInk, EFace::Bold, 0);
+	}
 	// What a weather key just did, wrapped in a panel.
 	if (Game.WeatherNoteLeft > 0 && !Game.WeatherNote.IsEmpty())
 	{
@@ -472,7 +528,7 @@ void AShipHUD::Alarms(AShipGameMode& Game)
 		NoteY += 7 * Scale;
 		for (const FString& Row : Rows)
 		{
-			Line(Row, X + 14 * Scale, NoteY, 16, kInk);
+			Say(Row, X + 16 * Scale, NoteY, 16, kInk, EFace::Body);
 			NoteY += 22 * Scale;
 		}
 	}
@@ -481,18 +537,46 @@ void AShipHUD::Alarms(AShipGameMode& Game)
 void AShipHUD::Help(AShipGameMode& Game)
 {
 	const float X = 16 * Scale;
+	// "H help" in the corner, the H in a little key cap.
+	const auto Hint = [&]() {
+		const float Y = Canvas->SizeY - 34 * Scale, Cap = 20 * Scale;
+		ShipStyle::RoundRect(Canvas, X + 4 * Scale, Y, Cap, Cap, 4 * Scale, ShipStyle::Hex(0x07131f, 0.6f));
+		ShipStyle::RoundEdge(Canvas, X + 4 * Scale, Y, Cap, Cap, 4 * Scale, FMath::Max(1.f, Scale), ShipStyle::Hex(0xc4e9ff, 0.4f));
+		Say(TEXT("H"), X + 4 * Scale + Cap / 2, Y + 1 * Scale, 15, kInk, EFace::Bold, 0);
+		Say(TEXT("help"), X + 4 * Scale + Cap + 8 * Scale, Y + 1 * Scale, 15, kDim, EFace::Body);
+	};
+	// The keys, in the fixed-width face so their columns line up, in a panel that fits them.
+	const auto KeyPanel = [&](const TCHAR* const* Rows, int32 Count, const TCHAR* Title) {
+		const float Step = 18 * Scale, Size = 13.5f;
+		float Wide = WidthAs(Title, 12.5f, EFace::Label);
+		for (int32 I = 0; I < Count; I++) Wide = FMath::Max(Wide, WidthAs(Rows[I], Size, EFace::Mono));
+		const float W = Wide + 32 * Scale, H = Count * Step + 44 * Scale;
+		float Y = Canvas->SizeY - H - 16 * Scale;
+		Panel(X, Y, W, H);
+		Say(Title, X + 16 * Scale, Y + 10 * Scale, 12.5f, kTraffic, EFace::Label);
+		Y += 32 * Scale;
+		for (int32 I = 0; I < Count; I++)
+		{
+			Say(Rows[I], X + 16 * Scale, Y, Size, kInk, EFace::Mono);
+			Y += Step;
+		}
+	};
 	// On foot: walking keys, and what Tab would do in the middle near the bottom.
 	if (Game.bOnFoot)
 	{
 		if (!Game.WalkPrompt.IsEmpty())
 		{
-			const float W = TextWidth(Game.WalkPrompt, 17) + 36 * Scale;
-			Panel((Canvas->SizeX - W) / 2, Canvas->SizeY - 92 * Scale, W, 34 * Scale);
-			Line(Game.WalkPrompt, Canvas->SizeX / 2, Canvas->SizeY - 85 * Scale, 17, kInk, true);
+			const float W = WidthAs(Game.WalkPrompt, 17, EFace::Bold) + 44 * Scale, H = 36 * Scale;
+			ShipStyle::FPanelLook Look = ShipStyle::Glass(Scale);
+			Look.Radius = H / 2;
+			Look.Rim = ShipStyle::Hex(0x4fd8ff, 0.7f);
+			Look.RimLow = ShipStyle::Hex(0x4fd8ff, 0.3f);
+			ShipStyle::Panel(Canvas, (Canvas->SizeX - W) / 2, Canvas->SizeY - 94 * Scale, W, H, Look);
+			Say(Game.WalkPrompt, Canvas->SizeX / 2, Canvas->SizeY - 87 * Scale, 17, kInk, EFace::Bold, 0);
 		}
 		if (!Game.bHelp)
 		{
-			Line(TEXT("H  help"), X + 4 * Scale, Canvas->SizeY - 30 * Scale, 15, kDim);
+			Hint();
 			return;
 		}
 		const TCHAR* Walk[] = {
@@ -502,20 +586,12 @@ void AShipHUD::Help(AShipGameMode& Game)
 			TEXT("Tab  take the helm (when near it)"),
 			TEXT("M  map   Esc  menu   H  help"),
 		};
-		const int32 N = UE_ARRAY_COUNT(Walk);
-		float WY = Canvas->SizeY - (N * 19 + 28) * Scale;
-		Panel(X, WY, 330 * Scale, (N * 19 + 14) * Scale);
-		WY += 7 * Scale;
-		for (const TCHAR* Key : Walk)
-		{
-			Line(Key, X + 14 * Scale, WY, 14, kInk);
-			WY += 19 * Scale;
-		}
+		KeyPanel(Walk, UE_ARRAY_COUNT(Walk), TEXT("ON FOOT"));
 		return;
 	}
 	if (!Game.bHelp)
 	{
-		Line(TEXT("H  help"), X + 4 * Scale, Canvas->SizeY - 30 * Scale, 15, kDim);
+		Hint();
 		return;
 	}
 	const TCHAR* Keys[] = {
@@ -535,15 +611,7 @@ void AShipHUD::Help(AShipGameMode& Game)
 		TEXT("- =  VHF channel   0  ch 16   F  dual watch"),
 		TEXT("Drag to look, wheel to zoom"),
 	};
-	const int32 Count = UE_ARRAY_COUNT(Keys);
-	float Y = Canvas->SizeY - (Count * 19 + 28) * Scale;
-	Panel(X, Y, 330 * Scale, (Count * 19 + 14) * Scale);
-	Y += 7 * Scale;
-	for (const TCHAR* Key : Keys)
-	{
-		Line(Key, X + 14 * Scale, Y, 14, kInk);
-		Y += 19 * Scale;
-	}
+	KeyPanel(Keys, UE_ARRAY_COUNT(Keys), TEXT("KEYS"));
 }
 
 // North up, the player's boat in the middle.
@@ -556,7 +624,13 @@ void AShipHUD::Chart(AShipGameMode& Game)
 	const FBox2D Box(Min, Min + FVector2D(Size, Size));
 	const FVector2D Centre = Box.GetCenter();
 	const double PerMetre = Size / (2 * Range);
-	DrawRect(FLinearColor(0.02f, 0.09f, 0.14f, 0.82f), Min.X, Min.Y, Size, Size);
+	// Deep chart water under glass.
+	{
+		ShipStyle::FPanelLook Look = ShipStyle::Glass(Scale);
+		Look.Top = ShipStyle::Hex(0x0b2b40, 0.84f);
+		Look.Bottom = ShipStyle::Hex(0x05192a, 0.88f);
+		ShipStyle::Panel(Canvas, Min.X, Min.Y, Size, Size, Look);
+	}
 
 	FShipSession& Session = Game.Session;
 	const ss::Vessel& Own = Session.Current();
@@ -584,7 +658,7 @@ void AShipHUD::Chart(AShipGameMode& Game)
 	{
 		const FVector2D P = At(Buoy.x, Buoy.z);
 		if (!Box.IsInside(P)) continue;
-		const FLinearColor Colour = Buoy.type == "red" ? kRed : Buoy.type == "green" ? FLinearColor(0.2f, 0.95f, 0.4f) : kInk;
+		const FLinearColor Colour = Buoy.type == "red" ? kRed : Buoy.type == "green" ? kGood : kInk;
 		DrawRect(Colour, P.X - 2 * Scale, P.Y - 2 * Scale, 4 * Scale, 4 * Scale);
 	}
 	// A hull to scale, but never too small to see.
@@ -627,13 +701,13 @@ void AShipHUD::Chart(AShipGameMode& Game)
 					return P + FVector2D(std::cos(A), std::sin(A)) * Round;
 				};
 				for (int32 I = 0; I < 32; I += 2) Draw(Ring(I), Ring(I + 1), kBerth, 2 * Scale);
-				if (bMarkNames && Box.IsInside(P)) Line(FString(UTF8_TO_TCHAR(Mark.label.c_str())).ToUpper(), P.X + 8 * Scale, P.Y - 18 * Scale, 12, kBerth);
+				if (bMarkNames && Box.IsInside(P)) Say(FString(UTF8_TO_TCHAR(Mark.label.c_str())).ToUpper(), P.X + 8 * Scale, P.Y - 18 * Scale, 12, kBerth, EFace::Label);
 				continue;
 			}
 			const double H = ss::Deg2Rad(Mark.heading);
 			const FVector2D Along = FVector2D(std::sin(H), -std::cos(H)) * FMath::Max(5.0 * Scale, Mark.length * 0.5 * PerMetre);
 			Draw(P - Along, P + Along, kBerth, 4 * Scale);
-			if (bMarkNames && Box.IsInside(P)) Line(FString(UTF8_TO_TCHAR(Mark.label.c_str())).ToUpper(), P.X + 8 * Scale, P.Y - 18 * Scale, 12, kBerth);
+			if (bMarkNames && Box.IsInside(P)) Say(FString(UTF8_TO_TCHAR(Mark.label.c_str())).ToUpper(), P.X + 8 * Scale, P.Y - 18 * Scale, 12, kBerth, EFace::Label);
 		}
 	// The waypoint: a dashed line to it, and its diamond (on the rim when off the chart).
 	if (Session.bWaypoint)
@@ -662,7 +736,7 @@ void AShipHUD::Chart(AShipGameMode& Game)
 		Canvas->DrawItem(Top);
 		Canvas->DrawItem(Bottom);
 	}
-	Line(FString::Printf(TEXT("N up · %.1f nm across · Shift M"), 2 * Range / 1852), Min.X + 8 * Scale, Min.Y + 6 * Scale, 13, kDim);
+	Say(FString::Printf(TEXT("N UP  ·  %.1f NM ACROSS  ·  SHIFT M"), 2 * Range / 1852), Min.X + 12 * Scale, Min.Y + 9 * Scale, 11.5f, kDim, EFace::Label);
 }
 
 // Top right: the ship that matters most (the soonest close approach, else
@@ -724,19 +798,22 @@ void AShipHUD::Traffic(AShipGameMode& Game)
 	const float W = 440 * Scale, X = Canvas->SizeX - W - 16 * Scale;
 	const float Left = X + 14 * Scale;
 	float Y = 16 * Scale;
-	Panel(X, Y, W, (bRisky ? 104 : 82) * Scale);
-	Y += 8 * Scale;
-	Line(FString::Printf(TEXT("Traffic %s · %d ships · N"), UTF8_TO_TCHAR(ss::kDensityNames[Session.Density]),
-		static_cast<int32>(Session.Traffic.ships.size())), Left, Y, 14, kDim);
+	const float H = (bRisky ? 108 : 86) * Scale;
+	Panel(X, Y, W, H);
+	const bool bDanger = bAny && Best.cpa < 0.25 * kMile && Best.tcpa > 0 && Best.tcpa < 1200;
+	// A strip down the left edge when a ship needs watching: amber, red when close.
+	if (bRisky) ShipStyle::RoundRect(Canvas, X + 5 * Scale, Y + 10 * Scale, 3 * Scale, H - 20 * Scale, 1.5f * Scale, bDanger ? kRed : kAmber);
+	Y += 10 * Scale;
+	Say(FString::Printf(TEXT("TRAFFIC  ·  %s  ·  %d SHIPS  ·  N"), *FString(UTF8_TO_TCHAR(ss::kDensityNames[Session.Density])).ToUpper(),
+		static_cast<int32>(Session.Traffic.ships.size())), Left, Y, 12.5f, kDim, EFace::Label);
 	Y += 21 * Scale;
-	if (!bAny) Line(TEXT("Nothing within 6 miles"), Left, Y, 16, kDim);
+	if (!bAny) Say(TEXT("Nothing within 6 miles"), Left, Y, 16, kDim, EFace::Body);
 	else
 	{
-		Line(Name, Left, Y, 17, kInk);
+		Say(Name, Left, Y, 17, kInk, EFace::Bold);
 		Y += 23 * Scale;
 		const FString Closest = Best.tcpa > 0 ? FString::Printf(TEXT("CPA %.2f nm in %.0f min"), Best.cpa / kMile, Best.tcpa / 60) : FString(TEXT("opening"));
-		const bool bDanger = Best.cpa < 0.25 * kMile && Best.tcpa > 0 && Best.tcpa < 1200;
-		Line(FString::Printf(TEXT("%s   %.2f nm   %s"), *Degrees(Best.bearing), Best.range / kMile, *Closest), Left, Y, 15, bDanger ? kRed : kInk);
+		Say(FString::Printf(TEXT("%s   %.2f nm   %s"), *Degrees(Best.bearing), Best.range / kMile, *Closest), Left, Y, 15, bDanger ? kRed : kTraffic, EFace::Mono);
 		if (bRisky)
 		{
 			Y += 22 * Scale;
@@ -744,33 +821,28 @@ void AShipHUD::Traffic(AShipGameMode& Game)
 			const ss::Encounter& First = Kept ? Kept->e : Best;
 			const bool bAct = Unseen(Best) || First.role == ss::EncounterRole::GiveWay || First.role == ss::EncounterRole::Both;
 			const std::string Says = Unseen(Best) ? ss::DescribeRestricted(Best) : ss::DescribeEncounter(First);
-			Line(UTF8_TO_TCHAR(Says.c_str()), Left, Y, 15, bAct ? kAmber : kDim);
+			Say(UTF8_TO_TCHAR(Says.c_str()), Left, Y, 15, bAct ? kAmber : kDim, EFace::Body);
 		}
 	}
 
 	// Her whistle signals, newest last.
-	float NoteY = (bRisky ? 130 : 108) * Scale;
+	float NoteY = (bRisky ? 134 : 112) * Scale;
 	const float RightEdge = Canvas->SizeX - 16 * Scale;
 	for (const FTrafficNote& Note : Session.Notes)
 	{
-		const UFont* Font = GEngine->GetMediumFont();
-		if (!Font) break;
 		// Long ones (radio calls) run to more lines.
 		const TArray<FString> Rows = Wrapped(Note.Text, 72);
-		const float Px = 14 * Scale / FMath::Max(1.f, Font->GetMaxCharHeight());
 		float Wide = 0;
+		for (const FString& Row : Rows) Wide = FMath::Max(Wide, WidthAs(Row, 14, EFace::Body) + 28 * Scale);
+		ShipStyle::FPanelLook Look = ShipStyle::Glass(Scale);
+		Look.Radius = 8 * Scale;
+		if (Note.bToYou) Look.Rim = ShipStyle::Hex(0xffb547, 0.6f);
+		ShipStyle::Panel(Canvas, RightEdge - Wide, NoteY, Wide, (Rows.Num() * 19 + 9) * Scale, Look);
 		for (const FString& Row : Rows)
 		{
-			float TW = 0, TH = 0;
-			Canvas->StrLen(Font, Row, TW, TH);
-			Wide = FMath::Max(Wide, TW * Px + 20 * Scale);
-		}
-		Panel(RightEdge - Wide, NoteY, Wide, (Rows.Num() * 19 + 5) * Scale);
-		for (const FString& Row : Rows)
-		{
-			Line(Row, RightEdge - Wide + 10 * Scale, NoteY + 4 * Scale, 14, Note.bToYou ? kAmber : kInk);
+			Say(Row, RightEdge - Wide + 14 * Scale, NoteY + 5 * Scale, 14, Note.bToYou ? kAmber : kInk, EFace::Body);
 			NoteY += 19 * Scale;
 		}
-		NoteY += 9 * Scale;
+		NoteY += 13 * Scale;
 	}
 }

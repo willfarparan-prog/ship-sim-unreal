@@ -10,7 +10,7 @@
 #include "GlobalRenderResources.h"
 #include "Misc/Paths.h"
 #include "Rendering/SlateRenderer.h"
-#include "UObject/StrongObjectPtr.h"
+#include "UObject/Package.h"
 
 namespace ShipStyle
 {
@@ -22,7 +22,7 @@ namespace ShipStyle
 	}
 
 	const FLinearColor Ink = Hex(0xeaf4fa);
-	const FLinearColor Dim = Hex(0x8fa9bc);
+	const FLinearColor Dim = Hex(0x9fb8ca);
 	const FLinearColor Faint = Hex(0x5a7184);
 	const FLinearColor Accent = Hex(0x4fd8ff);
 	const FLinearColor AccentDeep = Hex(0x1b7fb0);
@@ -40,10 +40,12 @@ namespace ShipStyle
 			TEXT("JetBrainsMono-Variable.ttf"),
 		};
 
+		// Each file wrapped in a runtime UFont: the canvas only draws text whose font
+		// info names a font object (FCanvasSimpleTextItem::HasValidText), so a bare
+		// composite font measures but never shows. Rooted for the life of the game.
 		struct FFaces
 		{
-			TSharedPtr<const FCompositeFont> Face[4];
-			TStrongObjectPtr<UFont> Roboto;  // only if a file is missing
+			UFont* Face[4] = {};
 			bool bLoaded = false;
 		};
 
@@ -56,11 +58,18 @@ namespace ShipStyle
 			{
 				const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Fonts") / kFiles[I]);
 				if (FPaths::FileExists(Path))
-					F.Face[I] = MakeShared<FStandaloneCompositeFont>(FName(kFiles[I]), Path, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+				{
+					UFont* Font = NewObject<UFont>(GetTransientPackage(), FName(FString(TEXT("ShipStyle_")) + FPaths::GetBaseFilename(kFiles[I])));
+					Font->FontCacheType = EFontCacheType::Runtime;
+					Font->GetMutableInternalCompositeFont() = FCompositeFont(FName(TEXT("Regular")), Path, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+					Font->AddToRoot();
+					F.Face[I] = Font;
+				}
 				else
 				{
 					UE_LOG(LogTemp, Warning, TEXT("ShipStyle: %s is missing, using Roboto"), *Path);
-					if (!F.Roboto) F.Roboto.Reset(LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/Roboto.Roboto")));
+					F.Face[I] = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/Roboto.Roboto"));
+					if (F.Face[I]) F.Face[I]->AddToRoot();
 				}
 			}
 			return F;
@@ -147,9 +156,9 @@ namespace ShipStyle
 		const float Points = FMath::Max(1.f, Pixels * 0.75f);
 		FFaces& F = Faces();
 		const int32 I = static_cast<int32>(Face);
-		FSlateFontInfo Info;
-		if (F.Face[I].IsValid()) Info = FSlateFontInfo(F.Face[I], Points);
-		else Info = FSlateFontInfo(F.Roboto.Get(), Points, Face == EFace::Bold ? FName(TEXT("Bold")) : FName(TEXT("Regular")));
+		// Our fonts have one typeface, "Regular"; Roboto (the fallback) has Bold too.
+		const bool bRoboto = F.Face[I] && F.Face[I]->GetOuter() != GetTransientPackage();
+		FSlateFontInfo Info(F.Face[I], Points, bRoboto && Face == EFace::Bold ? FName(TEXT("Bold")) : FName(TEXT("Regular")));
 		// Small capitals read better a little spaced out.
 		if (Face == EFace::Label) Info.LetterSpacing = 70;
 		return Info;
@@ -160,7 +169,19 @@ namespace ShipStyle
 		int32 I = 0;
 		while (I < S.Len() && S[I] == TEXT(' ')) I++;
 		if (I < S.Len() && (S[I] == TEXT('-') || S[I] == TEXT('+') || S[I] == TEXT('−'))) I++;
-		if (I < S.Len() && FChar::IsDigit(S[I])) return EFace::Mono;
+		// A reading starts with a number and is not mostly words ("17 kt from 109°"
+		// is a reading; "32 m ASD tug, get a towline on her" is a sentence).
+		if (I < S.Len() && FChar::IsDigit(S[I]))
+		{
+			int32 Letters = 0, Marks = 0;
+			for (const TCHAR C : S)
+			{
+				if (C == TEXT(' ')) continue;
+				Marks++;
+				if (FChar::IsAlpha(C)) Letters++;
+			}
+			if (Letters * 2 <= Marks) return EFace::Mono;
+		}
 		return bBold ? EFace::Bold : EFace::Body;
 	}
 
@@ -198,8 +219,8 @@ namespace ShipStyle
 	FPanelLook Glass(float Scale)
 	{
 		FPanelLook L;
-		L.Top = Hex(0x183552, 0.62f);
-		L.Bottom = Hex(0x07131f, 0.72f);
+		L.Top = Hex(0x112a42, 0.74f);
+		L.Bottom = Hex(0x050f1a, 0.82f);
 		L.Rim = Hex(0xc4e9ff, 0.30f);
 		L.RimLow = Hex(0xc4e9ff, 0.07f);
 		L.Radius = 10 * Scale;

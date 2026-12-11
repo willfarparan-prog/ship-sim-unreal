@@ -6,6 +6,7 @@
 #include "ShipMap.h"
 #include "ShipSaves.h"
 #include "ShipSound.h"
+#include "ShipStyle.h"
 
 #include "Weather.h"
 
@@ -28,13 +29,24 @@ namespace
 	}
 	FString Utf(const std::string& Text) { return UTF8_TO_TCHAR(Text.c_str()); }
 
-	const FLinearColor kInk = Css(0xeef4f8);
-	const FLinearColor kPink = Css(0xff6fb5);
-	const FLinearColor kGlow = Css(0xff8a7a);   // the middle of the pink-to-orange buttons
-	const FLinearColor kDark = Css(0x10141a);
+	// The bridge palette (ShipStyle): cyan where the old menu was pink and orange.
+	const FLinearColor kInk = Css(0xeaf4fa);
+	const FLinearColor kPink = Css(0x4fd8ff);   // the accent: tab underline, title
+	const FLinearColor kGlow = Css(0x4fd8ff);   // the fill of the main buttons
+	const FLinearColor kDark = Css(0x04121d);   // words on a cyan button
 	constexpr float kTopBar = 63;
 
 	const TCHAR* kTabNames[] = {TEXT("MAP"), TEXT("MISSIONS"), TEXT("CAREER"), TEXT("WEATHER"), TEXT("GRAPHICS"), TEXT("CONTROLS")};
+
+	// Capitals (tabs, headings) in the spaced caption face, readings in mono.
+	ShipStyle::EFace FaceFor(const FString& Text, bool bBold)
+	{
+		const ShipStyle::EFace Face = ShipStyle::Pick(Text, bBold);
+		if (Face == ShipStyle::EFace::Mono || !bBold) return Face;
+		for (const TCHAR C : Text)
+			if (FChar::IsLower(C)) return Face;
+		return ShipStyle::EFace::Label;
+	}
 
 	FString Capital(const FString& Word) { return Word.IsEmpty() ? Word : Word.Left(1).ToUpper() + Word.Mid(1); }
 	const TCHAR* BoatName(const FString& Id)
@@ -61,14 +73,13 @@ void UShipMenu::Opened(ETab Which)
 
 float UShipMenu::Width(const FString& Text, float Px, bool bBold) const
 {
-	const FSlateFontInfo Info(Roboto, FMath::Max(1.f, Px * 0.75f), bBold ? FName(TEXT("Bold")) : FName(TEXT("Regular")));
-	return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Info).X;
+	return ShipStyle::Measure(Text, FaceFor(Text, bBold), Px).X;
 }
 
 void UShipMenu::Words(const FString& Text, float X, float Y, float Px, const FLinearColor& Colour, int32 Align, bool bBold) const
 {
 	if (Px < 2 || Text.IsEmpty()) return;
-	const FSlateFontInfo Info(Roboto, FMath::Max(1.f, Px * 0.75f), bBold ? FName(TEXT("Bold")) : FName(TEXT("Regular")));
+	const FSlateFontInfo Info = ShipStyle::Font(FaceFor(Text, bBold), Px);
 	const FVector2D Extent(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Info));
 	const FVector2D At(X - (Align < 0 ? 0 : Align == 0 ? Extent.X / 2 : Extent.X), Y - Extent.Y / 2);
 	FCanvasTextItem Item(FVector2D(FMath::RoundToDouble(At.X), FMath::RoundToDouble(At.Y)), FText::FromString(Text), Info, Colour);
@@ -105,29 +116,26 @@ float UShipMenu::Paragraph(const FString& Text, float X, float Y, float Px, floa
 	return Y;
 }
 
+// Boxes, cards and buttons all have the bridge's rounded corners.
 void UShipMenu::Fill(const FBox2D& Box, const FLinearColor& Colour) const
 {
-	Hud->DrawRect(Colour, Box.Min.X, Box.Min.Y, Box.GetSize().X, Box.GetSize().Y);
+	ShipStyle::RoundRect(Canvas, Box.Min.X, Box.Min.Y, Box.GetSize().X, Box.GetSize().Y, 8 * S, Colour);
 }
 
 void UShipMenu::Edge(const FBox2D& B, const FLinearColor& Colour, float Thick) const
 {
-	const FVector2D Size = B.GetSize();
-	Hud->DrawRect(Colour, B.Min.X, B.Min.Y, Size.X, Thick);
-	Hud->DrawRect(Colour, B.Min.X, B.Max.Y - Thick, Size.X, Thick);
-	Hud->DrawRect(Colour, B.Min.X, B.Min.Y, Thick, Size.Y);
-	Hud->DrawRect(Colour, B.Max.X - Thick, B.Min.Y, Thick, Size.Y);
+	ShipStyle::RoundEdge(Canvas, B.Min.X, B.Min.Y, B.GetSize().X, B.GetSize().Y, 8 * S, FMath::Max(1.f, Thick), Colour);
 }
 
 void UShipMenu::Button(const FBox2D& Box, const FString& Label, int32 Style, float Px, TFunction<void()> Do, bool bEnabled)
 {
 	const bool bOver = bEnabled && Box.IsInside(Pointer);
-	if (Style == 1) Fill(Box, bEnabled ? kGlow * FLinearColor(1, 1, 1, bOver ? 1.f : 0.92f) : Css(0xffffff, 0.06f));
+	if (Style == 1) Fill(Box, bEnabled ? kGlow * FLinearColor(1, 1, 1, bOver ? 1.f : 0.92f) : Css(0xbfe3f7, 0.06f));
 	else if (Style == 2) Fill(Box, kGlow);
 	else
 	{
-		Fill(Box, Css(0xffffff, bOver ? 0.14f : 0.08f));
-		Edge(Box, Css(0xffffff, 0.16f));
+		Fill(Box, Css(0x9fd4f5, bOver ? 0.16f : 0.08f));
+		Edge(Box, bOver ? Css(0x4fd8ff, 0.7f) : Css(0xc4e9ff, 0.2f));
 	}
 	const FLinearColor Ink = !bEnabled ? Css(0xeef4f8, 0.35f) : Style == 0 ? kInk : kDark;
 	Words(Label, Box.GetCenter().X, Box.GetCenter().Y, Px, Ink, 0, Style != 0);
@@ -145,7 +153,7 @@ float UShipMenu::Segments(float Right, float Y, const TArray<FString>& Labels, i
 		Total += Widths.Last() + 2 * S;
 	}
 	const float Left = Right - Total;
-	Fill(FBox2D(FVector2D(Left, Y - H / 2 - 3 * S), FVector2D(Right, Y + H / 2 + 3 * S)), Css(0xffffff, 0.06f));
+	Fill(FBox2D(FVector2D(Left, Y - H / 2 - 3 * S), FVector2D(Right, Y + H / 2 + 3 * S)), Css(0xbfe3f7, 0.06f));
 	float X = Left + 3 * S;
 	for (int32 I = 0; I < Labels.Num(); I++)
 	{
@@ -154,7 +162,7 @@ float UShipMenu::Segments(float Right, float Y, const TArray<FString>& Labels, i
 		else
 		{
 			const bool bOver = Box.IsInside(Pointer);
-			if (bOver) Fill(Box, Css(0xffffff, 0.08f));
+			if (bOver) Fill(Box, Css(0xbfe3f7, 0.08f));
 			Words(Labels[I], Box.GetCenter().X, Box.GetCenter().Y, Px, Css(0xeef4f8, bOver ? 0.9f : 0.65f), 0, true);
 			Buttons.Add({Box, [Pick, I] { Pick(I); }});
 		}
@@ -175,7 +183,7 @@ float UShipMenu::Row(float X, float Y, float W, const FString& Name, const FStri
 		const TArray<FString> Lines = Wrap(Note, 12 * S, Left - X - 16 * S);
 		Words(Lines.IsEmpty() ? FString() : Lines[0], X, Mid + 10 * S, 12 * S, Css(0xeef4f8, 0.55f));
 	}
-	Hud->DrawRect(Css(0xffffff, 0.06f), X, Y + H, W, 1);
+	Hud->DrawRect(Css(0xbfe3f7, 0.06f), X, Y + H, W, 1);
 	return Y + H + 1;
 }
 
@@ -191,10 +199,17 @@ void UShipMenu::Draw(AHUD& InHud, UCanvas* InCanvas, AShipGameMode& Game)
 	Buttons.Reset();
 
 	// The page: the game darkened behind (more behind the pages of words), the bar along the top.
-	Hud->DrawRect(Css(0x050a10, Tab == ETab::Map ? 0.72f : 0.86f), 0, 0, SW, SH);
-	Hud->DrawRect(Css(0xffffff, 0.08f), 0, kTopBar * S, SW, 1);
-	Words(TEXT("PAUSED"), 28 * S, kTopBar / 2 * S, 26 * S, kPink, -1, true);
-	float TabX = 28 * S + Width(TEXT("PAUSED"), 26 * S, true) + 28 * S;
+	{
+		ShipStyle::FPanelLook Page;
+		Page.Top = Css(0x0c1d2e, Tab == ETab::Map ? 0.74f : 0.88f);
+		Page.Bottom = Css(0x03080e, Tab == ETab::Map ? 0.8f : 0.92f);
+		Page.Rim = Page.RimLow = FLinearColor::Transparent;
+		Page.Radius = 0;
+		ShipStyle::Panel(Canvas, 0, 0, SW, SH, Page);
+	}
+	Hud->DrawRect(Css(0xc4e9ff, 0.12f), 0, kTopBar * S, SW, 1);
+	Words(TEXT("PAUSED"), 28 * S, kTopBar / 2 * S, 24 * S, kPink, -1, true);
+	float TabX = 28 * S + Width(TEXT("PAUSED"), 24 * S, true) + 28 * S;
 	for (int32 I = 0; I < UE_ARRAY_COUNT(kTabNames); I++)
 	{
 		const float TabW = Width(kTabNames[I], 14 * S, true) + 32 * S;
@@ -202,8 +217,8 @@ void UShipMenu::Draw(AHUD& InHud, UCanvas* InCanvas, AShipGameMode& Game)
 		const bool bOn = static_cast<int32>(Tab) == I, bOver = Box.IsInside(Pointer);
 		if (bOn)
 		{
-			Fill(Box, Css(0xffffff, 0.1f));
-			Hud->DrawRect(kPink, TabX, 46 * S, TabW, 2 * S);
+			Fill(Box, Css(0xbfe3f7, 0.1f));
+			ShipStyle::RoundRect(Canvas, TabX + 10 * S, 45 * S, TabW - 20 * S, 3 * S, 1.5f * S, kPink);
 		}
 		Words(kTabNames[I], Box.GetCenter().X, Box.GetCenter().Y, 14 * S, Css(0xeef4f8, bOn ? 1.f : bOver ? 0.9f : 0.6f), 0, true);
 		Buttons.Add({Box, [this, I] { Opened(static_cast<ETab>(I)); }});
@@ -271,8 +286,8 @@ void UShipMenu::DrawMissions(AShipGameMode& Game, float X, float Y, float W)
 	if (Job.Mission && Job.Mission->status == ss::MissionStatus::Running)
 	{
 		const FBox2D Box(FVector2D(X, Y), FVector2D(X + W, Y + 50 * S));
-		Fill(Box, Css(0xff6fb5, 0.1f));
-		Edge(Box, Css(0xff6fb5, 0.35f));
+		Fill(Box, Css(0x4fd8ff, 0.1f));
+		Edge(Box, Css(0x4fd8ff, 0.35f));
 		Words(FString::Printf(TEXT("On a mission: %s · %s"), *Utf(Job.Mission->title), *Utf(ss::FormatTime(Job.Mission->time))), X + 16 * S, Box.GetCenter().Y, 14 * S, kInk, -1, true);
 		const float BW = Width(TEXT("Abandon mission"), 13 * S, false) + 28 * S;
 		Button(FBox2D(FVector2D(Box.Max.X - 12 * S - BW, Box.Min.Y + 9 * S), FVector2D(Box.Max.X - 12 * S, Box.Max.Y - 9 * S)), TEXT("Abandon mission"), 0, 13 * S,
@@ -289,16 +304,16 @@ void UShipMenu::DrawMissions(AShipGameMode& Game, float X, float Y, float W)
 		const float CX = X + (K % Columns) * (CW + Gap), CY = Y + (K / Columns) * (CH + Gap);
 		const FBox2D Card(FVector2D(CX, CY), FVector2D(CX + CW, CY + CH));
 		const bool bLocked = !Session.Career.MissionUnlocked(Id);
-		Fill(Card, Css(0xffffff, 0.05f));
-		Edge(Card, Css(0xffffff, 0.09f));
+		Fill(Card, Css(0xbfe3f7, 0.05f));
+		Edge(Card, Css(0xbfe3f7, 0.09f));
 		const float L = CX + 18 * S, In = CW - 36 * S;
 		const float A = bLocked ? 0.5f : 1.f;
 		float At = CY + 24 * S;
-		Words(FString(BoatName(Utf(M->boat))).ToUpper(), L, At, 11 * S, Css(0xffb36b, A), -1, true);
+		Words(FString(BoatName(Utf(M->boat))).ToUpper(), L, At, 11 * S, Css(0x4fd8ff, A), -1, true);
 		At += 24 * S;
 		Words(Utf(M->title), L, At, 19 * S, Css(0xeef4f8, A), -1, true);
 		At += 22 * S;
-		Words(Utf(M->where), L, At, 12 * S, Css(0x9fb3c2, A));
+		Words(Utf(M->where), L, At, 12 * S, Css(0x8fa9bc, A));
 		At = Paragraph(Utf(M->blurb), L, At + 12 * S, 13 * S, In, Css(0xeef4f8, 0.75f * A));
 		const FShipCareer::FBest Best = Session.Career.Best(Id);
 		const float Foot = Card.Max.Y - 26 * S;
@@ -345,8 +360,8 @@ void UShipMenu::DrawCareer(AShipGameMode& Game, float X, float Y, float W)
 		const bool bOwn = Career.BoatUnlocked(Id);
 		const float CX = X + I * (CW + Gap);
 		const FBox2D Card(FVector2D(CX, Y), FVector2D(CX + CW, Y + CH));
-		Fill(Card, Css(0xffffff, bOwn ? 0.07f : 0.03f));
-		Edge(Card, Css(0xffffff, bOwn ? 0.14f : 0.06f));
+		Fill(Card, Css(0xbfe3f7, bOwn ? 0.07f : 0.03f));
+		Edge(Card, Css(0xbfe3f7, bOwn ? 0.14f : 0.06f));
 		Words((bOwn ? FString() : FString(TEXT("Locked · "))) + Utf(Def.name), CX + 14 * S, Y + 20 * S, 14 * S, Css(0xeef4f8, bOwn ? 1.f : 0.6f), -1, true);
 		Paragraph(bOwn ? Utf(Def.blurb) : FShipCareer::BoatHow(Id), CX + 14 * S, Y + 34 * S, 12 * S, CW - 28 * S, Css(0xeef4f8, bOwn ? 0.7f : 0.5f), false, 1.35f);
 	}
@@ -355,15 +370,15 @@ void UShipMenu::DrawCareer(AShipGameMode& Game, float X, float Y, float W)
 
 	// Saved games.
 	Y += 14 * S;
-	Words(TEXT("SAVED GAMES"), X, Y + 8 * S, 12 * S, Css(0xffb36b), -1, true);
+	Words(TEXT("SAVED GAMES"), X, Y + 8 * S, 12 * S, Css(0x4fd8ff), -1, true);
 	Y += 24 * S;
 	const bool bCanSave = !Session.Job.Mission;
 	for (int32 Slot = 1; Slot <= FShipSaves::kSlots; Slot++)
 	{
 		const FShipSaves::FInfo Info = FShipSaves::Peek(Slot);
 		const FBox2D Box(FVector2D(X, Y), FVector2D(X + FMath::Min(W, 760 * S), Y + 54 * S));
-		Fill(Box, Css(0xffffff, 0.05f));
-		Edge(Box, Css(0xffffff, 0.09f));
+		Fill(Box, Css(0xbfe3f7, 0.05f));
+		Edge(Box, Css(0xbfe3f7, 0.09f));
 		Words(FString::Printf(TEXT("Slot %d"), Slot), X + 16 * S, Box.GetCenter().Y, 14 * S, kInk, -1, true);
 		if (Info.bUsed)
 		{
@@ -473,8 +488,8 @@ void UShipMenu::DrawWeather(AShipGameMode& Game, float X, float Y, float W)
 		const FBox2D Card(FVector2D(CX, CY), FVector2D(CX + CW, CY + CH));
 		const bool bOn = I == P.Story, bOver = Card.IsInside(Pointer);
 		const float A = P.bChanging ? 1.f : 0.4f;
-		Fill(Card, bOn ? Css(0xff8a7a, 0.1f * A) : Css(0xffffff, (bOver ? 0.08f : 0.05f) * A));
-		Edge(Card, bOn ? Css(0xff8a7a, A) : Css(0xffffff, 0.09f * A), bOn ? 2 * S : 1);
+		Fill(Card, bOn ? Css(0x4fd8ff, 0.1f * A) : Css(0xbfe3f7, (bOver ? 0.08f : 0.05f) * A));
+		Edge(Card, bOn ? Css(0x4fd8ff, A) : Css(0xbfe3f7, 0.09f * A), bOn ? 2 * S : 1);
 		Words(Utf(Story.label), CX + 14 * S, CY + 20 * S, 15 * S, Css(0xeef4f8, A), -1, true);
 		Paragraph(Utf(Story.blurb), CX + 14 * S, CY + 32 * S, 12 * S, CW - 28 * S, Css(0xeef4f8, 0.75f * A), false, 1.35f);
 		if (P.bChanging)
@@ -592,18 +607,18 @@ void UShipMenu::DrawControls(AShipGameMode& Game, float X, float Y, float W)
 		{TEXT("Drag · scroll"), TEXT("Look round · zoom"), TEXT("right stick")},
 	};
 	const float Step = 28 * S, KeyW = 170 * S, PadW = 230 * S;
-	Words(TEXT("KEY"), X, Y + 10 * S, 11 * S, Css(0xffb36b), -1, true);
-	Words(TEXT("GAMEPAD"), X + W - PadW, Y + 10 * S, 11 * S, Css(0xffb36b), -1, true);
+	Words(TEXT("KEY"), X, Y + 10 * S, 11 * S, Css(0x4fd8ff), -1, true);
+	Words(TEXT("GAMEPAD"), X + W - PadW, Y + 10 * S, 11 * S, Css(0x4fd8ff), -1, true);
 	Y += 24 * S;
 	for (const FKeyRow& R : Rows)
 	{
 		const float Mid = Y + Step / 2;
 		const float KW = Width(R.Keys, 12 * S, true) + 14 * S;
-		Fill(FBox2D(FVector2D(X, Mid - 11 * S), FVector2D(X + KW, Mid + 11 * S)), Css(0xffffff, 0.1f));
+		Fill(FBox2D(FVector2D(X, Mid - 11 * S), FVector2D(X + KW, Mid + 11 * S)), Css(0xbfe3f7, 0.1f));
 		Words(R.Keys, X + 7 * S, Mid, 12 * S, kInk, -1, true);
 		Words(R.Does, X + KeyW, Mid, 13 * S, kInk);
 		Words(R.Pad, X + W - PadW, Mid, 13 * S, Css(0xeef4f8, 0.6f));
-		Hud->DrawRect(Css(0xffffff, 0.07f), X, Y + Step, W, 1);
+		Hud->DrawRect(Css(0xbfe3f7, 0.07f), X, Y + Step, W, 1);
 		Y += Step;
 	}
 	Paragraph(TEXT("Gamepads use the standard layout: the left stick steers, the triggers are the throttle, A the horn, B all stop, X the autopilot, Y the camera, the bumpers the thruster, the d-pad the course and throttle, Start the jobs, Back the map."),

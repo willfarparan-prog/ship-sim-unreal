@@ -28,7 +28,7 @@ namespace ShipStyle
 	/** A font at a size in screen pixels (Slate wants points: 3/4 of a pixel). */
 	FSlateFontInfo Font(EFace Face, float Pixels);
 
-	/** Mono for a reading (text that starts with a number, like "12.4 kn" or "-3°"), else Bold or Body. */
+	/** Mono for a reading (starts with a number and is not mostly letters, like "12.4 kn" or "-3°"), else Bold or Body. */
 	EFace Pick(const FString& Text, bool bBold);
 
 	/** How wide and tall a string is in pixels. */
