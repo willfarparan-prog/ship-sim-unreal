@@ -1,6 +1,7 @@
 #include "ShipBoat.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -19,6 +20,29 @@ void AShipBoat::SetModel(const FString& Name, const FVector& Offset)
 	const FString Path = FString::Printf(TEXT("/Game/Boats/SM_%s.SM_%s"), *Name, *Name);
 	if (UStaticMesh* Model = LoadObject<UStaticMesh>(nullptr, *Path)) Mesh->SetStaticMesh(Model);
 	Mesh->SetRelativeLocation(Offset);
+}
+
+void AShipBoat::SetWalkable()
+{
+	UStaticMesh* Model = Mesh->GetStaticMesh();
+	if (!Model) return;
+	// Tools/unreal/setup.py (step "walker") sets the hull models to collide as
+	// drawn; without it the collision would be a rough hull round the whole boat.
+	const UBodySetup* Setup = Model->GetBodySetup();
+	if (!Setup || Setup->CollisionTraceFlag != CTF_UseComplexAsSimple)
+		UE_LOG(LogTemp, Warning, TEXT("SHIPSIM %s: decks not walkable (run setup.py with SHIPSIM_STEPS=walker)"), *Model->GetName());
+	Mesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	Mesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Mesh->SetGenerateOverlapEvents(false);
+	Mesh->SetCanEverAffectNavigation(false);
+}
+
+void AShipBoat::Place(const FVector& Location, const FQuat& Rotation, const FVector& Velocity)
+{
+	SetActorLocationAndRotation(Location, Rotation);
+	// Moved by the sim, not by Unreal's physics: tell the character movement how fast.
+	RootComponent->ComponentVelocity = Velocity;
+	Mesh->ComponentVelocity = Velocity;
 }
 
 void AShipBoat::SetClearGlass(bool bClear)

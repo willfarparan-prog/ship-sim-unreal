@@ -2,6 +2,7 @@
 
 #include "ShipData.h"
 #include "ShipGameMode.h"
+#include "ShipStyle.h"
 #include "SoundSim.h"
 
 #include "CanvasItem.h"
@@ -29,10 +30,10 @@ namespace
 	FString Text(const std::string& S) { return UTF8_TO_TCHAR(S.c_str()); }
 	FString Pad3(double Degrees) { return FString::Printf(TEXT("%03d"), FMath::RoundToInt(ss::Wrap360(Degrees)) % 360); }
 
-	FSlateFontInfo FontFor(const UFont* Font, float Pixels, bool bBold)
+	// The shared bridge fonts (ShipStyle): readings in the fixed-width face.
+	FSlateFontInfo FontFor(const FString& S, float Pixels, bool bBold)
 	{
-		// Slate sizes are points; the console thinks in pixels.
-		return FSlateFontInfo(Font, FMath::Max(1.f, Pixels * 0.75f), bBold ? FName(TEXT("Bold")) : FName(TEXT("Regular")));
+		return ShipStyle::Font(ShipStyle::Pick(S, bBold), Pixels);
 	}
 }
 
@@ -152,12 +153,12 @@ void UShipConsole::Edge(float X, float Y, float W, float H, const FLinearColor& 
 float UShipConsole::Width(const FString& S, float Size, bool bBold) const
 {
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-	return Measure->Measure(S, FontFor(Roboto, Size * K, bBold)).X / K;
+	return Measure->Measure(S, FontFor(S, Size * K, bBold)).X / K;
 }
 
 void UShipConsole::Words(const FString& S, float X, float Y, float Size, const FLinearColor& Colour, int32 Align, bool bBold, float Angle)
 {
-	const FSlateFontInfo Font = FontFor(Roboto, Size * K, bBold);
+	const FSlateFontInfo Font = FontFor(S, Size * K, bBold);
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 	const FVector2D Extent(Measure->Measure(S, Font));
 	const FVector2D Middle(Origin.X + X * K, Origin.Y + Y * K);
@@ -235,8 +236,11 @@ float UShipConsole::Button(const FString& Label, const FName& Name, float X, flo
 	const float W = FMath::Max(MinWidth, Width(Label, 10.5f, true) + 2 * Padding), H = 18;
 	const bool bOver = FBox2D(Origin + FVector2D(X, Y) * K, Origin + FVector2D(X + W, Y + H) * K).IsInside(MouseAt);
 	const bool bDown = bOver && Held == Name && bOwnsButton;
-	Box(X, Y, W, H, Css(State == 1 ? 0x1e5a3a : State == 2 ? 0x5a4a1e : bDown ? 0x3b5368 : bOver ? 0x2e4152 : 0x24323f));
-	Edge(X, Y, W, H, Css(State == 1 ? 0x3ee07a : State == 2 ? 0xffb347 : bOver ? 0x8fd3ff : 0x3a4a58));
+	// Rounded keys: green when on, amber when armed, cyan rim under the mouse.
+	ShipStyle::RoundRect(Canvas, Origin.X + X * K, Origin.Y + Y * K, W * K, H * K, 5 * K,
+		Css(State == 1 ? 0x1c5a3c : State == 2 ? 0x5c4818 : bDown ? 0x24506c : bOver ? 0x1d3a52 : 0x152838, 0.92f));
+	ShipStyle::RoundEdge(Canvas, Origin.X + X * K, Origin.Y + Y * K, W * K, H * K, 5 * K, FMath::Max(1.f, K),
+		State == 1 ? ShipStyle::Good : State == 2 ? ShipStyle::Amber : bOver ? ShipStyle::Accent : ShipStyle::Hex(0x9fd4f5, 0.22f));
 	Words(Label, X + W / 2, Y + H / 2, 10.5f, Css(State == 1 ? 0xeafff1 : 0xdfeaf2), 0, true);
 	Area(Name, X, Y, W, H, Param);
 	return W;
@@ -279,16 +283,22 @@ void UShipConsole::Draw(AHUD& InHud, UCanvas* InCanvas, AShipGameMode& Game, con
 	}
 
 	const float Edges = Origin.X / K;
-	Box(-Edges, 0, Canvas->SizeX / K, kConsoleH, Css(0x0a1219, 0.93f));
-	Box(-Edges, 0, Canvas->SizeX / K, 1, Css(0xffffff, 0.12f));
+	// A deep glass bar the width of the screen, lighter at its top edge.
+	{
+		ShipStyle::FPanelLook Bar = ShipStyle::DeepGlass(K);
+		Bar.Radius = 0;
+		ShipStyle::Panel(Canvas, -2, Origin.Y, Canvas->SizeX + 4, kConsoleH * K + 2, Bar);
+		Box(-Edges, 0, Canvas->SizeX / K, 1, ShipStyle::Hex(0x4fd8ff, 0.35f));
+	}
 
 	// Each panel's title, and where the next one starts.
 	float Left = 8;
 	const auto Panel = [this, &Left](const TCHAR* Title, float W) {
 		const float X = Left;
-		Box(X, 6, W, kConsoleH - 12, Css(0x141e28, 0.88f));
-		Edge(X, 6, W, kConsoleH - 12, Css(0xffffff, 0.07f));
-		if (Title) Words(Title, X + 7, 16, 10, Css(0x8fd3ff), -1, true);
+		ShipStyle::FPanelLook Look = ShipStyle::Glass(K);
+		Look.Radius = 8 * K;
+		ShipStyle::Panel(Canvas, Origin.X + X * K, Origin.Y + 6 * K, W * K, (kConsoleH - 12) * K, Look);
+		if (Title) ShipStyle::TextMid(Canvas, Title, Origin.X + (X + 9) * K, Origin.Y + 16 * K, ShipStyle::EFace::Label, 10.5f * K, ShipStyle::Accent, -1, false);
 		Left += W + 6;
 		return X;
 	};

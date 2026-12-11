@@ -3,6 +3,7 @@
 #include "ShipConsole.h"
 #include "ShipData.h"
 #include "ShipGameMode.h"
+#include "ShipStyle.h"
 
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
@@ -16,7 +17,7 @@
 
 namespace
 {
-	FLinearColor Css(uint32 Hex, float Alpha = 1)
+	[[maybe_unused]] FLinearColor Css(uint32 Hex, float Alpha = 1)
 	{
 		FLinearColor C = FLinearColor::FromSRGBColor(FColor((Hex >> 16) & 255, (Hex >> 8) & 255, Hex & 255));
 		C.A = Alpha;
@@ -38,17 +39,23 @@ namespace
 
 // --- Words and boxes --------------------------------------------------------------
 
+// The bridge fonts (ShipStyle), but chart convention keeps water names in italics,
+// and only Roboto has them.
+static FSlateFontInfo MapFont(const UFont* Roboto, const FString& S, float Px, bool bBold, bool bItalic)
+{
+	if (bItalic && Roboto) return FSlateFontInfo(Roboto, FMath::Max(1.f, Px * 0.75f), FName(bBold ? TEXT("BoldItalic") : TEXT("Italic")));
+	return ShipStyle::Font(ShipStyle::Pick(S, bBold), Px);
+}
+
 float UShipMap::Width(const FString& S, float Px, bool bBold) const
 {
-	const FSlateFontInfo Info(Roboto, FMath::Max(1.f, Px * 0.75f), bBold ? FName(TEXT("Bold")) : FName(TEXT("Regular")));
-	return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(S, Info).X;
+	return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(S, MapFont(Roboto, S, Px, bBold, false)).X;
 }
 
 void UShipMap::Words(const FString& S, float X, float Y, float Px, const FLinearColor& Colour, int32 Align, bool bBold, bool bItalic, bool bOutline)
 {
 	if (Px < 2 || S.IsEmpty()) return;
-	FSlateFontInfo Info(Roboto, FMath::Max(1.f, Px * 0.75f),
-		bItalic ? FName(bBold ? TEXT("BoldItalic") : TEXT("Italic")) : bBold ? FName(TEXT("Bold")) : FName(TEXT("Regular")));
+	FSlateFontInfo Info = MapFont(Roboto, S, Px, bBold, bItalic);
 	if (bOutline)
 	{
 		Info.OutlineSettings.OutlineSize = FMath::Max(1, FMath::RoundToInt(Px * 0.12f));
@@ -138,7 +145,7 @@ void UShipMap::Draw(AHUD& Hud, UCanvas* InCanvas, AShipGameMode& Game)
 		Hud.DrawTexture(Texture, Area.Min.X, Area.Min.Y, Area.GetSize().X, Area.GetSize().Y, 0, 0, 1, 1, FLinearColor::White, BLEND_Opaque);
 	for (const ss::Label& L : Picture.labels)
 		Words(Text(L.text), Area.Min.X + L.x * K, Area.Min.Y + L.y * K, L.size * K, Css(L.colour), L.align, L.bold, L.italic, L.outline);
-	Edge(Hud, Area, Css(0xffffff, 0.1f));
+	Edge(Hud, Area, ShipStyle::Hex(0xc4e9ff, 0.18f));
 
 	// Tools, top left.
 	float X = Area.Min.X + 12 * S;
@@ -151,26 +158,29 @@ void UShipMap::Draw(AHUD& Hud, UCanvas* InCanvas, AShipGameMode& Game)
 	{
 		const float W = Width(T.Key, 12 * S, true) + 20 * S;
 		const FBox2D Box(FVector2D(X, Y), FVector2D(X + W, Y + 27 * S));
-		Fill(Hud, Box, Css(0x060c12, 0.85f));
-		Edge(Hud, Box, Css(0xffffff, Pressed == T.Value ? 0.5f : 0.15f));
-		Words(T.Key, Box.GetCenter().X, Box.GetCenter().Y, 12 * S, Css(0xeef4f8), 0, true);
+		ShipStyle::FPanelLook Look = ShipStyle::Glass(S);
+		Look.Radius = 7 * S;
+		if (Pressed == T.Value) Look.Rim = Look.RimLow = ShipStyle::Accent;
+		ShipStyle::Panel(Canvas, Box.Min.X, Box.Min.Y, W, Box.GetSize().Y, Look);
+		Words(T.Key, Box.GetCenter().X, Box.GetCenter().Y, 12.5f * S, Pressed == T.Value ? ShipStyle::Accent : ShipStyle::Ink, 0, true);
 		Buttons.Add({Box, T.Value});
 		X += W + 6 * S;
 	}
 
-	// The readout, top right: monospaced, key words in pink.
+	// The readout, top right: monospaced, key words in the bridge cyan.
 	const std::vector<ss::Row> Rows = Map.Info(World, MyBoats, Session.Active, Session.WaypointOrNull());
 	const float Px = 12 * S, Step = 19.2f * S;
+	const auto MonoWidth = [Px](const FString& Part) { return ShipStyle::Measure(Part, ShipStyle::EFace::Mono, Px).X; };
 	float Wide = 0;
 	for (const ss::Row& Row : Rows)
 	{
 		FString All;
 		for (const ss::Span& Span : Row) All += Text(Span.text);
-		Wide = FMath::Max(Wide, Width(All, Px, true));
+		Wide = FMath::Max(Wide, MonoWidth(All));
 	}
 	const FBox2D Info(FVector2D(Area.Max.X - 12 * S - Wide - 28 * S, Area.Min.Y + 12 * S),
 		FVector2D(Area.Max.X - 12 * S, Area.Min.Y + 12 * S + Rows.size() * Step + 20 * S));
-	Fill(Hud, Info, Css(0x060c12, 0.85f));
+	ShipStyle::Panel(Canvas, Info.Min.X, Info.Min.Y, Info.GetSize().X, Info.GetSize().Y, ShipStyle::Glass(S));
 	float RowY = Info.Min.Y + 10 * S + Step / 2;
 	for (const ss::Row& Row : Rows)
 	{
@@ -179,14 +189,15 @@ void UShipMap::Draw(AHUD& Hud, UCanvas* InCanvas, AShipGameMode& Game)
 		{
 			const FString Part = Text(Span.text);
 			const bool bKey = Span.ink == ss::Ink::Key;
-			Words(Part, At, RowY, Px, bKey ? Css(0xff7dbb) : Span.ink == ss::Ink::Dim ? Css(0xeef4f8, 0.6f) : Css(0xeef4f8), -1, true);
-			At += Width(Part, Px, true);
+			ShipStyle::TextMid(Canvas, Part, At, RowY, ShipStyle::EFace::Mono, Px,
+				bKey ? ShipStyle::Accent : Span.ink == ss::Ink::Dim ? ShipStyle::Dim : ShipStyle::Ink, -1, false);
+			At += MonoWidth(Part);
 		}
 		RowY += Step;
 	}
 
 	Words(TEXT("Drag a boat to move it · drag the handle on your bow to turn it · click to set a waypoint · drag to pan · scroll to zoom"),
-		Area.Max.X - 12 * S, Area.Max.Y - 12 * S - 7 * S, 12 * S, Css(0xeef4f8, 0.6f), 1, false);
+		Area.Max.X - 12 * S, Area.Max.Y - 12 * S - 7 * S, 12.5f * S, ShipStyle::Dim, 1, false, false, true);
 	Canvas = nullptr;
 }
 

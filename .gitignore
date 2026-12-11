@@ -18,6 +18,10 @@ Plugins/*/Intermediate/
 # Frickie's yacht: someone else's model, built locally (Tools/frickie).
 Content/Boats/boat_frickie/
 Content/Boats/SM_boat_frickie.uasset
+
+# Walking about: Epic's mannequin (Tools/walker/install.sh copies it from the engine)
+# and Jason, someone else's likeness, rigged locally (Tools/walker/rig.py).
+Content/Characters/
 __pycache__/
 
 # Scratch from the tools.

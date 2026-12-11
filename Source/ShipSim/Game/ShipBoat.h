@@ -25,6 +25,11 @@ public:
 	void SetUnderwaterLamps(bool bOn);
 	bool HasUnderwaterLamps();
 
+	/** Make the decks something to stand on (the model's own triangles), for walking about. */
+	void SetWalkable();
+	/** Put her here, moving at Velocity (cm/s): a walker leaving her deck keeps that speed. */
+	void Place(const FVector& Location, const FQuat& Rotation, const FVector& Velocity);
+
 	UPROPERTY(VisibleAnywhere, Category = "Boat")
 	TObjectPtr<UStaticMeshComponent> Mesh;
 

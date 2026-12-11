@@ -481,12 +481,45 @@ void AShipHUD::Alarms(AShipGameMode& Game)
 void AShipHUD::Help(AShipGameMode& Game)
 {
 	const float X = 16 * Scale;
+	// On foot: walking keys, and what Tab would do in the middle near the bottom.
+	if (Game.bOnFoot)
+	{
+		if (!Game.WalkPrompt.IsEmpty())
+		{
+			const float W = TextWidth(Game.WalkPrompt, 17) + 36 * Scale;
+			Panel((Canvas->SizeX - W) / 2, Canvas->SizeY - 92 * Scale, W, 34 * Scale);
+			Line(Game.WalkPrompt, Canvas->SizeX / 2, Canvas->SizeY - 85 * Scale, 17, kInk, true);
+		}
+		if (!Game.bHelp)
+		{
+			Line(TEXT("H  help"), X + 4 * Scale, Canvas->SizeY - 30 * Scale, 15, kDim);
+			return;
+		}
+		const TCHAR* Walk[] = {
+			TEXT("W A S D  walk     Shift  run"),
+			TEXT("Space  jump       mouse  look"),
+			TEXT("V  first / third person   wheel  zoom"),
+			TEXT("Tab  take the helm (when near it)"),
+			TEXT("M  map   Esc  menu   H  help"),
+		};
+		const int32 N = UE_ARRAY_COUNT(Walk);
+		float WY = Canvas->SizeY - (N * 19 + 28) * Scale;
+		Panel(X, WY, 330 * Scale, (N * 19 + 14) * Scale);
+		WY += 7 * Scale;
+		for (const TCHAR* Key : Walk)
+		{
+			Line(Key, X + 14 * Scale, WY, 14, kInk);
+			WY += 19 * Scale;
+		}
+		return;
+	}
 	if (!Game.bHelp)
 	{
 		Line(TEXT("H  help"), X + 4 * Scale, Canvas->SizeY - 30 * Scale, 15, kDim);
 		return;
 	}
 	const TCHAR* Keys[] = {
+		TEXT("Tab  leave the helm and walk about"),
 		TEXT("W / S    throttle (ships: telegraph)"),
 		TEXT("A / D    wheel          X  centre it"),
 		TEXT("Q / E    bow thruster   Z  stop"),

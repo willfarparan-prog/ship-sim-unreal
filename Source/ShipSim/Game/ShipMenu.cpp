@@ -578,7 +578,9 @@ void UShipMenu::DrawControls(AShipGameMode& Game, float X, float Y, float W)
 		{TEXT("L"), TEXT("Your navigation lights; on a job, the lines ashore or the towline"), TEXT("left-stick click (lines)")},
 		{TEXT("B · C · ; '"), TEXT("Bridge console · radar or chart · range"), TEXT("")},
 		{TEXT("1 – 5"), TEXT("Tug · tanker · container ship · go-fast · superyacht (those you have earned); 5 again: your other yacht"), TEXT("")},
-		{TEXT("V"), TEXT("Camera: chase / helm / top"), TEXT("Y")},
+		{TEXT("V"), TEXT("Camera: chase / helm / top (on foot: first / third person)"), TEXT("Y")},
+		{TEXT("Tab"), TEXT("Leave the helm and walk the decks; near a helm, take her"), TEXT("right-stick click")},
+		{TEXT("On foot"), TEXT("W A S D walk · Shift run · Space jump · mouse look"), TEXT("left stick · RT · A · right stick")},
 		{TEXT("P"), TEXT("Jobs: a briefing (arrows for the others); again to leave one"), TEXT("Start")},
 		{TEXT("Enter"), TEXT("Briefing or result: take the helm, or try again"), TEXT("A")},
 		{TEXT("Space · 6 7 8 9"), TEXT("Horn (hold) · one, two, three short blasts, one prolonged"), TEXT("A")},
@@ -589,7 +591,7 @@ void UShipMenu::DrawControls(AShipGameMode& Game, float X, float Y, float W)
 		{TEXT("Esc"), TEXT("Pause menu"), TEXT("")},
 		{TEXT("Drag · scroll"), TEXT("Look round · zoom"), TEXT("right stick")},
 	};
-	const float Step = 31 * S, KeyW = 170 * S, PadW = 210 * S;
+	const float Step = 28 * S, KeyW = 170 * S, PadW = 230 * S;
 	Words(TEXT("KEY"), X, Y + 10 * S, 11 * S, Css(0xffb36b), -1, true);
 	Words(TEXT("GAMEPAD"), X + W - PadW, Y + 10 * S, 11 * S, Css(0xffb36b), -1, true);
 	Y += 24 * S;

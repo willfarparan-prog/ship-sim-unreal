@@ -3,9 +3,12 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, materials, ocean, wakes or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, materials, ocean, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
-cockpits brings in only the helms: Tools/export/models/cockpit_*.glb).
+cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
+makes the boats' decks walkable and sets up the on-foot character: run
+Tools/walker/install.sh first; jason brings in your own character, made by
+Tools/walker/rig.py).
 """
 import json
 import os
@@ -86,11 +89,137 @@ def import_boats(prefix="", source=MODELS):
         if nanite.get_editor_property("enabled"):
             nanite.set_editor_property("enabled", False)
             mesh.set_editor_property("nanite_settings", nanite)
+        if name.startswith("boat_"):
+            walkable(mesh)
         library.save_directory("/Game/Boats", only_if_is_dirty=True, recursive=True)
         box = mesh.get_bounding_box()
         log("%s X %.1f..%.1f Y %.1f..%.1f Z %.1f..%.1f m" % (
             name, box.min.x / 100, box.max.x / 100, box.min.y / 100, box.max.y / 100,
             box.min.z / 100, box.max.z / 100))
+
+
+def walkable(mesh):
+    """Collide as drawn: decks, rails and deckhouses to walk on and against."""
+    body = mesh.get_editor_property("body_setup")
+    if body is None:
+        return
+    body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+    mesh.set_editor_property("body_setup", body)
+
+
+# --- On foot -----------------------------------------------------------------
+
+MANNEQUIN = "/Game/Characters/Mannequins"
+
+
+def dump_mannequin():
+    """The mannequin's skeleton for Tools/walker/rig.py: Saved/Walker/manny.json."""
+    skeleton = library.load_asset(MANNEQUIN + "/Meshes/SK_Mannequin")
+    pose = unreal.AnimPoseExtensions.get_reference_pose(skeleton)
+    # The bones Manny's own mesh has (a subset of the skeleton's), with their parents.
+    modifier = unreal.SkeletonModifier()
+    modifier.set_skeletal_mesh(library.load_asset(MANNEQUIN + "/Meshes/SKM_Manny_Simple"))
+    bones = []
+    for name in modifier.get_all_bone_names():
+        def tr(space):
+            t = unreal.AnimPoseExtensions.get_ref_bone_pose(pose, name, space)
+            return [t.translation.x, t.translation.y, t.translation.z, t.rotation.x, t.rotation.y, t.rotation.z, t.rotation.w]
+        bones.append({"name": str(name), "parent": str(modifier.get_parent_name(name)),
+                      "world": tr(unreal.AnimPoseSpaces.WORLD), "local": tr(unreal.AnimPoseSpaces.LOCAL)})
+    folder = os.path.join(PROJECT, "Saved", "Walker")
+    os.makedirs(folder, exist_ok=True)
+    json.dump({"bones": bones}, open(os.path.join(folder, "manny.json"), "w"), indent=1)
+    log("mannequin skeleton: %d bones -> Saved/Walker/manny.json" % len(bones))
+
+
+def jason(name="Jason"):
+    """Your own character, rigged by Tools/walker/rig.py, on the mannequin's skeleton."""
+    source = os.path.join(PROJECT, "Saved", "Walker", "SKM_%s.glb" % name)
+    if not os.path.exists(source):
+        unreal.log_error("SHIPSIM no %s: run Tools/walker/rig.py first" % source)
+        return
+    folder = "/Game/Characters/" + name
+    final = folder + "/SKM_" + name
+    if library.does_directory_exist(folder):
+        library.delete_directory(folder)
+    skeleton = library.load_asset(MANNEQUIN + "/Meshes/SK_Mannequin")
+    pipeline = unreal.InterchangeGenericAssetsPipeline()
+    common = pipeline.get_editor_property("common_skeletal_meshes_and_animations_properties")
+    common.set_editor_property("skeleton", skeleton)
+    common.set_editor_property("import_only_animations", False)
+    meshes_ = pipeline.get_editor_property("mesh_pipeline")
+    meshes_.set_editor_property("create_physics_asset", False)
+    meshes_.set_editor_property("import_static_meshes", False)
+    meshes_.set_editor_property("import_skeletal_meshes", True)
+    meshes_.set_editor_property("update_skeleton_reference_pose", False)  # Manny's skeleton stays Manny's
+    pipeline.get_editor_property("animation_pipeline").set_editor_property("import_animations", False)
+    stack = unreal.InterchangePipelineStackOverride()
+    stack.add_pipeline(pipeline)
+    task = unreal.AssetImportTask()
+    task.filename = source
+    task.destination_path = folder
+    task.automated = True
+    task.replace_existing = True
+    task.save = True
+    task.options = stack
+    assets.import_asset_tasks([task])
+    meshes = [a for a in library.list_assets(folder, recursive=True) if isinstance(library.load_asset(a), unreal.SkeletalMesh)]
+    if len(meshes) != 1:
+        unreal.log_error("SHIPSIM %s: %d skeletal meshes imported: %s" % (name, len(meshes), library.list_assets(folder, recursive=True)))
+        return
+    if meshes[0].split(".")[0] != final:
+        library.rename_asset(meshes[0], final)
+    mesh = library.load_asset(final)
+    log("%s: skeleton %s, %s" % (final, mesh.get_editor_property("skeleton").get_path_name(), mesh.get_bounds()))
+    # A material not marked for skinned meshes is swapped for the grey default in the game.
+    for slot in mesh.get_editor_property("materials"):
+        material = slot.material_interface
+        base = material.get_base_material() if material else None
+        if base and not base.get_editor_property("used_with_skeletal_mesh"):
+            base.set_editor_property("used_with_skeletal_mesh", True)
+            unreal.MaterialEditingLibrary.recompile_material(base)
+            library.save_loaded_asset(base)
+            log("  %s: used with skeletal meshes" % base.get_name())
+    # Its bones as brought in, to check against what rig.py meant.
+    pose = unreal.AnimPoseExtensions.get_reference_pose(mesh.get_editor_property("skeleton"))
+    for bone in ("pelvis", "upperarm_l", "hand_l", "calf_l", "head"):
+        t = unreal.AnimPoseExtensions.get_ref_bone_pose(pose, bone, unreal.AnimPoseSpaces.WORLD)
+        log("  skeleton %s at %.1f %.1f %.1f" % (bone, t.translation.x, t.translation.y, t.translation.z))
+    library.save_directory(folder, only_if_is_dirty=True, recursive=True)
+
+
+def walker():
+    """Walkable decks, and the mannequin's walk and run slowed to a person's pace."""
+    dump_mannequin()
+    for path in library.list_assets("/Game/Boats", recursive=False):
+        mesh = library.load_asset(path)
+        if isinstance(mesh, unreal.StaticMesh) and mesh.get_name().startswith("SM_boat_"):
+            walkable(mesh)
+            library.save_loaded_asset(mesh)
+            log("walkable decks: " + mesh.get_name())
+    space = library.load_asset(MANNEQUIN + "/Anims/Unarmed/BS_Idle_Walk_Run")
+    if space is None:
+        unreal.log_error("SHIPSIM no mannequin: run Tools/walker/install.sh")
+        return
+    # Epic's clips walk at 3 m/s and run at 6: a speed-walk and a sprint. Played
+    # slower, at the speeds the game moves you, the feet still keep step.
+    pace = {"Walk": (300.0, 180.0), "Jog": (600.0, 450.0)}
+    samples = space.get_editor_property("sample_data")
+    for i in range(len(samples)):
+        sample = samples[i]  # a copy: changed, then put back
+        clip = sample.get_editor_property("animation").get_name()
+        value = sample.get_editor_property("sample_value")
+        for gait, (was, now) in pace.items():
+            if "_%s_" % gait in clip and abs(value.y - was) < 1:
+                value = unreal.Vector(value.x, now, value.z)
+                sample.set_editor_property("sample_value", value)
+                sample.set_editor_property("rate_scale", now / was)
+        samples[i] = sample
+    space.set_editor_property("sample_data", samples)
+    samples = space.get_editor_property("sample_data")
+    library.save_loaded_asset(space)
+    log("blend space: " + ", ".join("%s %.0f x%.2f" % (s.get_editor_property("animation").get_name(), s.get_editor_property("sample_value").y,
+                                                       s.get_editor_property("rate_scale")) for s in samples[:12]))
 
 
 # --- Materials ---------------------------------------------------------------
@@ -795,6 +924,10 @@ if "ocean" in STEPS or "materials" in STEPS:
 if "materials" in STEPS or "wakes" in STEPS:
     bowwave_material()
     ribbon_material()
+if "walker" in STEPS:
+    walker()
+if "jason" in STEPS:
+    jason()
 if "level" in STEPS:
     level()
 log("setup done")

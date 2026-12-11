@@ -54,7 +54,16 @@ public:
 
 	// The bridge console: up in the helm view unless B says otherwise.
 	ss::Bridge Bridge;
-	bool ConsoleUp() const { return Bridge.show[static_cast<int32>(CameraMode)]; }
+	bool ConsoleUp() const { return !bOnFoot && Bridge.show[static_cast<int32>(CameraMode)]; }
+
+	// On foot (Tab): you leave the helm and walk the decks; the boat sails on
+	// as you left her. Tab again near a helm takes it.
+	bool bOnFoot = false;
+	bool bFirstPerson = false;
+	/** What Tab would do now, for the screen ("" when nothing). */
+	FString WalkPrompt;
+	/** The walker has moved this frame: put the camera on it, watch for falling in. */
+	void WalkerMoved(float Dt);
 	// What the mouse is holding on it.
 	bool bConsoleHorn = false, bConsoleWheel = false;
 	double ConsoleWheelAt = 0, ConsoleThruster = 0;
@@ -86,6 +95,35 @@ public:
 
 private:
 	void ReadInput(float Dt);
+	/** The keys, stick and mouse on foot. */
+	void ReadWalkInput(APlayerController* PC, float Dt);
+	/** Leave the helm of the boat you are in and stand on her deck nearby. */
+	void LeaveHelm();
+	/** Take the helm of boat I (from on foot). bForce: wherever you are (a job wants you there). */
+	void TakeHelm(int32 I, bool bForce = false);
+	/** Boat I's helm, the eye it was built round, in sim coordinates. */
+	ss::Vec3 HelmEye(int32 I) const;
+	/** The helm (boat index) close enough to take from where the walker stands, or -1. */
+	int32 HelmInReach(double* Away = nullptr) const;
+	/** A clear bit of deck near boat I's helm for the walker's feet (cm). */
+	bool FindDeck(int32 I, FVector& Feet) const;
+	/** The third- or first-person view of the walker. */
+	void PlaceWalkerCamera();
+	/** The mouse held by the game (on foot) or free for the console and menus. */
+	void WalkInputMode(bool bWalk);
+	UPROPERTY(Transient)
+	TObjectPtr<class AShipWalker> Walker;
+	double WalkYaw = 0, WalkPitch = -12, WalkZoom = 1;  // the camera, degrees
+	TWeakObjectPtr<AShipBoat> WalkBase;  // the boat underfoot last frame, to turn the view with her
+	double WalkBaseYaw = 0;
+	double OverboardLeft = 0;  // in the water: seconds until hauled back aboard
+	TWeakObjectPtr<AShipBoat> SafeBoat;  // where the walker last stood on a deck, in her frame
+	FVector SafeSpot = FVector::ZeroVector;
+	double SafeYaw = 0;
+	FVector2D TestWalk = FVector2D::ZeroVector;  // testing: the keys held on foot
+	bool bTestRun = false;
+	double TestViewYaw = 0;  // testing: the camera swung round the walker without turning him
+	bool bWalkSoon = false;  // -ShipWalk: on foot once the boats are in place
 	/** P, and Enter behind a card. True while a card is up: nothing else is read. */
 	bool ReadJobKeys(APlayerController* PC);
 	/** The boat you are in has changed or been moved: look at her afresh. */

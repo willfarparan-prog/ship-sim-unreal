@@ -21,6 +21,7 @@ Rules of the Road.
 | G, I, R | anchor, engines, right the boat | |
 | 1-5 | tug, tanker, container ship, speedboat, yacht; 5 again goes to Frickie's yacht, if she is built | |
 | V | chase / helm / top view | Y |
+| Tab | leave the helm and walk about; near a helm, take it (see Walking about) | right-stick click |
 | Esc | the pause menu: map, missions, career and saves, weather, graphics, controls | |
 | M | the full-screen map (pauses the game) | Back (View) |
 | Shift+M, H | the small chart's range, key help | |
@@ -79,9 +80,47 @@ are a few hundred triangles each.
   wheelhouse screen; `map.sh` draws and times the full-screen map and checks
   its clicks, panning, zoom and boat dragging; `dock.sh` checks the pier, fenders, mooring
   lines and docking job against four runs of the browser's.
+- `Tools/walker` - `install.sh` copies in Epic's mannequin, `rig.py` rigs your
+  own character onto it (see Walking about).
 - `Tools/unreal/setup.py` - rebuilds the boat meshes, materials and level
   (`SHIPSIM_STEPS=ocean` rebuilds only the water material, `wakes` only the
   bow-wave and trail materials).
+
+## Walking about
+
+Tab leaves the helm and puts you on deck. WASD walks (relative to the camera),
+Shift runs, Space jumps, the mouse looks, the wheel zooms, V switches first and
+third person; on a gamepad the left stick walks, RT runs, A jumps. You ride the
+boat as she moves and turns. Walk off the edge and you tread water for a few
+seconds, then climb back where you last stood. Back at a helm, a prompt says
+Tab takes it (from elsewhere it says how far the helm is). Jobs and the number
+keys put you back at the helm. `-ShipWalk` starts on foot, `-ShipWalkTest`
+runs a scripted walk, run and jump that saves pictures to `-ShipShots`.
+
+`AShipWalker` (`Source/ShipSim/Game/ShipWalker.*`) is a Character with
+Unreal's character movement, standing on the boats' own meshes (complex
+collision). It animates with Epic's mannequin clips and `ABP_Unarmed` (foot IK
+included), with the walk slowed to 1.8 m/s and the run to 4.5 m/s.
+
+    Tools/walker/install.sh       # Epic's mannequin and clips, from the engine's templates
+    SHIPSIM_STEPS=walker "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+The `walker` step makes the decks walkable, slows the clips and writes the
+mannequin's bones to `Saved/Walker/manny.json`. Without your own character the
+walker is the mannequin. To be someone else, rig a glTF model onto the
+mannequin's skeleton and import it (`/Game/Characters/Jason/SKM_Jason` is
+used when it exists):
+
+    python3 -I Tools/walker/rig.py ["<model.glb>"] [--height 183] [--name Jason]
+    SHIPSIM_STEPS=jason "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+`rig.py` (needs numpy) finds the trunk, arms and legs by slicing the model,
+fits the mannequin's joints to it, weights the skin by distance and smooths it
+over the surface. `Saved/Walker/rig-front.png` and `rig-side.png` show the
+result. It expects one person standing in an A or T pose, facing +Z in glTF.
+Jason (`~/Desktop/jason-duval-gta-vi`) is a GTA VI likeness, so like Frickie's
+yacht he is for private play only; `.gitignore` keeps `Content/Characters`
+(him and Epic's mannequin) out of the repository.
 
 ## Frickie's yacht
 
