@@ -3,12 +3,13 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, materials, ocean, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, materials, ocean, beach, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
 Tools/walker/install.sh first; jason brings in your own character, made by
-Tools/walker/rig.py).
+Tools/walker/rig.py; beach brings in the sand's scans, downloaded by
+Tools/textures/fetch.sh, and makes the sand's material).
 """
 import json
 import os
@@ -306,6 +307,107 @@ def land_material():
     mel.connect_material_property(shine, "", unreal.MaterialProperty.MP_SPECULAR)
     mel.recompile_material(material)
     library.save_asset("/Game/Materials/M_Land")
+
+
+# The sand's scans (Tools/textures/fetch.sh downloads them from Poly Haven).
+BEACH_SCANS = {"Aer": "aerial_beach_03", "Sand": "sand_03", "Damp": "damp_beach_sand"}
+BEACH_SOURCE = os.path.join(PROJECT, "Tools", "textures", "polyhaven")
+
+
+def beach_textures():
+    """Bring in the scans as /Game/Textures/Beach/T_<set><map>: C colour, N
+    normal, M AO/roughness/metal, H height."""
+    kinds = {"C": "diff", "N": "nor_dx", "M": "arm", "H": "disp"}
+    for short, name in BEACH_SCANS.items():
+        for letter, part in kinds.items():
+            found = [f for f in os.listdir(BEACH_SOURCE) if f.startswith(name + "_" + part + "_")] if os.path.isdir(BEACH_SOURCE) else []
+            if not found:
+                log("no %s %s: run Tools/textures/fetch.sh" % (name, part))
+                continue
+            target = "T_%s%s" % (short, letter)
+            task = unreal.AssetImportTask()
+            task.filename = os.path.join(BEACH_SOURCE, sorted(found)[-1])
+            task.destination_path = "/Game/Textures/Beach"
+            task.destination_name = target
+            task.automated = True
+            task.replace_existing = True
+            task.save = False
+            assets.import_asset_tasks([task])
+            path = "/Game/Textures/Beach/" + target
+            texture = library.load_asset(path)
+            texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
+            if letter == "C":
+                texture.set_editor_property("srgb", True)
+                texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
+            elif letter == "N":
+                texture.set_editor_property("srgb", False)
+                texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+                texture.set_editor_property("flip_green_channel", False)
+            elif letter == "M":
+                texture.set_editor_property("srgb", False)
+                texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+            else:
+                texture.set_editor_property("srgb", False)
+                texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_GRAYSCALE)
+            library.save_asset(path)
+
+
+def beach_material():
+    """The shores' sand (Tools/unreal/beach.hlsl, on Game/ShipWorld's shore meshes)."""
+    folder = os.path.join(PROJECT, "Tools", "unreal")
+    code = open(os.path.join(folder, "surf.hlsl")).read() + "\n" + open(os.path.join(folder, "beach.hlsl")).read()
+    material = new_material("M_Beach")
+    material.set_editor_property("tangent_space_normal", False)
+    f1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    wrap = unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS
+    sampler = {"C": unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, "N": unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL,
+               "M": unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, "H": unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE}
+    inputs = []
+    y = -600
+    for short in BEACH_SCANS:
+        for letter in "CNMH":
+            y += 50
+            texture = library.load_asset("/Game/Textures/Beach/T_%s%s" % (short, letter))
+            expression = node(material, unreal.MaterialExpressionTextureObjectParameter, -1400, y, parameter_name=short + letter,
+                              texture=texture, sampler_type=sampler[letter])
+            expression.set_editor_property("sampler_source", wrap)
+            inputs.append((short + letter, expression))
+
+    def uv(index):
+        return node(material, unreal.MaterialExpressionTextureCoordinate, -1100, -600 + index * 60, coordinate_index=index)
+
+    def vector(name, value, at):
+        source = node(material, unreal.MaterialExpressionVectorParameter, -1300, at, parameter_name=name,
+                      default_value=unreal.LinearColor(*value))
+        four = node(material, unreal.MaterialExpressionAppendVector, -1100, at)
+        link(source, four, "A")
+        link(source, four, "B", "A")
+        return four
+
+    vertex_colour = node(material, unreal.MaterialExpressionVertexColor, -1100, -300)
+    inputs += [
+        ("VO", uv(0)), ("VA", uv(1)), ("VD", uv(2)), ("VT", uv(3)),
+        ("VC", vertex_colour),
+        ("VW", (vertex_colour, "A")),
+        ("NG", node(material, unreal.MaterialExpressionVertexNormalWS, -1100, -240)),
+        ("CV", node(material, unreal.MaterialExpressionCameraVectorWS, -1100, -180)),
+        ("PD", node(material, unreal.MaterialExpressionPixelDepth, -1100, -120)),
+        ("PA", node(material, unreal.MaterialExpressionWorldPosition, -1100, -60)),
+        ("SunDirection", vector("SunDirection", (-0.469, -0.611, 0.637, 0.0), 0)),
+        ("SimTime", node(material, unreal.MaterialExpressionScalarParameter, -1100, 80, parameter_name="SimTime", default_value=0.0)),
+        ("SurfP", vector("SurfP", (0.7, 8.0, 0.0, 0.0), 140)),
+        # Depth of the relief (m), contrast of the scans, the wet band's reach, debug.
+        ("BeachTune", vector("BeachTune", (0.05, 1.0, 1.0, 0.0), 220)),
+    ]
+    sand = custom(material, -600, 0, "Sand", code, inputs, f3, [("N", f3), ("Rough", f1), ("Spec", f1), ("AO", f1)])
+    mel.connect_material_property(sand, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(sand, "N", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(sand, "Rough", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(sand, "Spec", unreal.MaterialProperty.MP_SPECULAR)
+    mel.connect_material_property(sand, "AO", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Beach")
 
 
 def clear_material():
@@ -921,6 +1023,13 @@ if os.path.exists(os.path.join(FRICKIE, "boat_frickie.glb")) and ("frickie" in S
     import_boats("boat_frickie", FRICKIE)
 if "cockpits" in STEPS:
     screen_material()
+if "beach" in STEPS:
+    beach_textures()
+if "materials" in STEPS or "beach" in STEPS:
+    if library.does_asset_exist("/Game/Textures/Beach/T_AerC"):
+        beach_material()
+    else:
+        log("no sand textures: run Tools/textures/fetch.sh, then the beach step")
 if "materials" in STEPS:
     screen_material()
     land_material()

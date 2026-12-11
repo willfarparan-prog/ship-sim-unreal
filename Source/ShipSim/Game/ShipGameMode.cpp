@@ -140,6 +140,7 @@ void AShipGameMode::BeginPlay()
 	for (TActorIterator<AShipOcean> It(World); It; ++It) Ocean = *It;
 	if (!Ocean) Ocean = World->SpawnActor<AShipOcean>();
 	if (!TActorIterator<AShipWorld>(World)) World->SpawnActor<AShipWorld>();
+	for (TActorIterator<AShipWorld> It(World); It; ++It) Ocean->SetBeach(It->BeachMaterial());
 	SprayActor = World->SpawnActor<AShipSpray>();
 	WakesActor = World->SpawnActor<AShipWakes>();
 	UnderwaterActor = World->SpawnActor<AShipUnderwater>();

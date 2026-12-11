@@ -27,3 +27,6 @@ __pycache__/
 # Scratch from the tools.
 Tools/export/node_modules/
 *.log
+
+# Poly Haven sources for the beach (Tools/textures/fetch.sh downloads them).
+Tools/textures/polyhaven/

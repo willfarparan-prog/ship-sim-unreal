@@ -54,6 +54,8 @@ public:
 	class UTexture* FoamDetailTexture() const;
 	/** Where the light comes from (Unreal axes, toward the sun or moon) and its colour. */
 	void SetSun(const FVector& Toward, const FLinearColor& Colour);
+	/** The sand's material (AShipWorld::BeachMaterial): given the sea's clock, the surf and the sun too. */
+	void SetBeach(UMaterialInstanceDynamic* M);
 	/** The hulls near the camera this frame, for the foam against them (the nearest eight are drawn). */
 	void SetHulls(TArray<FFoamHull> InHulls) { Hulls = MoveTemp(InHulls); }
 	/** Testing (-ShipFoamMap=0): no foam map, the whitecaps from the squeeze history alone. */
@@ -70,6 +72,8 @@ private:
 	TObjectPtr<UProceduralMeshComponent> Surface;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> Material;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Beach;
 	/** The sea's snapshots as the material reads them: [slot * 3 + tile]. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTexture2DDynamic>> SeaX;

@@ -339,10 +339,10 @@ blends by, so a beach fades into an ordinary shore.
 **The beach** (`Game/ShipWorld::BuildShore`, rows in `SimCore/Surf::ShoreRows`).
 The browser's 6 m strip is replaced, round every island, by rows parallel to
 the coastline: a low dune 50 m inland, about 35 m of dry sand, a 1 in 9 beach
-face darkening as it gets wetter, the waterline 27.6 m off the coastline
-(7 m on an ordinary shore, as before) and the sand shelving away under water.
-Small islands get a narrower beach. The vertex colour's alpha is how wet the
-sand is: `M_Land` makes wet sand smoother, so it shines.
+face, the waterline 27.6 m off the coastline (7 m on an ordinary shore, as
+before) and the sand shelving away under water. Small islands get a narrower
+beach. Each edge of the coastline has its own vertices, which carry where they
+lie on the shore for the sand's material (below).
 
 **The sea bed off a beach** (`Surf::Profile`, `BedDepth`). The depth survey's
 400 m cells cannot show a beach, so off a beach the bed follows Dean's
@@ -374,6 +374,28 @@ height (0.25-1.8 m), its period 0.7 of the swell's (6-10 s). The water shader
 draws the height, the leaning face, a tumbling roller on each breaking crest and
 the foam it leaves, carried shoreward and thinning to lace; the boats feel the
 same height (`WaveSea::shoreHeight`). Testing: `-ShipSurf=0` (no surf).
+
+**The sand** (`M_Beach`, `Tools/unreal/beach.hlsl`). Three scans from Poly
+Haven, all CC0: *Aerial Beach 03* by Rob Tuytel (a raked beach with tractor
+tracks and footprints, 20 m a repeat), *Sand 03* by Charlotte Baglioni (dry
+trampled sand, 2 m) and *Damp Beach Sand* by Dimitrios Savva (2 m).
+`Tools/textures/fetch.sh` downloads them (about 29 MB, left out of git); the
+setup script's `beach` step brings them in as `Content/Textures/Beach` and
+makes the material. They are laid in the shore's own coordinates, metres along
+the coast and metres out to sea (in the mesh's UVs: half floats, so the
+distance along is split into whole 64s and the rest, and wraps every 4000 m),
+so the tracks run along every beach. The colour is the mesh's sand times the
+scans' light and dark, patchy over tens of metres; trampled lumpy patches come
+and go with the raked stripes. Within 30 m of the camera the relief is drawn in
+parallax, about 5 cm deep, and shades itself away from the sun, so a low sun
+throws long little shadows. The wet sand follows the surf on the water
+(`surf.hlsl`'s timing): each crest's swash runs up the face and back, a thin
+sheet with foam lace on its front; the sand it leaves shines like glass for a
+couple of seconds; below the reach of the bigger waves a ragged band stays
+soaked and darker, the damp scan's texture, with damp sand a few metres above
+it. Testing: `-ShipBeachTune=relief,contrast,wetband,debug` (default
+`0.05,1,1,0`; debug 1 paints the soaked sand red, the glassy film green and the
+swash blue, 2 the shore's coordinates).
 
 ### Wakes, prop wash and spray
 

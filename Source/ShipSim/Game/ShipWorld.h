@@ -20,6 +20,8 @@ public:
 
 	/** Draw the land and the city out to this far (metres), and the buildings or not (the Graphics page). */
 	void SetLook(double DrawMetres, bool bBuildings);
+	/** The sand's material (M_Beach): the sea's clock, surf and sun go to it (AShipOcean::SetBeach). */
+	class UMaterialInstanceDynamic* BeachMaterial();
 
 private:
 	void Build();
@@ -28,4 +30,6 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UProceduralMeshComponent>> Parts;
+	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInstanceDynamic> Beach;
 };

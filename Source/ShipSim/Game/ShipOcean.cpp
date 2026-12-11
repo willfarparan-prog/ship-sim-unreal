@@ -362,10 +362,17 @@ void AShipOcean::SetUnder(UTexture* Picture, bool bOn)
 	Material->SetScalarParameterValue(TEXT("UnderOn"), bOn && Picture ? (bDebug ? 2.f : 1.f) : 0.f);
 }
 
+void AShipOcean::SetBeach(UMaterialInstanceDynamic* M)
+{
+	Beach = M;
+	if (Beach) Beach->SetVectorParameterValue(TEXT("SunDirection"), FLinearColor(SunToward.X, SunToward.Y, SunToward.Z, 0));
+}
+
 void AShipOcean::SetSun(const FVector& Toward, const FLinearColor& Colour)
 {
 	SunToward = Toward;
 	SunColour = FLinearColor(Colour.R, Colour.G, Colour.B, 0);
+	if (Beach) Beach->SetVectorParameterValue(TEXT("SunDirection"), FLinearColor(Toward.X, Toward.Y, Toward.Z, 0));
 	if (!Material) return;
 	Material->SetVectorParameterValue(TEXT("SunDirection"), FLinearColor(Toward.X, Toward.Y, Toward.Z, 0));
 	Material->SetVectorParameterValue(TEXT("SunColour"), FLinearColor(Colour.R, Colour.G, Colour.B, 0));
@@ -381,6 +388,11 @@ void AShipOcean::Show(ss::WaveSea& Sea, double X, double Z, double Shelter, cons
 	// The surf on the beaches (SimCore/Surf), as the boats feel it. Testing: -ShipSurf=0 none.
 	static const bool bSurf = [] { int32 V = 1; FParse::Value(FCommandLine::Get(), TEXT("ShipSurf="), V); return V != 0; }();
 	Material->SetVectorParameterValue(TEXT("SurfP"), FLinearColor(bSurf ? Sea.surfParams.height : 0, Sea.surfParams.period, 0, 0));
+	if (Beach)
+	{
+		Beach->SetVectorParameterValue(TEXT("SurfP"), FLinearColor(bSurf ? Sea.surfParams.height : 0, Sea.surfParams.period, 0, 0));
+		Beach->SetScalarParameterValue(TEXT("SimTime"), static_cast<float>(FMath::Fmod(Sea.time, 3600.0)));
+	}
 
 	// The two snapshots round now.
 	ss::SeaPair Pair;
