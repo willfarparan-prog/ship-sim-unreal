@@ -18,6 +18,8 @@
 #include "ShipUnderwater.h"
 #include "ShipWakes.h"
 #include "ShipWalker.h"
+#include "ShipTrackpad.h"
+#include "Framework/Application/SlateApplication.h"
 #include "ShipWorld.h"
 
 #include "Camera/CameraActor.h"
@@ -56,6 +58,11 @@ void AShipGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 	UWorld* World = GetWorld();
+	if (FSlateApplication::IsInitialized())
+	{
+		Trackpad = MakeShared<FShipTrackpad>();
+		FSlateApplication::Get().RegisterInputPreProcessor(Trackpad);
+	}
 
 	// Start in the yacht, off the Government Cut jetties; a new career starts
 	// in the go-fast, the one boat that is yours from the start. Test runs
@@ -275,9 +282,21 @@ void AShipGameMode::BeginPlay()
 	bReady = true;
 }
 
+void AShipGameMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Trackpad.IsValid() && FSlateApplication::IsInitialized()) FSlateApplication::Get().UnregisterInputPreProcessor(Trackpad);
+	Trackpad.Reset();
+	Super::EndPlay(Reason);
+}
+
 void AShipGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (Trackpad.IsValid())
+	{
+		Trackpad->bActive = !bMenuOpen;
+		Trackpad->Take(PadSwipe, PadPinch);
+	}
 	if (!bReady) return;
 	if (bMenuOpen)
 	{
@@ -473,6 +492,9 @@ void AShipGameMode::ReadInput(float Dt)
 	}
 	DX += Stick(EKeys::Gamepad_RightX) * Dt * 1.8;
 	DY += Stick(EKeys::Gamepad_RightY) * Dt * 1.2;
+	// Two fingers on a trackpad: about 0.2 degrees a point, so one swipe across the pad is a quarter turn.
+	DX += PadSwipe.X * 0.0035;
+	DY += PadSwipe.Y * 0.0035;
 	if (CameraMode == EShipCamera::Helm)
 	{
 		LookYaw += DX;
@@ -485,6 +507,7 @@ void AShipGameMode::ReadInput(float Dt)
 	}
 	if (Hit(EKeys::MouseScrollDown)) Zoom = FMath::Min(Zoom * 1.15, 8.0);
 	if (Hit(EKeys::MouseScrollUp)) Zoom = FMath::Max(Zoom * 0.87, 0.15);
+	if (PadPinch != 0) Zoom = FMath::Clamp(Zoom * FMath::Exp(-PadPinch * 1.5), 0.15, 8.0);  // fingers apart: closer
 
 	ReadSoundKeys(PC);
 
@@ -819,7 +842,11 @@ void AShipGameMode::PlaceActors(float Dt)
 		ss::Vec3 Pos;
 		ss::Quat Q;
 		Session.Pose(Session.Boats[I], Pos, Q);
-		BoatActors[I]->Place(ShipData::ToUE(Pos), ShipData::ToUE(Q), ShipData::DirToUE(Session.Boats[I].Vessel->vel) * 100);
+		const ss::Vessel& V = *Session.Boats[I].Vessel;
+		// Her spin in the world, turned into Unreal's axes: those are a mirror image
+		// of the sim's, so a rate of turn (an axial vector) changes sign as well.
+		const FVector Spin = -ShipData::DirToUE(V.omega.Rotated(V.q));
+		BoatActors[I]->Place(ShipData::ToUE(Pos), ShipData::ToUE(Q), ShipData::DirToUE(V.vel) * 100, Spin);
 	}
 	// Buoys ride the same waves, leaning with the surface.
 	ss::WaveSea& Sea = Session.Sea;
@@ -1051,6 +1078,12 @@ void AShipGameMode::RunScreenshots()
 #endif
 	ShotTime += FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
 	KeyTest();
+	static const bool bStress = FParse::Param(FCommandLine::Get(), TEXT("ShipWalkStress"));
+	if (bStress)
+	{
+		WalkStress();
+		return;
+	}
 	// -ShipWalkTest: off the helm, walk, run, jump, look, first person, back to the helm.
 	static int32 WalkTest = FParse::Param(FCommandLine::Get(), TEXT("ShipWalkTest")) ? 0 : -1;
 	if (WalkTest >= 0)
@@ -1072,6 +1105,10 @@ void AShipGameMode::RunScreenshots()
 				Move->Velocity.Size2D() / 100, static_cast<int32>(Move->MovementMode.GetValue()),
 				Own.speed, Near, Away, *WalkPrompt);
 		}
+		// Before the side picture: one from in front, walking towards you.
+		static int32 Toward = 0;
+		if (Toward == 0 && WalkTest == 3 && ShotTime > 4.6) { Toward = 1; TestViewYaw = 180; WalkZoom = 0.8; }
+		if (Toward == 1 && ShotTime > 5.4) { Toward = 2; FScreenshotRequest::RequestScreenshot(FPaths::Combine(ShotDir, TEXT("walk-toward.png")), true, false); }
 		const double Times[] = {3, 4, 4.2, 5.8, 6.2, 6.4, 7.4, 7.6, 8.0, 8.2, 8.45, 8.9, 10.5, 11, 11.6, 12, 12.6, 13.6, 16};
 		if (WalkTest < UE_ARRAY_COUNT(Times) && ShotTime > Times[WalkTest])
 		{
@@ -1445,7 +1482,7 @@ void AShipGameMode::LeaveHelm()
 	Walker->SetActorTickEnabled(true);
 	Walker->GetCharacterMovement()->SetComponentTickEnabled(true);
 	Walker->GetMesh()->SetComponentTickEnabled(true);
-	Walker->PlaceAt(Feet, Yaw);
+	Walker->PlaceAt(Feet, Yaw, Boat);
 	Walker->SetFirstPerson(bFirstPerson);
 	bOnFoot = true;
 	WalkYaw = Yaw;
@@ -1511,8 +1548,9 @@ void AShipGameMode::ReadWalkInput(APlayerController* PC, float Dt)
 	// Look: the mouse (held by the game while you walk), or the right stick.
 	float MX = 0, MY = 0;
 	if (ShotDir.IsEmpty()) PC->GetInputMouseDelta(MX, MY);  // test runs: not whatever the real mouse is doing
-	WalkYaw += MX * 1.2 + Stick(EKeys::Gamepad_RightX) * Dt * 120;
-	WalkPitch = FMath::Clamp(WalkPitch + MY * 1.2 + Stick(EKeys::Gamepad_RightY) * Dt * 80, -80.0, 70.0);
+	WalkYaw += MX * 1.2 + PadSwipe.X * 0.2 + Stick(EKeys::Gamepad_RightX) * Dt * 120;
+	WalkPitch = FMath::Clamp(WalkPitch + MY * 1.2 + PadSwipe.Y * 0.2 + Stick(EKeys::Gamepad_RightY) * Dt * 80, -80.0, 70.0);
+	if (PadPinch != 0) WalkZoom = FMath::Clamp(WalkZoom * FMath::Exp(-PadPinch * 1.5), 0.4, 4.0);
 	if (Hit(EKeys::MouseScrollDown)) WalkZoom = FMath::Min(WalkZoom * 1.15, 4.0);
 	if (Hit(EKeys::MouseScrollUp)) WalkZoom = FMath::Max(WalkZoom * 0.87, 0.4);
 	if (Hit(EKeys::V) || Hit(EKeys::Gamepad_FaceButton_Top))
@@ -1530,7 +1568,7 @@ void AShipGameMode::ReadWalkInput(APlayerController* PC, float Dt)
 	const FVector Want = Facing.GetUnitAxis(EAxis::X) * In.Y + Facing.GetUnitAxis(EAxis::Y) * In.X;
 	const bool bRun = bTestRun || Down(EKeys::LeftShift) || Down(EKeys::RightShift) || PC->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis) > 0.5f;
 	Walker->Steer(Want, bRun);
-	if (Hit(EKeys::SpaceBar) || Hit(EKeys::Gamepad_FaceButton_Bottom)) Walker->Jump();
+	if (Walker->Stunned <= 0 && (Hit(EKeys::SpaceBar) || Hit(EKeys::Gamepad_FaceButton_Bottom))) Walker->Jump();
 	if (PC->WasInputKeyJustReleased(EKeys::SpaceBar) || PC->WasInputKeyJustReleased(EKeys::Gamepad_FaceButton_Bottom)) Walker->StopJumping();
 }
 
@@ -1573,6 +1611,7 @@ void AShipGameMode::WalkerMoved(float Dt)
 	const FVector Feet = Walker->Feet();
 	const ss::Vec3 F = ShipData::FromUE(Feet);
 	const double SeaY = Sea.SampleHeight(F.x, F.z);
+	if (UShipWalkerMovement* WalkMove = Cast<UShipWalkerMovement>(Walker->GetCharacterMovement())) WalkMove->WaterZ = SeaY * 100;
 	UCharacterMovementComponent* Move = Walker->GetCharacterMovement();
 	static double SafeTimer = 0;
 	if (OverboardLeft > 0)
@@ -1584,14 +1623,15 @@ void AShipGameMode::WalkerMoved(float Dt)
 		{
 			FVector Back;
 			double Yaw = 0;
-			if (AShipBoat* Safe = SafeBoat.Get())
+			AShipBoat* Safe = SafeBoat.Get();
+			if (Safe)
 			{
 				Back = Safe->GetActorTransform().TransformPosition(SafeSpot) + FVector(0, 0, 15);
 				Yaw = Safe->GetActorRotation().Yaw + SafeYaw;
 			}
 			else if (!FindDeck(Session.Active, Back)) Back = ShipData::ToUE(HelmEye(Session.Active));
 			Move->MaxFlySpeed = 600;
-			Walker->PlaceAt(Back, Yaw);
+			Walker->PlaceAt(Back, Yaw, Safe ? Safe : (BoatActors.IsValidIndex(Session.Active) ? BoatActors[Session.Active].Get() : nullptr));
 			Say(TEXT("Back aboard"), 2);
 		}
 	}
@@ -1603,13 +1643,19 @@ void AShipGameMode::WalkerMoved(float Dt)
 		Move->MaxFlySpeed = 90;  // a slow swim
 		Say(TEXT("Man overboard! Hauling you back aboard..."), 3);
 	}
-	else if (Under && Move->IsMovingOnGround() && (SafeTimer -= Dt) <= 0)
+	else if (Under && Move->IsMovingOnGround() && (SafeTimer -= Dt) <= 0 && Walker->ClearOfEdges())
 	{
 		// Where to put you back if you go over the side (a second old, so not the very edge).
 		SafeTimer = 1;
 		SafeBoat = Under;
 		SafeSpot = Under->GetActorTransform().InverseTransformPosition(Feet);
 		SafeYaw = Walker->GetActorRotation().Yaw - Under->GetActorRotation().Yaw;
+	}
+	if (Under) WalkRel = Under->GetActorTransform().InverseTransformPosition(Walker->Feet());
+	if (!Walker->Shout.IsEmpty())
+	{
+		Say(Walker->Shout, 3);
+		Walker->Shout.Reset();
 	}
 	PlaceWalkerCamera();
 	Sea.time = Was;
@@ -1622,3 +1668,134 @@ void AShipGameMode::WalkerMoved(float Dt)
 	else if (Away > 0) WalkPrompt = FString::Printf(TEXT("The helm: %.0f m"), Away);
 	else WalkPrompt.Reset();
 }
+
+
+// -ShipWalkStress (with -ShipShots): full ahead, the wheel hard over one way then
+// the other, the walker standing still for 20 s and then walking, running and
+// jumping in circles for 20 s. Logs how far he slid, how long he was off his feet,
+// whether he went overboard or through a deck, then quits.
+void AShipGameMode::WalkStress()
+{
+	ss::Vessel& Own = Session.Current();
+	if (Own.systems.cfg->telegraph) { if (Own.systems.order != 8) Own.systems.SetOrder(Own, 8); }
+	else Own.throttleCmd = 1;
+	static double Wheel = 1;  // -ShipStressSteer=<0..1>: how far over the wheel goes
+	static const bool bWheel = FParse::Value(FCommandLine::Get(), TEXT("ShipStressSteer="), Wheel);
+	Own.steerCmd = ShotTime < 8 ? 0 : (FMath::Sin(ShotTime * UE_TWO_PI / 16) > 0 ? Wheel : -Wheel);
+
+	struct FStats
+	{
+		bool bLeft = false, bRef = false;
+		FVector Ref = FVector::ZeroVector, Last = FVector::ZeroVector;
+		double Slide = 0, Step = 0, Sink = 0, OffFeet = 0, Air = 0, LongestAir = 0, Unbased = 0, WalkOff = 0, Moved = 0, MaxRoll = 0;
+		int32 Overboard = 0, Shots = 0, Knocks = 0, JumpedOver = 0;
+		double LastJump = -10;
+		bool bWasGround = false, bLeftByJump = false, bEdgeSet = false, bWasOverEdge = false;
+		int32 EdgeOver = 0;
+		bool bWasOver = false, bWasStunned = false;
+		double MaxLurch = 0;
+		double Logged = 0;
+	};
+	static FStats S;
+	const double T = ShotTime, Dt = FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
+	if (!S.bLeft && T > 3)
+	{
+		S.bLeft = true;
+		if (!bOnFoot) LeaveHelm();
+	}
+	if (!Walker || !bOnFoot) return;
+	const AShipBoat* Under = Walker->Boat();
+	const AShipBoat* Own_ = BoatActors.IsValidIndex(Session.Active) ? BoatActors[Session.Active].Get() : nullptr;
+	const FVector Rel = WalkRel;  // measured after he moved, against her as she was drawn
+	const UCharacterMovementComponent* Move = Walker->GetCharacterMovement();
+	const bool bOver = OverboardLeft > 0;
+	S.MaxLurch = FMath::Max(S.MaxLurch, Walker->Lurch);
+	if (Walker->Stunned > 0 && !S.bWasStunned) S.Knocks++;
+	S.bWasStunned = Walker->Stunned > 0;
+	// How he last left the deck: a jump of his own, or walked off, thrown, the deck dropped away.
+	if (S.bWasGround && !Move->IsMovingOnGround() && !bOver) S.bLeftByJump = T - S.LastJump < 0.3;
+	S.bWasGround = Move->IsMovingOnGround();
+	if (bOver && !S.bWasOver) (S.bLeftByJump ? S.JumpedOver : S.Overboard)++;
+	S.bWasOver = bOver;
+	if (Own_) S.MaxRoll = FMath::Max(S.MaxRoll, FMath::Abs(Own_->GetActorRotation().Roll));
+
+	const bool bStand = T > 5 && T < 25, bWalk = T >= 25 && T < 45, bEdge = T >= 45 && T < 57;
+	if (bStand)
+	{
+		TestWalk = FVector2D::ZeroVector;
+		if (!S.bRef && Move->IsMovingOnGround()) { S.bRef = true; S.Ref = S.Last = Rel; }
+		if (S.bRef)
+		{
+			S.Slide = FMath::Max(S.Slide, FVector::Dist2D(Rel, S.Ref));
+			S.Step = FMath::Max(S.Step, FVector::Dist(Rel, S.Last));
+			S.Sink = FMath::Max(S.Sink, S.Ref.Z - Rel.Z);
+			S.Last = Rel;
+		}
+		if (!Move->IsMovingOnGround()) S.OffFeet += Dt;
+		if (!Under) S.Unbased += Dt;
+	}
+	else if (bWalk)
+	{
+		const double A = (T - 25) * 0.8;
+		TestWalk = FVector2D(FMath::Sin(A), FMath::Cos(A));
+		TestViewYaw = 0;
+		bTestRun = FMath::Fmod(T, 10.0) > 5;
+		const double Phase = FMath::Fmod(T - 25, 2.5);
+		if (Phase < Dt) { Walker->Jump(); S.LastJump = T; }
+		else if (Phase > 0.4 && Phase < 0.4 + Dt) Walker->StopJumping();
+		if (Move->IsMovingOnGround()) S.Moved += Move->Velocity.Size2D() * Dt / 100;
+		if (Move->IsFalling()) { S.Air += Dt; S.LongestAir = FMath::Max(S.LongestAir, S.Air); }
+		else S.Air = 0;
+		if (!Under && !bOver && !Move->IsFalling()) S.WalkOff += Dt;
+	}
+	// Check the point velocity against how a spot 50 m forward and 30 m out really moves.
+	static FTransform Prev;
+	static bool bPrev = false;
+	static double SpinErr = 0, SpinRef = 0;
+	if (Own_ && Dt > 0)
+	{
+		const FVector Spot(5000, 3000, 500);
+		const FTransform Now = Own_->GetActorTransform();
+		if (bPrev && T > 8)
+		{
+			const FVector Seen = (Now.TransformPosition(Spot) - Prev.TransformPosition(Spot)) / GetWorld()->GetDeltaSeconds();
+			const FVector Said = Own_->PointVelocity(Now.TransformPosition(Spot));
+			const FVector Plain = Own_->GetRootComponent()->ComponentVelocity;
+			SpinErr += (Seen - Said).Size() * Dt;
+			SpinRef += (Seen - Plain).Size() * Dt;
+		}
+		Prev = Now;
+		bPrev = true;
+	}
+	if (bEdge)
+	{
+		// No jumping: run at her side, then the other side. He should stop at the edge.
+		if (!S.bEdgeSet && Own_) { S.bEdgeSet = true; S.bWasOverEdge = bOver; WalkYaw = Own_->GetActorRotation().Yaw; Walker->StopJumping(); }
+		TestWalk = FVector2D(T < 51 ? 1 : -1, 0.15);
+		bTestRun = true;
+		if (bOver && !S.bWasOverEdge) S.EdgeOver++;
+		S.bWasOverEdge = bOver;
+	}
+	if (T > S.Logged)
+	{
+		S.Logged = T + 1;
+		UE_LOG(LogTemp, Display, TEXT("SHIPSIM stress spin check: with spin off by %.1f cm/s on average, without %.1f, lurch %.2f g"), SpinErr / FMath::Max(T - 8, 0.1), SpinRef / FMath::Max(T - 8, 0.1), Walker->Lurch);
+		UE_LOG(LogTemp, Display, TEXT("SHIPSIM stress %.0f s rel %.2f,%.2f,%.2f m mode %d on %s speed %.1f m/s yaw rate %.1f deg/s roll %.1f"),
+			T, Rel.X / 100, Rel.Y / 100, Rel.Z / 100, static_cast<int32>(Move->MovementMode.GetValue()), Under ? TEXT("her") : TEXT("-"),
+			Own.speed, FMath::RadiansToDegrees(Own.omega.y), Own_ ? Own_->GetActorRotation().Roll : 0.0);
+	}
+	const auto Shot = [this](const TCHAR* Name) { FScreenshotRequest::RequestScreenshot(FPaths::Combine(ShotDir, Name), true, false); };
+	if (S.Shots == 0 && T > 15) { S.Shots++; TestViewYaw = 90; Shot(TEXT("stress-stand.png")); }
+	if (S.Shots == 1 && T > 16) { S.Shots++; TestViewYaw = 0; }
+	if (S.Shots == 2 && T > 35) { S.Shots++; Shot(TEXT("stress-walk.png")); }
+	if (S.Shots == 3 && T > 58)
+	{
+		S.Shots++;
+		UE_LOG(LogTemp, Display, TEXT("SHIPSIM stress result %s: standing slid %.1f cm (worst frame %.1f cm, sank %.1f cm), off his feet %.2f s, unbased %.2f s; walking %.0f m, longest in the air %.2f s, off her %.2f s; overboard %d (and %d jumping over the side); deck pull up to %.2f g, knocked down %d; running at her sides %d over; roll up to %.1f deg"),
+			UTF8_TO_TCHAR(Own.def->name.c_str()),
+			S.Slide, S.Step, S.Sink, S.OffFeet, S.Unbased, S.Moved, S.LongestAir, S.WalkOff, S.Overboard, S.JumpedOver, S.MaxLurch, S.Knocks, S.EdgeOver, S.MaxRoll);
+		FTimerHandle Handle;
+		GetWorldTimerManager().SetTimer(Handle, [] { FPlatformMisc::RequestExit(false); }, 1.f, false);
+	}
+}
+

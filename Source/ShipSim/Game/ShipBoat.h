@@ -28,7 +28,11 @@ public:
 	/** Make the decks something to stand on (the model's own triangles), for walking about. */
 	void SetWalkable();
 	/** Put her here, moving at Velocity (cm/s): a walker leaving her deck keeps that speed. */
-	void Place(const FVector& Location, const FQuat& Rotation, const FVector& Velocity);
+	void Place(const FVector& Location, const FQuat& Rotation, const FVector& Velocity, const FVector& InSpin = FVector::ZeroVector);
+	/** How fast a point on her (world, cm) is moving, cm/s: her speed plus her turning, rolling and pitching. */
+	FVector PointVelocity(const FVector& At) const;
+	/** Her rate of turn about each axis, rad/s (world). */
+	FVector Spin = FVector::ZeroVector;
 
 	UPROPERTY(VisibleAnywhere, Category = "Boat")
 	TObjectPtr<UStaticMeshComponent> Mesh;

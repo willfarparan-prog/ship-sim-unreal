@@ -41,6 +41,7 @@ public:
 	friend struct FShipSaves;
 	friend class UShipMenu;
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
 	FShipSession Session;
@@ -122,6 +123,10 @@ private:
 	double SafeYaw = 0;
 	FVector2D TestWalk = FVector2D::ZeroVector;  // testing: the keys held on foot
 	bool bTestRun = false;
+	TSharedPtr<class FShipTrackpad> Trackpad;  // two-finger look and pinch zoom on a Mac trackpad
+	FVector2D PadSwipe = FVector2D::ZeroVector;  // this frame's, points
+	double PadPinch = 0;
+	FVector WalkRel = FVector::ZeroVector;  // where the walker stands on the boat under him, cm (her frame), after he moved
 	double TestViewYaw = 0;  // testing: the camera swung round the walker without turning him
 	bool bWalkSoon = false;  // -ShipWalk: on foot once the boats are in place
 	/** P, and Enter behind a card. True while a card is up: nothing else is read. */
@@ -133,6 +138,7 @@ private:
 	void PlaceActors(float Dt);
 	void PlaceCamera(float Dt);
 	void RunScreenshots();
+	void WalkStress();  // -ShipWalkStress: the walker on a boat at full speed, turning hard
 	void DragTest();
 	/** Testing: press keys at set times (-ShipKeys="P@2,Enter@4"). */
 	void KeyTest();

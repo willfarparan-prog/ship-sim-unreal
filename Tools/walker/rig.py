@@ -614,6 +614,14 @@ def main():
     print("crotch %.0f cm, armpits %.0f / %.0f cm; parts %s" % (crotch, armpit[ARM_L], armpit[ARM_R],
           np.bincount(part, minlength=5).tolist()))
     T = fit(P, part, crotch, armpit, height, manny)
+    # The spine and neck as the mannequin has them (scaled), from this body's pelvis.
+    # Guessed from the slices they zig-zag, and a clip copies Manny's rotations onto
+    # each bone, so every kink bends the trunk: 20 degrees at the small of the back
+    # pushed the seat out. Straight from Manny, the clips stand him as they stand Manny.
+    names = manny[0]
+    mp = manny[2][names.index("pelvis")][0]
+    for n in ("spine_01", "spine_02", "spine_03", "spine_04", "spine_05", "neck_01", "neck_02", "head"):
+        T[n] = T["pelvis"] + (manny[2][names.index(n)][0] - mp) * (height / MANNY_HEIGHT)
     for k in ("pelvis", "head", "upperarm_l", "lowerarm_l", "hand_l", "thigh_l", "calf_l", "foot_l", "ball_l"):
         print("  %-11s %6.1f %6.1f %6.1f" % ((k,) + tuple(T[k])))
     world = skeleton(T, manny, height)

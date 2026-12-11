@@ -38,7 +38,7 @@ Rules of the Road.
 | 6 7 8 9 | signals: one, two, three short blasts, one prolonged | |
 | - = 0 F | VHF channel down / up, channel 16, dual watch | |
 | J | sound volume: 25, 50, 75, 100 %, off (remembered) | |
-| drag, scroll | look, zoom | right stick |
+| drag, scroll | look, zoom (on a trackpad: swipe two fingers to look, pinch to zoom) | right stick |
 
 ## Traffic
 
@@ -89,13 +89,36 @@ are a few hundred triangles each.
 ## Walking about
 
 Tab leaves the helm and puts you on deck. WASD walks (relative to the camera),
-Shift runs, Space jumps, the mouse looks, the wheel zooms, V switches first and
+Shift runs, Space jumps, the mouse (or two fingers on a trackpad) looks, the
+wheel (or a pinch) zooms, V switches first and
 third person; on a gamepad the left stick walks, RT runs, A jumps. You ride the
-boat as she moves and turns. Walk off the edge and you tread water for a few
-seconds, then climb back where you last stood. Back at a helm, a prompt says
-Tab takes it (from elsewhere it says how far the helm is). Jobs and the number
-keys put you back at the helm. `-ShipWalk` starts on foot, `-ShipWalkTest`
-runs a scripted walk, run and jump that saves pictures to `-ShipShots`.
+boat as she moves, turns, rolls and pitches. Back at a helm, a prompt says Tab
+takes it (from elsewhere it says how far the helm is). Jobs and the number
+keys put you back at the helm.
+
+The deck acts on you as it would on a person:
+
+- You won't walk off a drop of more than 1.6 m (over the side, off the bridge
+  wing); jump to go anyway. In the water you tread for a few seconds, then
+  climb back where you last stood.
+- What you feel is gravity less the deck's acceleration, split into what
+  presses you into the deck and what slides you across it: a planing boat
+  banking into a turn barely moves you, a hard flat turn or a deck rolled over
+  in a beam sea does. Past 0.3 of that (against what presses you down) you
+  stagger, past 0.8 you are thrown off your feet; standing still you brace and
+  hold on, so it takes 0.55 and 1.3. A deck dropping away faster than you can
+  fall (a fast boat off a crest) lifts you off it.
+- Jumping, you keep the speed of the very spot you left, her turning included,
+  and landing your speed is taken against the deck, so a jump on a fast boat
+  lands where it should without skidding. A long drop (about 6 m) winds you
+  for a moment.
+
+`-ShipWalk` starts on foot. `-ShipWalkTest` runs a scripted walk, run and jump
+that saves pictures to `-ShipShots`. `-ShipWalkStress` (with `-ShipShots`, a
+`-ShipBoat` and a `-ShipSea`) runs full ahead with the wheel swinging hard over
+(`-ShipStressSteer=` how far) while you stand 20 s, walk, run and jump in circles
+20 s and run at her sides 12 s, then logs how far you slid, how often you were
+knocked down and how you went overboard.
 
 `AShipWalker` (`Source/ShipSim/Game/ShipWalker.*`) is a Character with
 Unreal's character movement, standing on the boats' own meshes (complex

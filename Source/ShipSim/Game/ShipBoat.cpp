@@ -37,12 +37,18 @@ void AShipBoat::SetWalkable()
 	Mesh->SetCanEverAffectNavigation(false);
 }
 
-void AShipBoat::Place(const FVector& Location, const FQuat& Rotation, const FVector& Velocity)
+void AShipBoat::Place(const FVector& Location, const FQuat& Rotation, const FVector& Velocity, const FVector& InSpin)
 {
 	SetActorLocationAndRotation(Location, Rotation);
+	Spin = InSpin;
 	// Moved by the sim, not by Unreal's physics: tell the character movement how fast.
 	RootComponent->ComponentVelocity = Velocity;
 	Mesh->ComponentVelocity = Velocity;
+}
+
+FVector AShipBoat::PointVelocity(const FVector& At) const
+{
+	return RootComponent->ComponentVelocity + FVector::CrossProduct(Spin, At - GetActorLocation());
 }
 
 void AShipBoat::SetClearGlass(bool bClear)
