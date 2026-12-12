@@ -207,6 +207,7 @@ private:
 	bool bLightsTold = false;
 	int32 GlassOff = -1;  // the boat whose windows are taken out
 	double FrameSum = 0, GpuSum = 0;
+	bool bMeasuring = false;  // inside the picture run's frame-rate window
 	int32 Frames = 0;
 	FString ShotDir;
 	FString ShotClicks;   // testing: console areas to click, comma separated

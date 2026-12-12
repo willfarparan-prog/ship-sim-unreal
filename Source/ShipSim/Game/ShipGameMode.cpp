@@ -190,7 +190,12 @@ void AShipGameMode::BeginPlay()
 	// Easy on a fanless laptop: 60 frames a second, drawn at 70% and upscaled,
 	// with High rather than Epic effects. (Set here: Unreal's own user
 	// settings undo the same lines in the config files.)
-	GEngine->Exec(World, TEXT("t.MaxFPS 60"));
+	// Testing: -ShipMaxFps=<n> (0: uncapped) lets Tools/perf/bench.sh time the
+	// GPU flat out; capped, an Apple GPU slows its clock to fit and its times
+	// say little about the work.
+	int32 MaxFps = 60;
+	FParse::Value(FCommandLine::Get(), TEXT("ShipMaxFps="), MaxFps);
+	GEngine->Exec(World, *FString::Printf(TEXT("t.MaxFPS %d"), MaxFps));
 	// Testing: -ShipBowWaves=0 draws no water against the hulls.
 	if (FParse::Value(FCommandLine::Get(), TEXT("ShipBowWaves="), Value)) Settings.bBowWaves = Value != 0;
 	// Testing: -ShipFoamMap=0 keeps no foam map (whitecaps from the squeeze history alone, no foam against the hulls).
@@ -1312,7 +1317,21 @@ void AShipGameMode::RunScreenshots()
 	}
 	else V.throttleCmd = ShotThrottle;
 	// Frame rate, measured between the pictures (saving one stalls a frame).
-	if (ShotTime > 4 && ShotTime < 11.5)
+	// (Marked in CSV profiles, for Tools/perf/summary.py.)
+	const bool bMeasure = ShotTime > 4 && ShotTime < 11.5;
+	if (bMeasure != bMeasuring)
+	{
+		bMeasuring = bMeasure;
+		if (bMeasure)
+		{
+			CSV_EVENT(ShipSim, TEXT("MeasureStart"));
+		}
+		else
+		{
+			CSV_EVENT(ShipSim, TEXT("MeasureEnd"));
+		}
+	}
+	if (bMeasure)
 	{
 		FrameSum += GetWorld()->GetDeltaSeconds();
 		GpuSum += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
