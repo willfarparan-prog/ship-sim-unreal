@@ -12,6 +12,7 @@
 #include "ShipHUD.h"
 #include "ShipOcean.h"
 #include "ShipPier.h"
+#include "ShipPlants.h"
 #include "ShipSound.h"
 #include "ShipSpray.h"
 #include "ShipTraffic.h"
@@ -142,6 +143,7 @@ void AShipGameMode::BeginPlay()
 	if (!Ocean) Ocean = World->SpawnActor<AShipOcean>();
 	if (!TActorIterator<AShipWorld>(World)) World->SpawnActor<AShipWorld>();
 	for (TActorIterator<AShipWorld> It(World); It; ++It) Ocean->SetBeach(It->BeachMaterial());
+	PlantsActor = World->SpawnActor<AShipPlants>();
 	SprayActor = World->SpawnActor<AShipSpray>();
 	WakesActor = World->SpawnActor<AShipWakes>();
 	UnderwaterActor = World->SpawnActor<AShipUnderwater>();
@@ -961,6 +963,7 @@ void AShipGameMode::PlaceCamera(float Dt)
 	}
 	// The water round the player's boat is what it floats on.
 	if (Ocean) Ocean->Show(Sea, CameraPos.x, CameraPos.z, Boat.Shelter, Session.bWakeSim ? &Session.Wake : nullptr);
+	if (PlantsActor) PlantsActor->Show(CameraPos.x, CameraPos.z);
 	if (SprayActor) SprayActor->Show(Session.Spray, CameraPos);
 	if (WeatherActor) WeatherActor->Show(Session, CameraPos, Camera, Ocean, Dt);
 	// The water against the hulls and the foam trails, in the light the sea is drawn in.

@@ -83,6 +83,7 @@ are a few hundred triangles each.
   wheelhouse screen; `map.sh` draws and times the full-screen map and checks
   its clicks, panning, zoom and boat dragging; `dock.sh` checks the pier, fenders, mooring
   lines and docking job against four runs of the browser's.
+- `Tools/plants` - `fetch.sh` downloads the trees (see Palms and trees).
 - `Tools/roads` - `fetch.sh` downloads OpenStreetMap's Florida and Bahamas
   extracts, `extract.py` writes `Content/Data/roads.bin` and `paved.py`
   `Content/Data/paved.bin` (see Roads).
@@ -457,6 +458,45 @@ between; some beaches get more than others. Testing:
 `0.05,1,1,0,1,1`; debug 1 paints the soaked sand red, the glassy film green and
 the swash blue, 2 the shore's coordinates, 3 the seaweed red, the scrub green
 and how overgrown blue).
+
+### Palms and trees
+
+`Game/ShipPlants` plants the land in 500 m tiles round the camera, out to
+about 3.3 km. Each tile is worked out on another thread from the coastline,
+the beaches and the building footprints (the same data the land is drawn from),
+so the same place always grows the same plants:
+
+- coconut palms in groves along the back of the sandy beaches, 10-16 m tall and
+  leaning out to sea, and the odd one on an ordinary shore;
+- behind a beach in town, a row of date palms every 14 m;
+- on the land, trees and bushes in patches, thickest in a green fringe behind
+  the coast, sparse among the buildings and never inside one.
+
+The palms are drawn from 3.5 km, the trees from 2.2 km and the bushes from
+1.1 km; together they cost about a frame a second. The palms are ordinary
+meshes (about 2,000 triangles) in hierarchical instances; the trees and bushes
+are Poly Haven's full scans (1-2 million triangles a tree) drawn with Nanite,
+which keeps the leaves' area as it simplifies them far off. Both masters,
+`M_PlantSway` (cut-out leaves that sway in the wind, more the higher up) and
+`M_PlantSolid` (trunks and branches), light the leaves through from behind.
+Testing: `-ShipPlants=0` plants nothing.
+
+The models are left out of git (`Content/Plants`): the setup script's `plants`
+step brings them in.
+
+- **Trees and bushes:** *Island Tree 01-03* and *Searsia Lucida*, from Poly
+  Haven (CC0). `Tools/plants/fetch.sh` downloads them as glTF, with the leaves'
+  cut-out maps (about 260 MB).
+- **Palms:** the coconut palm and date palm from your plants folder
+  (`Assets/Plants`, or `SHIPSIM_PLANTS`), read straight from
+  their zips. Where they came from, and on what licence, is not yet known, so
+  keep them out of git and out of anything shared until it is.
+
+Then:
+
+    SHIPSIM_STEPS=plants "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+Without the models the game simply has no plants.
 
 ### Roads
 

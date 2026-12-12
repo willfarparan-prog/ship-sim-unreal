@@ -167,6 +167,8 @@ private:
 	TArray<TObjectPtr<AShipBoat>> BuoyActors;
 	UPROPERTY(Transient)
 	TObjectPtr<AShipOcean> Ocean;
+	UPROPERTY(Transient)
+	TObjectPtr<class AShipPlants> PlantsActor;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AShipSpray> SprayActor;

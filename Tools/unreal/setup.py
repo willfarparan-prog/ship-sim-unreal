@@ -3,18 +3,19 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, roads, seasounds, navaids, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
 Tools/walker/install.sh first; jason brings in your own character, made by
 Tools/walker/rig.py; beach brings in the sand's scans, downloaded by
-Tools/textures/fetch.sh, and makes the sand's material; roads brings in the
-road scans packed by Tools/textures/ground.py and makes the roads' material, the
-land's grass (M_Ground), the seawalls' (M_Seawall) and the pier's concrete
-(M_Built); navaids brings in the channel marks, beacons, sea buoys and
-lighthouse made by Tools/navaids/models.py, and the PK25 buoy if its FBX is in
-Tools/navaids/pk25).
+Tools/textures/fetch.sh, and makes the sand's material; plants brings in the
+palms from your plants folder and the trees from Tools/plants/fetch.sh; roads
+brings in the road scans packed by Tools/textures/ground.py and makes the
+roads' material, the land's grass (M_Ground), the seawalls' (M_Seawall) and the
+pier's concrete (M_Built); navaids brings in the channel marks, beacons, sea
+buoys and lighthouse made by Tools/navaids/models.py, and the PK25 buoy if
+its FBX is in Tools/navaids/pk25).
 """
 import json
 import os
@@ -434,6 +435,265 @@ def beach_material():
     mel.connect_material_property(sand, "AO", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
     mel.recompile_material(material)
     library.save_asset("/Game/Materials/M_Beach")
+
+
+# --- Plants -------------------------------------------------------------------
+# Palms from the user's own folder (SHIPSIM_PLANTS, by default
+# $SHIPSIM_ASSETS/Plants); trees and bushes from Poly Haven
+# (Tools/plants/fetch.sh). All of it goes in /Game/Plants, which git leaves out:
+# see the README.
+PLANTS = os.path.expanduser(os.environ.get("SHIPSIM_PLANTS", os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Plants")))
+PLANT_TREES = os.path.join(PROJECT, "Tools", "plants", "polyhaven")
+PALMS = {"CoconutPalm": "coconut-palm/source/coconut palm.zip", "DatePalm": "date-palm/source/Palm.zip"}
+TREES = {"IslandTree01": "island_tree_01", "IslandTree02": "island_tree_02", "IslandTree03": "island_tree_03",
+         "Searsia": "searsia_lucida"}
+
+
+def linear_white():
+    """A 4x4 white mask texture (linear), the plants' default roughness and cut-out."""
+    target = "/Game/Materials/T_WhiteMask"
+    if library.does_asset_exist(target):
+        return library.load_asset(target)
+    import struct, zlib
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    rows = b"".join(b"\x00" + b"\xff" * 12 for _ in range(4))
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 2, 0, 0, 0)) + \
+        chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+    os.makedirs(WORK, exist_ok=True)
+    path = os.path.join(WORK, "WhiteMask.png")
+    open(path, "wb").write(png)
+    return plant_texture(path, "/Game/Materials", "M")
+
+
+def plant_material(name, wind):
+    """A plant's master: its colour (alpha cuts out a leaf), normal and roughness
+    maps; light through the leaves (two-sided foliage); with wind, the plant
+    sways more the higher up it is."""
+    material = new_material(name)
+    material.set_editor_property("two_sided", True)
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED if wind else unreal.BlendMode.BLEND_OPAQUE)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    material.set_editor_property("opacity_mask_clip_value", 0.4)
+    material.set_editor_property("used_with_instanced_static_meshes", True)
+    material.set_editor_property("used_with_nanite", True)
+    white = library.load_asset("/Engine/EngineResources/WhiteSquareTexture")
+    mask = linear_white()
+    flat = unreal.load_asset("/Engine/EngineMaterials/DefaultNormal")
+    base = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -900, -200, parameter_name="Base", texture=white,
+                sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    normal = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -900, 100, parameter_name="Normal", texture=flat,
+                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    rough = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -900, 400, parameter_name="Rough", texture=mask,
+                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    tint = node(material, unreal.MaterialExpressionVectorParameter, -900, -400, parameter_name="Tint",
+                default_value=unreal.LinearColor(1, 1, 1, 1))
+    channel = node(material, unreal.MaterialExpressionVectorParameter, -900, 650, parameter_name="RoughChannel",
+                   default_value=unreal.LinearColor(1, 0, 0, 0))
+    glow = node(material, unreal.MaterialExpressionScalarParameter, -900, 800, parameter_name="Transmission", default_value=0.0)
+    cut = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -1200, -200, parameter_name="Alpha", texture=mask,
+               sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    f1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    shade = custom(material, -450, 0, "Plant",
+                   "Rough = saturate(dot(R, RC));\n"
+                   "Sub = B.rgb * T.rgb * G * float3(0.75, 0.95, 0.45);\n"
+                   "Mask = BA * A.r;\n"
+                   "return B.rgb * T.rgb;",
+                   [("B", base), ("BA", (base, "A")), ("R", rough), ("T", tint), ("RC", channel), ("G", glow), ("A", cut)], f3,
+                   [("Rough", f1), ("Sub", f3), ("Mask", f1)])
+    mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(shade, "Rough", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(shade, "Sub", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    mel.connect_material_property(normal, "RGB", unreal.MaterialProperty.MP_NORMAL)
+    if wind:
+        mel.connect_material_property(shade, "Mask", unreal.MaterialProperty.MP_OPACITY_MASK)
+        sway = node(material, unreal.MaterialExpressionScalarParameter, -900, 950, parameter_name="WindSway", default_value=1.0)
+        local = node(material, unreal.MaterialExpressionLocalPosition, -900, 1050)
+        clock = node(material, unreal.MaterialExpressionTime, -900, 1150)
+        seed = node(material, unreal.MaterialExpressionPerInstanceRandom, -900, 1250)
+        move = custom(material, -450, 900, "Wind",
+                      "float h = saturate(LP.z / 700.0);\n"
+                      "float k = h * h * S;\n"
+                      "float p = R * 6.2831853;\n"
+                      "float a = sin(T * 0.9 + p) * 0.6 + sin(T * 2.3 + p * 1.7) * 0.25;\n"
+                      "float b = cos(T * 0.7 + p * 0.6) * 0.4;\n"
+                      "return float3(a, b, 0) * 22.0 * k;",
+                      [("LP", local), ("T", clock), ("R", seed), ("S", sway)], f3)
+        mel.connect_material_property(move, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/" + name)
+
+
+def plant_texture(path, folder, kind):
+    """C colour (sRGB), N normal (flip: an OpenGL normal map), M a mask (linear)."""
+    name = "T_" + os.path.splitext(os.path.basename(path))[0].replace(" ", "_").replace("-", "_")
+    task = unreal.AssetImportTask()
+    task.filename = path
+    task.destination_path = folder
+    task.destination_name = name
+    task.automated = True
+    task.replace_existing = True
+    task.save = False
+    assets.import_asset_tasks([task])
+    target = folder + "/" + name
+    texture = library.load_asset(target)
+    texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
+    if kind == "C":
+        texture.set_editor_property("srgb", True)
+    elif kind in ("N", "NGL"):
+        texture.set_editor_property("srgb", False)
+        texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+        texture.set_editor_property("flip_green_channel", kind == "NGL")
+    else:
+        texture.set_editor_property("srgb", False)
+        texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+    library.save_asset(target)
+    return texture
+
+
+def plant_instance(folder, slot, parent, base, normal, rough, channel, glow, alpha=None, sway=None):
+    path = folder + "/MI_" + slot
+    if library.does_asset_exist(path):
+        library.delete_asset(path)
+    mi = assets.create_asset("MI_" + slot, folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, library.load_asset("/Game/Materials/" + parent))
+    if base:
+        mel.set_material_instance_texture_parameter_value(mi, "Base", base)
+    if normal:
+        mel.set_material_instance_texture_parameter_value(mi, "Normal", normal)
+    if rough:
+        mel.set_material_instance_texture_parameter_value(mi, "Rough", rough)
+    mel.set_material_instance_vector_parameter_value(mi, "RoughChannel", channel)
+    mel.set_material_instance_scalar_parameter_value(mi, "Transmission", glow)
+    if alpha:
+        mel.set_material_instance_texture_parameter_value(mi, "Alpha", alpha)
+    if sway is not None:
+        mel.set_material_instance_scalar_parameter_value(mi, "WindSway", sway)
+    library.save_asset(path)
+    return mi
+
+
+def import_into(source, folder, combine):
+    """Import a model into folder/Import; its static meshes."""
+    pipeline = unreal.InterchangeGenericAssetsPipeline()
+    if combine:
+        pipeline.get_editor_property("mesh_pipeline").set_editor_property(
+            "combine_static_meshes_behavior", unreal.InterchangeCombineStaticMeshesBehavior.ALL)
+    stack = unreal.InterchangePipelineStackOverride()
+    stack.add_pipeline(pipeline)
+    task = unreal.AssetImportTask()
+    task.filename = source
+    task.destination_path = folder + "/Import"
+    task.automated = True
+    task.replace_existing = True
+    task.save = False
+    task.options = stack
+    assets.import_asset_tasks([task])
+    return [library.load_asset(a) for a in library.list_assets(folder + "/Import", recursive=True)
+            if isinstance(library.load_asset(a), unreal.StaticMesh)]
+
+
+def keep_mesh(mesh, final, nanite):
+    """Move a mesh out of the import folder; Nanite for the dense ones."""
+    library.rename_asset(mesh.get_path_name().split(".")[0], final)
+    mesh = library.load_asset(final)
+    settings = mesh.get_editor_property("nanite_settings")
+    settings.set_editor_property("enabled", nanite)
+    # Leaves keep their area as Nanite simplifies them far off (or a tree goes bare).
+    settings.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA if nanite
+                                 else unreal.NaniteShapePreservation.NONE)
+    mesh.set_editor_property("nanite_settings", settings)
+    return mesh
+
+
+def import_palms():
+    import zipfile
+    for name, archive in PALMS.items():
+        zipped = os.path.join(PLANTS, archive)
+        if not os.path.exists(zipped):
+            log("no %s: put it in %s" % (archive, PLANTS))
+            continue
+        work = os.path.join(WORK, "plants", name)
+        zipfile.ZipFile(zipped).extractall(work)
+        fbx = [os.path.join(r, f) for r, _, fs in os.walk(work) for f in fs if f.lower().endswith(".fbx")]
+        source = os.path.dirname(fbx[0])
+        folder = "/Game/Plants/" + name
+        if library.does_directory_exist(folder):
+            library.delete_directory(folder)
+        meshes = import_into(fbx[0], folder, True)
+        if len(meshes) != 1:
+            unreal.log_error("SHIPSIM %s: %d meshes imported" % (name, len(meshes)))
+            continue
+        # Which picture each part wears (the FBX names only its colour map).
+        slots = []
+        for m in meshes[0].get_editor_property("static_materials"):
+            mi = m.get_editor_property("material_interface")
+            picture = None
+            for tp in mi.get_editor_property("texture_parameter_values") if isinstance(mi, unreal.MaterialInstance) else []:
+                t = tp.get_editor_property("parameter_value")
+                if t and not t.get_name().lower().endswith(("normal", "roughness", "transmission")):
+                    picture = t.get_name()
+            log("%s slot %d: %s wears %s" % (name, len(slots), mi.get_name() if mi else None, picture))
+            slots.append(picture)
+        mesh = keep_mesh(meshes[0], folder + "/SM_" + name, False)
+        files = {os.path.splitext(f)[0].replace(" ", "_").lower(): os.path.join(source, f) for f in os.listdir(source) if f.lower().endswith(".png")}
+        for i, picture in enumerate(slots):
+            key = (picture or "").lower().replace(" ", "_")
+            if key.startswith("t_"):
+                key = key[2:]
+            base = plant_texture(files[key], folder + "/Textures", "C") if key in files else None
+            normal = plant_texture(files[key + "_normal"], folder + "/Textures", "N") if key + "_normal" in files else None
+            rough = plant_texture(files[key + "_roughness"], folder + "/Textures", "M") if key + "_roughness" in files else None
+            leafy = "leaf" in key or "frond" in key
+            mi = plant_instance(folder, "%s_%d" % (name, i), "M_PlantSway", base, normal, rough,
+                                unreal.LinearColor(1, 0, 0, 0), 0.6 if leafy else 0.0)
+            mesh.set_material(i, mi)
+        library.save_asset(folder + "/SM_" + name)
+        library.delete_directory(folder + "/Import")
+        log("%s: %d triangles, %s" % (name, mesh.get_num_triangles(0), mesh.get_bounding_box()))
+
+
+def import_trees():
+    for name, asset in TREES.items():
+        gltf = os.path.join(PLANT_TREES, asset, asset + "_2k.gltf")
+        if not os.path.exists(gltf):
+            log("no %s: run Tools/plants/fetch.sh" % asset)
+            continue
+        folder = "/Game/Plants/" + name
+        if library.does_directory_exist(folder):
+            library.delete_directory(folder)
+        doc = json.load(open(gltf))
+        meshes = import_into(gltf, folder, False)
+        # Each glTF material's colour, normal (OpenGL) and AO/roughness/metal maps.
+        def uri(texture):
+            return os.path.join(PLANT_TREES, asset, doc["images"][doc["textures"][texture["index"]]["source"]]["uri"]) if texture else None
+        made = {}
+        cuts = [os.path.join(PLANT_TREES, asset, "textures", f) for f in os.listdir(os.path.join(PLANT_TREES, asset, "textures"))
+                if "alpha" in f.lower()]
+        for m in doc["materials"]:
+            pbr = m.get("pbrMetallicRoughness", {})
+            files = (uri(pbr.get("baseColorTexture")), uri(m.get("normalTexture")), uri(pbr.get("metallicRoughnessTexture")))
+            textures = [plant_texture(f, folder + "/Textures", k) if f else None for f, k in zip(files, ("C", "NGL", "M"))]
+            # The leaves: cut out by their alpha map, stirring in the wind.
+            leafy = m.get("alphaMode") in ("BLEND", "MASK") and cuts
+            alpha = plant_texture(cuts[0], folder + "/Textures", "M") if leafy else None
+            made[m["name"]] = plant_instance(folder, m["name"], "M_PlantSway" if leafy else "M_PlantSolid",
+                                             textures[0], textures[1], textures[2], unreal.LinearColor(0, 1, 0, 0),
+                                             0.5 if leafy else 0.0, alpha, 0.35 if leafy else None)
+        for mesh in meshes:
+            part = mesh.get_name().replace("_LOD0", "").replace("_2k", "")
+            final = folder + "/SM_" + name + ("_" + part.split("_")[-1] if len(meshes) > 1 else "")
+            mesh = keep_mesh(mesh, final, True)
+            for i, slot in enumerate(mesh.get_editor_property("static_materials")):
+                key = str(slot.get_editor_property("material_slot_name"))
+                if key in made:
+                    mesh.set_material(i, made[key])
+                else:
+                    unreal.log_error("SHIPSIM %s: no material for %s" % (final, key))
+            library.save_asset(final)
+            log("%s: %d triangles (Nanite), %s" % (final, mesh.get_num_triangles(0), mesh.get_bounding_box()))
+        library.delete_directory(folder + "/Import")
 
 
 def clear_material():
@@ -1434,6 +1694,11 @@ if "materials" in STEPS or "beach" in STEPS:
         beach_material()
     else:
         log("no sand textures: run Tools/textures/fetch.sh, then the beach step")
+if "plants" in STEPS:
+    plant_material("M_PlantSway", True)
+    plant_material("M_PlantSolid", False)
+    import_palms()
+    import_trees()
 if "materials" in STEPS:
     screen_material()
     land_material()

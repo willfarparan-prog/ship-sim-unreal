@@ -34,6 +34,10 @@ Tools/export/node_modules/
 # Poly Haven sources for the beach (Tools/textures/fetch.sh downloads them).
 Tools/textures/polyhaven/
 
+# Plants: the downloaded trees, and the imported plants (setup.py "plants" step; see the README).
+Tools/plants/polyhaven/
+Content/Plants/
+
 # Roads: the OpenStreetMap extracts and the reader for them (Tools/roads/fetch.sh).
 Tools/roads/osm/
 Tools/roads/.venv/
