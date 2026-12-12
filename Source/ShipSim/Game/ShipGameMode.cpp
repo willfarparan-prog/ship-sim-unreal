@@ -297,6 +297,11 @@ void AShipGameMode::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (Trackpad.IsValid() && FSlateApplication::IsInitialized()) FSlateApplication::Get().UnregisterInputPreProcessor(Trackpad);
 	Trackpad.Reset();
+	// The sea's and the wake's worker threads stop with play, not whenever the
+	// garbage collector gets round to this game mode (a PIE session or a level
+	// change would otherwise leave them running on a world that has gone).
+	Session.Wake.StopWorker();
+	Session.Sea.StopWorker();
 	Super::EndPlay(Reason);
 }
 
