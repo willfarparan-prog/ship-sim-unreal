@@ -81,7 +81,8 @@ are a few hundred triangles each.
   its clicks, panning, zoom and boat dragging; `dock.sh` checks the pier, fenders, mooring
   lines and docking job against four runs of the browser's.
 - `Tools/roads` - `fetch.sh` downloads OpenStreetMap's Florida and Bahamas
-  extracts, `extract.py` writes `Content/Data/roads.bin` (see Roads).
+  extracts, `extract.py` writes `Content/Data/roads.bin` and `paved.py`
+  `Content/Data/paved.bin` (see Roads).
 - `Tools/textures/ground.py` - packs the road and grass scans (see Roads).
 - `Tools/walker` - `install.sh` copies in Epic's mannequin, `rig.py` rigs your
   own character onto it (see Walking about).
@@ -443,10 +444,30 @@ out. The city's boxes that stood on a road are taken away.
 `Tools/parity/roads.sh` checks the build, its cost and draws maps of downtown,
 South Beach, Nassau and Bimini.
 
+**Paved ground** (`Tools/roads/paved.py`, `PavedSet` in `SimCore/Roads`). From
+the same extracts: the surface parking lots within 3 km of the coast (striped in
+9 ft stalls either side of their aisles, along each lot's longest side, with
+oil where the cars stand), the ports' yards (PortMiami's whole island, Port
+Everglades, Nassau, Freeport) and the coastal airports' aprons in big concrete
+slabs, and the concrete piers out over the water on posts (OSM's wooden docks
+are left out until there is a wood scan). Lots and yards are cut in triangles of
+30 m at most, so what falls in the game's coarser sea is left out; they are built
+into the roads' squares.
+
+**Seawalls** (`Game/ShipWorld::BuildShore`, `M_Seawall`,
+`Tools/unreal/seawall.hlsl`). An ordinary shore (not a beach) that runs within
+300 m of streets for most of its length is the town's bulkhead: the shore's 8 m
+of sand stood nearly on end, in weathered concrete with a lighter cap, dirt run
+down from it and the tide's dark slimy band. Mangrove and park shores, with no
+streets near, keep their sand. The docking job's pier is in the concrete scans
+too (`M_Built`, `Tools/unreal/built.hlsl`).
+
 **Streaming.** The roads are built in 2 km squares round the camera, up to
 four a frame, nearest first: main roads, bridges and causeways out to the draw
-distance (8 km at most), streets to 3 km. Downtown, the busiest place, is about
-600 000 vertices; the roads cost no measurable GPU time.
+distance (8 km at most), streets to 3 km; the port yards and piers with the main
+roads, the parking lots with the streets. Downtown, the busiest place, is about
+660 000 vertices; with the paved ground and seawalls the game still holds 60
+frames a second downtown (at most about 2 ms of GPU a frame).
 
 **The material** (`M_Road`, `Tools/unreal/road.hlsl`). Scanned asphalt (main
 roads darker and fresher), concrete and herringbone-paver walks, mown lawn and
@@ -468,8 +489,9 @@ the argument), then
 `ground.py` packs each into a colour map (AO folded in, roughness in alpha) and
 a DirectX normal map at 1024; the `roads` step imports them into
 `Content/Textures/Ground` (`SHIPSIM_REIMPORT=1` imports them again) and builds
-`M_Road` and `M_Ground`. Without the scans (a fresh clone) the game draws the
-roads in flat colours and the land as before (`M_Land`).
+`M_Road`, `M_Ground`, `M_Seawall` and `M_Built`. Without the scans (a fresh
+clone) the game draws the roads in flat colours and the land, shores and pier as
+before.
 Testing: `-ShipNoRoads` leaves the roads out.
 
 ### Wakes, prop wash and spray

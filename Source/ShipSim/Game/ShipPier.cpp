@@ -161,7 +161,10 @@ void AShipPier::BuildPier(const FShipSession& Session)
 	}
 	Deck->SetWorldLocation(ShipData::ToUE(P->centreX, 0, P->centreZ));
 	Deck->CreateMeshSection_LinearColor(0, B.Verts, B.Index, B.Normals, TArray<FVector2D>(), B.Colours, TArray<FProcMeshTangent>(), false, false);
-	if (Material) Deck->SetMaterial(0, Material);
+	// The concrete in the grain of the scans (setup.py "roads"), if they are here (README, Roads).
+	UMaterialInterface* Concrete = LoadObject<UTexture>(nullptr, TEXT("/Game/Textures/Ground/T_Concrete_C.T_Concrete_C"))
+		? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Built.M_Built")) : nullptr;
+	if (Concrete || Material) Deck->SetMaterial(0, Concrete ? Concrete : Material.Get());
 }
 
 // The browser's special mark: a yellow can on a dark skirt, a lattice with a

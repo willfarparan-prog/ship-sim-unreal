@@ -14,6 +14,7 @@ class UProceduralMeshComponent;
 namespace ss
 {
 struct CoastPoly;
+struct PavedSet;
 struct RoadMesh;
 struct RoadSet;
 struct RoadStrip;
@@ -38,7 +39,10 @@ public:
 
 private:
 	void Build();
-	void BuildShore(const ss::CoastPoly& P, class UMaterialInterface* Material, const FLinearColor& Land);
+	/** Wall: for each edge of the coastline (point i to i + 1), a seawall along it (an
+	 *  ordinary shore in town), drawn in WallMaterial. */
+	void BuildShore(const ss::CoastPoly& P, class UMaterialInterface* Material, const FLinearColor& Land, const TArray<uint8>& Wall,
+		class UMaterialInterface* WallMaterial);
 	/** Reads and fits the roads; the stretches on land go to Strips, to keep the city's boxes off them. */
 	void LoadRoads(std::vector<ss::RoadStrip>& Strips);
 	void UpdateRoads(const FVector& Camera);
@@ -49,6 +53,9 @@ private:
 	// main roads, bridges and causeways out to 8 km, streets to 3 km.
 	std::shared_ptr<ss::RoadSet> Roads;
 	std::shared_ptr<ss::roads::Fitted> RoadFit;
+	// The paved ground in the same squares: parking lots, port yards, piers (may be missing).
+	std::shared_ptr<ss::PavedSet> Paved;
+	std::shared_ptr<ss::roads::Fitted> PavedFit;
 	TSet<int64> RoadEmpty;     // squares built with nothing in them
 	TArray<int64> RoadPending; // squares wanted and not built yet, nearest last
 	FVector2D RoadAt = FVector2D(1e12, 1e12);  // where the camera was when RoadPending was made (sim x, z)

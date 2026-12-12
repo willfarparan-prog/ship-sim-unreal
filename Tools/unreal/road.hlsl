@@ -2,8 +2,9 @@
 // asphalt with US lane markings, kerbs, grass verges and sidewalks, bridge
 // concrete and the rock of causeway embankments. What each UV holds is in
 // SimCore/Roads.h (RoadMesh); the surface is UV2.y:
-//   0 a main road's asphalt, 1 a street's, 2 embankment rock, 3 bridge concrete,
-//   4 verge and sidewalk.
+//   0 a main road's asphalt, 1 a street's, 2 embankment rock, 3 bridge and pier
+//   concrete, 4 verge and sidewalk, 5 a parking lot's asphalt, 6 a parking lot's
+//   concrete, 7 a port yard's or apron's concrete.
 // Inputs: <surface>C (colour, roughness in alpha) and <surface>N (DirectX normal)
 // for AspMain, AspStreet, Walk, Walk2, Pavers, Lawn, Wild, Concrete, OldConcrete;
 // UV0..UV3; WorldPos (absolute, cm); NG the vertex normal; PD the pixel's depth (cm).
@@ -54,7 +55,11 @@ int look = (int)round(UV2.x);
 if (surface == 4 && (look & 4)) Tv = -Tv;  // the left side's UV0.x runs leftwards
 if (surface == 2 || surface == 3) Tv *= Tv.z > 0 ? -1 : 1;  // faces: UV0.y runs down
 
-float2 q = UV0;
+// Lots and yards: metres along and across their axis (UV3), from the world
+// position (their UVs would be too coarse), less where their pattern starts (UV1).
+float2 sim = float2(WorldPos.y, -WorldPos.x) / 100;
+float2 lot = float2(dot(sim, UV3), dot(sim, float2(UV3.y, -UV3.x))) - UV1;
+float2 q = surface >= 5 ? lot : UV0;
 float2 dqx = ddx(q), dqy = ddy(q);
 #define TEX(T, at, m) T.SampleGrad(T##Sampler, (at) / (m), dqx / (m), dqy / (m))
 #define NRM(T, at, m) (T.SampleGrad(T##Sampler, (at) / (m), dqx / (m), dqy / (m)).rg * 2 - 1)
@@ -239,6 +244,58 @@ else if (surface == 4)
 	}
 	colour = c.rgb;
 	Roughness = c.a;
+}
+else if (surface >= 5 && surface <= 6)
+{
+	// --- A parking lot: rows of 9 ft stalls, 18 ft deep, either side of a 23 ft aisle ---
+	float4 c = surface == 5 ? TEX(AspStreetC, q, 4.0) : TEX(ConcreteC, q, 2.0);
+	nxy = surface == 5 ? NRM(AspStreetN, q, 4.0) : NRM(ConcreteN, q, 2.0);
+	colour = lerp(c.rgb, dot(c.rgb, float3(0.3, 0.59, 0.11)), 0.4) * (0.85 + 0.3 * patch);
+	Roughness = c.a;
+	float fx = max(fwidth(q.x), 1e-3), fy = max(fwidth(q.y), 1e-3);
+	float across = frac(q.y / 18) * 18;  // 0-5.5 a row of stalls, 5.5-11 the next, 11-18 the aisle
+	float inStalls = step(across, 11);
+	float stall = frac(q.x / 2.7) * 2.7;
+	float lines = R.Line(stall, 0.05, 0.05, fx) * inStalls;
+	lines = max(lines, R.Line(across, 5.5, 0.05, fy));  // where the two rows meet
+	// Oil under where the cars stand, more in some stalls; the aisle polished.
+	float2 cell = float2(floor(q.x / 2.7), floor(q.y / 18) * 2 + step(5.5, across));
+	float busy = R.Hash(cell + 7.7);
+	float2 inStall = float2(stall - 1.35, across - (across < 5.5 ? 2.2 : 8.3));
+	float oil = exp(-dot(inStall / float2(0.6, 1.2), inStall / float2(0.6, 1.2))) * inStalls * busy;
+	colour *= 1 - 0.35 * oil;
+	Roughness = lerp(Roughness, 0.45, oil * 0.6);
+	float paint = lines * (0.6 + 0.4 * R.Value(q * float2(0.7, 2.1)));
+	colour = lerp(colour, float3(0.66, 0.66, 0.62), paint);
+	Roughness = lerp(Roughness, 0.55, paint);
+	nxy *= 1 - 0.7 * paint;
+}
+else if (surface == 7)
+{
+	// --- A port's yard or an apron: big poured slabs, oil and rust, worn by the straddle carriers ---
+	float4 c = TEX(ConcreteC, q, 2.0);
+	float2 n = NRM(ConcreteN, q, 2.0);
+	float old = smoothstep(0.45, 0.8, R.Value(q / 31) * 0.7 + R.Value(q / 7.3 + 3) * 0.3) * 0.7;
+	if (old > 0.01)
+	{
+		c = lerp(c, TEX(OldConcreteC, q, 1.5), old);
+		n = lerp(n, NRM(OldConcreteN, q, 1.5), old);
+	}
+	// A cool, pale grey, sun-bleached.
+	float grey = dot(c.rgb, float3(0.3, 0.59, 0.11));
+	colour = lerp(c.rgb, grey * float3(0.98, 1.0, 1.02), 0.7) * 1.05 * (0.9 + 0.2 * patch);
+	float fx = max(fwidth(q.x), 1e-3), fy = max(fwidth(q.y), 1e-3);
+	float joint = max(R.Line(frac(q.x / 6) * 6, 3, 0.02, fx), R.Line(frac(q.y / 6) * 6, 3, 0.02, fy));
+	colour *= 1 - 0.25 * joint;
+	// Small dark drips of oil and hydraulic fluid.
+	float stain = smoothstep(0.72, 0.86, R.Value(q / 1.4 + 11) * 0.65 + R.Value(q / 0.35) * 0.35);
+	colour *= 1 - 0.4 * stain;
+	// The container rows' faded yellow lines, every 13 m, in some yards.
+	float rows = smoothstep(0.5, 0.6, R.Value(q / 90 + 4.4));
+	float row = R.Line(frac(q.y / 13) * 13, 0.5, 0.05, fy) * rows * (0.3 + 0.35 * R.Value(q * float2(0.3, 1.7)));
+	colour = lerp(colour, float3(0.55, 0.43, 0.12), row);
+	Roughness = lerp(c.a, 0.45, stain * 0.5);
+	nxy = n * (1 - row);
 }
 else if (surface == 3)
 {

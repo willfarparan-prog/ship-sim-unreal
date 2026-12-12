@@ -57,6 +57,44 @@ bool RoadSet::Load(const unsigned char* data, size_t size)
 	return true;
 }
 
+bool PavedSet::Load(const unsigned char* data, size_t size)
+{
+	areas.clear();
+	x.clear();
+	z.clear();
+	index.clear();
+	if (size < 16 || std::memcmp(data, "PAV1", 4) != 0) return false;
+	int32_t numAreas = 0, numPoints = 0, numIndex = 0;
+	std::memcpy(&numAreas, data + 4, 4);
+	std::memcpy(&numPoints, data + 8, 4);
+	std::memcpy(&numIndex, data + 12, 4);
+	if (numAreas < 0 || numPoints < 0 || numIndex < 0 || numIndex % 3 != 0
+		|| size != 16 + static_cast<size_t>(numAreas) * 24 + static_cast<size_t>(numPoints) * 8 + static_cast<size_t>(numIndex) * 4) return false;
+	const unsigned char* at = data + 16;
+	areas.resize(numAreas);
+	for (Area& a : areas)
+	{
+		a.kind = at[0];
+		std::memcpy(&a.axis, at + 4, 4);
+		std::memcpy(&a.first, at + 8, 4);
+		std::memcpy(&a.count, at + 12, 4);
+		std::memcpy(&a.ringFirst, at + 16, 4);
+		std::memcpy(&a.ringCount, at + 20, 4);
+		at += 24;
+		if (a.kind > Pier || a.first < 0 || a.count < 0 || a.first + a.count > numIndex || a.ringFirst < 0 || a.ringCount < 0
+			|| a.ringFirst + a.ringCount > numPoints) return false;
+	}
+	x.resize(numPoints);
+	z.resize(numPoints);
+	index.resize(numIndex);
+	std::memcpy(x.data(), at, numPoints * 4);
+	std::memcpy(z.data(), at + numPoints * 4, numPoints * 4);
+	std::memcpy(index.data(), at + numPoints * 8, numIndex * 4);
+	for (int i : index)
+		if (i < 0 || i >= numPoints) return false;
+	return true;
+}
+
 namespace roads
 {
 namespace
@@ -158,6 +196,28 @@ Fit FitPoint(const World& world, bool bridge, bool causeway, double& x, double& 
 		return Fit::Shifted;
 	}
 	return causeway || -d < kOutShore ? Fit::Water : Fit::Far;
+}
+
+Fitted FitPaved(const PavedSet& paved, const World& world)
+{
+	Fitted f;
+	const size_t n = paved.x.size();
+	f.x.assign(paved.x.begin(), paved.x.end());
+	f.z.assign(paved.z.begin(), paved.z.end());
+	f.fit.assign(n, Fit::Far);
+	std::vector<uint8_t> pier(n, 0);
+	for (const PavedSet::Area& a : paved.areas)
+		if (a.kind == PavedSet::Pier)
+		{
+			for (int k = a.first; k < a.first + a.count; k++) pier[paved.index[k]] = 1;
+			for (int k = a.ringFirst; k < a.ringFirst + a.ringCount; k++) pier[k] = 1;
+		}
+	for (size_t i = 0; i < n; i++)
+	{
+		if (pier[i]) f.fit[i] = world.IsLand(f.x[i], f.z[i]) ? Fit::Land : Fit::Water;
+		else f.fit[i] = FitPoint(world, false, false, f.x[i], f.z[i]);
+	}
+	return f;
 }
 
 int Tier(const RoadSet::Road& road)
@@ -403,7 +463,8 @@ std::vector<RoadStrip> Strips(const RoadSet& set, const Fitted& fitted)
 	return strips;
 }
 
-std::vector<RoadMesh> Build(const RoadSet& set, const Fitted& fitted, const std::unordered_set<long long>* only, RoadStats* stats)
+std::vector<RoadMesh> Build(const RoadSet& set, const Fitted& fitted, const std::unordered_set<long long>* only, RoadStats* stats,
+	const PavedSet* paved, const Fitted* pavedFit)
 {
 	std::vector<RoadMesh> meshes;
 	std::unordered_map<long long, int> meshOf;
@@ -692,6 +753,103 @@ std::vector<RoadMesh> Build(const RoadSet& set, const Fitted& fitted, const std:
 			}
 		}
 	}
+	// The paved ground: lots and yards just over the land (under the roads' verges and
+	// sidewalks, the lots over the yards), what falls in the sea left out; piers'
+	// decks over the water, their edges and posts down into it.
+	if (paved && pavedFit && pavedFit->x.size() == paved->x.size())
+	{
+		constexpr double kWrapLot = 54;  // the lots' pattern repeats every 18 m across, 2.7 m along
+		const std::vector<double>& PX = pavedFit->x;
+		const std::vector<double>& PZ = pavedFit->z;
+		for (const PavedSet::Area& area : paved->areas)
+		{
+			if (area.count < 3 || area.ringCount < 1) continue;
+			const bool pier = area.kind == PavedSet::Pier;
+			const int tier = area.kind == PavedSet::Yard || pier ? 0 : 1;
+			const double ax = std::cos(area.axis), az = std::sin(area.axis);
+			// "Across" as the roads have it: (az, -ax) to the axis's (ax, az).
+			const double ox = paved->x[area.ringFirst], oz = paved->z[area.ringFirst];
+			const auto Wrap = [&](double v) { return v - kWrapLot * std::floor(v / kWrapLot); };
+			const double phaseA = Wrap(ox * ax + oz * az), phaseB = Wrap(ox * az - oz * ax);
+			const double surface = pier ? 3 : area.kind == PavedSet::Lot ? 5 : area.kind == PavedSet::ConcreteLot ? 6 : 7;
+			const double y = pier ? kPierDeck : kLand + (area.kind == PavedSet::Yard ? 0.04 : 0.06);
+			Sink sink{nullptr};
+			// Corners shared by the triangles in the same square: (mesh, point) to vertex.
+			std::unordered_map<long long, int> shared;
+			for (int k = area.first; k + 2 < area.first + area.count; k += 3)
+			{
+				const int c[3] = {paved->index[k], paved->index[k + 1], paved->index[k + 2]};
+				bool keep = true;
+				for (int v : c)
+				{
+					const Fit f = pavedFit->fit[v];
+					if (!pier && f != Fit::Land && f != Fit::Shifted) keep = false;
+				}
+				if (!keep) continue;
+				const double cx = (PX[c[0]] + PX[c[1]] + PX[c[2]]) / 3, cz = (PZ[c[0]] + PZ[c[1]] + PZ[c[2]]) / 3;
+				if (only && !only->count(SquareKey(SquareOf(cx), SquareOf(cz), tier))) continue;
+				sink.mesh = &meshAt(cx, cz, tier);
+				const long long meshNo = sink.mesh - meshes.data();
+				int v[3];
+				for (int i = 0; i < 3; i++)
+				{
+					const long long key = (meshNo << 32) | static_cast<unsigned>(c[i]);
+					if (const auto it = shared.find(key); it != shared.end())
+					{
+						v[i] = it->second;
+						continue;
+					}
+					const double dx = PX[c[i]] - ox, dz = PZ[c[i]] - oz;
+					v[i] = shared[key] = pier ? sink.Vertex(PX[c[i]], y, PZ[c[i]], 0, 1, 0, dx * ax + dz * az, dx * az - dz * ax, 0, 0, 0, surface, ax, az)
+								: sink.Vertex(PX[c[i]], y, PZ[c[i]], 0, 1, 0, 0, 0, phaseA, phaseB, 0, surface, ax, az);
+				}
+				sink.mesh->index.insert(sink.mesh->index.end(), {v[0], v[1], v[2]});
+			}
+			if (!pier) continue;
+			// The deck's edge, half a metre deep, and a post every 6 m round it.
+			const int rc = area.ringCount;
+			double ring = 0;
+			for (int i = 0; i < rc; i++)
+			{
+				const int j = (i + 1) % rc;
+				ring += PX[area.ringFirst + i] * PZ[area.ringFirst + j] - PX[area.ringFirst + j] * PZ[area.ringFirst + i];
+			}
+			const double sign = ring > 0 ? 1 : -1;  // > 0: the ring runs anticlockwise in (x, z), out is to its right
+			double run = 0;
+			for (int i = 0; i < rc; i++)
+			{
+				const int a = area.ringFirst + i, b = area.ringFirst + (i + 1) % rc;
+				const double ex = PX[b] - PX[a], ez = PZ[b] - PZ[a];
+				const double el = std::hypot(ex, ez);
+				if (el < 0.05) continue;
+				const double nx = ez / el * sign, nz = -ex / el * sign;
+				const double mx = (PX[a] + PX[b]) / 2, mz = (PZ[a] + PZ[b]) / 2;
+				if (only && !only->count(SquareKey(SquareOf(mx), SquareOf(mz), tier)))
+				{
+					run += el;
+					continue;
+				}
+				sink.mesh = &meshAt(mx, mz, tier);
+				const double face[4][3] = {{PX[a], y, PZ[a]}, {PX[b], y, PZ[b]}, {PX[b], y - 0.5, PZ[b]}, {PX[a], y - 0.5, PZ[a]}};
+				sink.Face(face, nx, 0, nz, 3);
+				for (double s = std::ceil(run / 6) * 6 - run; s < el; s += 6)
+				{
+					const double postX = PX[a] + ex / el * s - nx * 0.5, postZ = PZ[a] + ez / el * s - nz * 0.5;
+					const double r = 0.2;
+					const double q[4][2] = {{postX - r, postZ - r}, {postX + r, postZ - r}, {postX + r, postZ + r}, {postX - r, postZ + r}};
+					const double fn[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+					for (int k = 0; k < 4; k++)
+					{
+						const int k2 = (k + 1) % 4;
+						const double post[4][3] = {{q[k][0], y - 0.5, q[k][1]}, {q[k2][0], y - 0.5, q[k2][1]}, {q[k2][0], -4.0, q[k2][1]}, {q[k][0], -4.0, q[k][1]}};
+						sink.Face(post, fn[k][0], 0, fn[k][1], 3);
+					}
+				}
+				run += el;
+			}
+		}
+	}
+
 	// Drop the squares left empty.
 	meshes.erase(std::remove_if(meshes.begin(), meshes.end(), [&](const RoadMesh& m) { return m.index.empty() || (only && !only->count(m.key)); }), meshes.end());
 	for (const RoadMesh& m : meshes)

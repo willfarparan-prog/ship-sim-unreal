@@ -17,5 +17,5 @@ get florida https://download.geofabrik.de/north-america/us/florida-latest.osm.pb
 get bahamas https://download.geofabrik.de/central-america/bahamas-latest.osm.pbf
 [ -x .venv/bin/python ] || python3 -m venv .venv || exit 1
 # osmium reads the maps; Pillow and NumPy pack the road textures (Tools/textures/ground.py).
-.venv/bin/pip install -q osmium pillow numpy || exit 1
+.venv/bin/pip install -q osmium pillow numpy mapbox-earcut || exit 1
 ls -l osm

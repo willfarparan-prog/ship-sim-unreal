@@ -10,8 +10,9 @@ makes the boats' decks walkable and sets up the on-foot character: run
 Tools/walker/install.sh first; jason brings in your own character, made by
 Tools/walker/rig.py; beach brings in the sand's scans, downloaded by
 Tools/textures/fetch.sh, and makes the sand's material; roads brings in the
-road scans packed by Tools/textures/ground.py and makes the roads' material and
-the land's grass, M_Ground).
+road scans packed by Tools/textures/ground.py and makes the roads' material, the
+land's grass (M_Ground), the seawalls' (M_Seawall) and the pier's concrete
+(M_Built)).
 """
 import json
 import os
@@ -1077,6 +1078,70 @@ def ground_material():
     library.save_asset("/Game/Materials/M_Ground")
 
 
+def scan_inputs(material, names, x=-1300):
+    """The road scans named (Tools/textures/ground.py), colour and normal each, as
+    texture objects on the shared wrap sampler, for a Custom node."""
+    wrap = unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS
+    inputs, y = [], -600
+    for name in names:
+        for letter, kind in (("C", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR), ("N", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)):
+            texture = library.load_asset("/Game/Textures/Ground/T_%s_%s" % (name, letter))
+            if texture is None:
+                raise RuntimeError("no T_%s_%s: run Tools/textures/ground.py, then the roads step" % (name, letter))
+            expression = node(material, unreal.MaterialExpressionTextureObjectParameter, x, y, parameter_name=name + letter,
+                              texture=texture, sampler_type=kind)
+            expression.set_editor_property("sampler_source", wrap)
+            inputs.append((name + letter, expression))
+            y += 60
+    return inputs
+
+
+def seawall_material():
+    """The town's seawalls (Tools/unreal/seawall.hlsl, on the shore meshes where an
+    ordinary shore runs along a road)."""
+    code = open(os.path.join(PROJECT, "Tools", "unreal", "seawall.hlsl")).read()
+    material = new_material("M_Seawall")
+    material.set_editor_property("tangent_space_normal", False)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    inputs = scan_inputs(material, ("OldConcrete", "Concrete"))
+    inputs += [
+        ("VA", node(material, unreal.MaterialExpressionTextureCoordinate, -900, -100, coordinate_index=1)),
+        ("VD", node(material, unreal.MaterialExpressionTextureCoordinate, -900, -20, coordinate_index=2)),
+        ("VT", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 60, coordinate_index=3)),
+        ("VC", node(material, unreal.MaterialExpressionVertexColor, -900, 140)),
+        ("WorldPos", node(material, unreal.MaterialExpressionWorldPosition, -900, 220)),
+        ("NG", node(material, unreal.MaterialExpressionVertexNormalWS, -900, 280)),
+        ("PD", node(material, unreal.MaterialExpressionPixelDepth, -900, 340)),
+    ]
+    wall = custom(material, -500, 0, "Seawall", code, inputs, f3, [("N", f3), ("Roughness", f1)])
+    mel.connect_material_property(wall, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(wall, "N", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(wall, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Seawall")
+
+
+def built_material():
+    """Concrete things in vertex colours (Tools/unreal/built.hlsl): the docking
+    job's pier."""
+    code = open(os.path.join(PROJECT, "Tools", "unreal", "built.hlsl")).read()
+    material = new_material("M_Built")
+    material.set_editor_property("tangent_space_normal", False)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    inputs = scan_inputs(material, ("Concrete", "OldConcrete"))
+    inputs += [
+        ("VC", node(material, unreal.MaterialExpressionVertexColor, -900, 0)),
+        ("WorldPos", node(material, unreal.MaterialExpressionWorldPosition, -900, 80)),
+        ("NG", node(material, unreal.MaterialExpressionVertexNormalWS, -900, 140)),
+    ]
+    built = custom(material, -500, 0, "Built", code, inputs, f3, [("N", f3), ("Roughness", f1)])
+    mel.connect_material_property(built, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(built, "N", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(built, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_Built")
+
+
 # --- The level ---------------------------------------------------------------
 
 def level():
@@ -1173,6 +1238,8 @@ if "materials" in STEPS or "roads" in STEPS:
     road_textures()
     road_material()
     ground_material()
+    seawall_material()
+    built_material()
 if "walker" in STEPS:
     walker()
 if "jason" in STEPS:

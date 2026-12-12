@@ -62,7 +62,28 @@ void AShipWorld::Build()
 		}
 		return false;
 	};
-	int32 Cleared = 0;
+	// Is (X, Z) within R of a road on land?
+	const auto NearRoad = [&](double X, double Z, double R) {
+		const int64 CA = FMath::FloorToInt64(X / kStripCell), CB = FMath::FloorToInt64(Z / kStripCell);
+		const int64 Reach = FMath::CeilToInt64(R / kStripCell);
+		for (int64 A = CA - Reach; A <= CA + Reach; A++)
+			for (int64 B = CB - Reach; B <= CB + Reach; B++)
+				if (const TArray<int32>* Near = StripGrid.Find(CellKey(A, B)))
+					for (int32 I : *Near)
+					{
+						const ss::RoadStrip& S = Strips[I];
+						const double DX = S.bx - S.ax, DZ = S.bz - S.az;
+						const double L2 = DX * DX + DZ * DZ;
+						const double T = L2 > 0 ? FMath::Clamp(((X - S.ax) * DX + (Z - S.az) * DZ) / L2, 0.0, 1.0) : 0;
+						if (FMath::Square(X - S.ax - DX * T) + FMath::Square(Z - S.az - DZ * T) < FMath::Square(S.half + R)) return true;
+					}
+		return false;
+	};
+	// Seawalls: the town's shores are concrete bulkheads, not sand. (The scans are
+	// licensed and may be missing: then the shore stays as it was.)
+	UMaterialInterface* WallMaterial = LoadObject<UTexture>(nullptr, TEXT("/Game/Textures/Ground/T_OldConcrete_C.T_OldConcrete_C"))
+		? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Seawall.M_Seawall")) : nullptr;
+	int32 Cleared = 0, Walled = 0, ShorePoints = 0;
 
 	TArray<uint8> Bytes;
 	if (!ShipData::LoadBytes(TEXT("land.bin"), Bytes)) return;
@@ -96,7 +117,32 @@ void AShipWorld::Build()
 			At += static_cast<int64>(NumVerts) * 16 + static_cast<int64>(NumIndices) * 4;
 			// (The beach material, or the land's if it has not been made.)
 			UMaterialInterface* Sand = BeachMaterial();
-			BuildShore(World.coast[M / 2], Sand ? Sand : Material, Land);
+			const ss::CoastPoly& Poly = World.coast[M / 2];
+			TArray<uint8> Wall;
+			Wall.SetNumZeroed(static_cast<int32>(Poly.pts.size() / 2));
+			// An edge of an ordinary shore is walled where most of it runs within
+			// 300 m of a road, sampled every 20 m: in town (with its waterfront parks),
+			// not along the mangroves and nature parks.
+			if (WallMaterial)
+				for (int32 I = 0; I < Wall.Num(); I++)
+				{
+					const int32 J = (I + 1) % Wall.Num();
+					const bool bBeachy = (I < static_cast<int32>(Poly.beach.size()) && Poly.beach[I] > 0.05f)
+						|| (J < static_cast<int32>(Poly.beach.size()) && Poly.beach[J] > 0.05f);
+					if (bBeachy) continue;
+					const double AX = Poly.pts[2 * I], AZ = Poly.pts[2 * I + 1], BX = Poly.pts[2 * J], BZ = Poly.pts[2 * J + 1];
+					const int32 Samples = FMath::Clamp(FMath::CeilToInt32(FMath::Sqrt(FMath::Square(BX - AX) + FMath::Square(BZ - AZ)) / 20), 1, 400);
+					int32 Near = 0;
+					for (int32 K = 0; K <= Samples; K++)
+					{
+						const double T = static_cast<double>(K) / Samples;
+						Near += NearRoad(FMath::Lerp(AX, BX, T), FMath::Lerp(AZ, BZ, T), 300);
+					}
+					Wall[I] = Near >= 0.6 * (Samples + 1);
+					Walled += Wall[I];
+				}
+			ShorePoints += Wall.Num();
+			BuildShore(Poly, Sand ? Sand : Material, Land, Wall, WallMaterial);
 			continue;
 		}
 		TArray<float> Pos;
@@ -177,6 +223,7 @@ void AShipWorld::Build()
 		IsBuilding.Add(NumVerts > 0 && NumVerts % 24 == 0 && NumIndices == NumVerts / 24 * 36);
 	}
 	if (Cleared) UE_LOG(LogTemp, Display, TEXT("SHIPSIM roads: %d of the city's boxes stood on a road and are left out"), Cleared);
+	if (Walled) UE_LOG(LogTemp, Display, TEXT("SHIPSIM shore: %d of %d edges of the coastline walled"), Walled, ShorePoints);
 	// Only the last run of box meshes is the city: a piece of land can't be mistaken for it.
 	bool bCity = true;
 	for (int32 I = IsBuilding.Num() - 1; I >= 0; I--)
@@ -196,7 +243,8 @@ void AShipWorld::Build()
 // coast (in whole 64s, then the rest: wrapped at 4000 m, a multiple of every
 // pattern's repeat, and each edge has its own vertices so the wrap falls
 // between edges), UV2 metres off the coastline and how much a beach it is.
-void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material, const FLinearColor& Land)
+void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material, const FLinearColor& Land, const TArray<uint8>& Wall,
+	UMaterialInterface* WallMaterial)
 {
 	const int32 N = static_cast<int32>(P.pts.size() / 2);
 	if (N < 3 || P.beach.size() != static_cast<size_t>(N)) return;
@@ -212,6 +260,7 @@ void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material
 	TArray<double> RowD;           // metres off the coastline, before the corner's stretch
 	TArray<double> OutX, OutZ, Wt; // the way out to sea; how much a beach
 	TArray<double> Along;          // metres along the coastline to this point
+	TArray<double> MiterAt;        // the corner's stretch
 	Pos.Reserve(N * R);
 	double Run = 0;
 	for (int32 I = 0; I < N; I++)
@@ -248,6 +297,7 @@ void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material
 		const double Miter = 1 / FMath::Max(NX * BX + NZ * BZ, 0.5);
 		const double W = FMath::Clamp(static_cast<double>(P.beach[I]), 0.0, 1.0);
 		Wt.Add(W);
+		MiterAt.Add(Miter);
 		for (int32 K = 0; K < R; K++)
 		{
 			const ss::surf::ShoreRow& Row = Rows[K];
@@ -296,11 +346,16 @@ void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material
 	TArray<FVector> Verts, Norms;
 	TArray<FLinearColor> Cols;
 	TArray<FVector2D> UV0, UV1, UV2, UV3;
-	TArray<int32> Index;
+	TArray<int32> Index, WallIndex;
 	for (int32 I = 0; I < N; I++)
 	{
 		if (!Edge(I)) continue;
 		const int32 J = (I + 1) % N;
+		// A seawall: the ordinary shore's 8 m of sand down to the water stood up
+		// nearly on end (the land's edge stays where it was), on this edge's own
+		// vertices, its normals its own.
+		const bool bWalled = WallMaterial && Wall.IsValidIndex(I) && Wall[I] && Wt[I] <= 0.05 && Wt[J] <= 0.05;
+		TArray<int32>& Into = bWalled ? WallIndex : Index;
 		const double Start = FMath::Fmod(Along[I], 4000.0);
 		const double Length = (J == 0 ? Run : Along[J]) - Along[I];
 		// Along the shore: the way the edge runs, square to the way out.
@@ -319,12 +374,14 @@ void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material
 			}
 			for (int32 K = 0; K < R; K++)
 			{
-				Verts.Add(Pos[V * R + K]);
+				const double D = RowD[V * R + K];
+				const double Back = bWalled && Rows[K].plainD > 0 && Rows[K].plainD <= 8.5 ? 0.9 * D : 0;
+				Verts.Add(Pos[V * R + K] - ShipData::ToUE(OutX[V] * Back * MiterAt[V], 0, OutZ[V] * Back * MiterAt[V]));
 				Norms.Add(Normals[V * R + K]);
 				Cols.Add(Colors[V * R + K]);
 				UV0.Add(FVector2D(OutX[V], OutZ[V]));
 				UV1.Add(FVector2D(Whole, A - 64 * Whole));
-				UV2.Add(FVector2D(RowD[V * R + K], Wt[V]));
+				UV2.Add(FVector2D(D - Back, Wt[V]));
 				UV3.Add(FVector2D(TX, TZ));
 			}
 		}
@@ -335,8 +392,18 @@ void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material
 			{
 				const FVector Nn = FVector::CrossProduct(Verts[T[1]] - Verts[T[2]], Verts[T[0]] - Verts[T[2]]);
 				if (Nn.Z < 0) Swap(T[1], T[2]);
-				Index.Append({T[0], T[1], T[2]});
+				Into.Append({T[0], T[1], T[2]});
 			}
+		}
+		if (bWalled)
+		{
+			for (int32 V = Base; V < Base + 2 * R; V++) Norms[V] = FVector::ZeroVector;
+			for (int32 T = Into.Num() - 6 * (R - 1); T < Into.Num(); T += 3)
+			{
+				const FVector Nn = FVector::CrossProduct(Verts[Into[T + 1]] - Verts[Into[T + 2]], Verts[Into[T]] - Verts[Into[T + 2]]);
+				for (int32 K = 0; K < 3; K++) Norms[Into[T + K]] += Nn;
+			}
+			for (int32 V = Base; V < Base + 2 * R; V++) Norms[V] = Norms[V].GetSafeNormal(1e-8, FVector::UpVector);
 		}
 	}
 
@@ -345,8 +412,43 @@ void AShipWorld::BuildShore(const ss::CoastPoly& P, UMaterialInterface* Material
 	Part->SetRelativeLocation(ShipData::ToUE(CX, 0, CZ));
 	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Part->RegisterComponent();
-	Part->CreateMeshSection_LinearColor(0, Verts, Index, Norms, UV0, UV1, UV2, UV3, Cols, TArray<FProcMeshTangent>(), false, false);
-	if (Material) Part->SetMaterial(0, Material);
+	// Each section with only the vertices its triangles use.
+	const auto Section = [&](int32 Slot, const TArray<int32>& Tris, UMaterialInterface* Mat) {
+		if (Tris.IsEmpty()) return;
+		TArray<int32> Remap, SIndex;
+		Remap.Init(-1, Verts.Num());
+		TArray<FVector> SV, SN;
+		TArray<FLinearColor> SC;
+		TArray<FVector2D> S0, S1, S2, S3;
+		SIndex.Reserve(Tris.Num());
+		for (int32 V : Tris)
+		{
+			if (Remap[V] < 0)
+			{
+				Remap[V] = SV.Num();
+				SV.Add(Verts[V]);
+				SN.Add(Norms[V]);
+				SC.Add(Cols[V]);
+				S0.Add(UV0[V]);
+				S1.Add(UV1[V]);
+				S2.Add(UV2[V]);
+				S3.Add(UV3[V]);
+			}
+			SIndex.Add(Remap[V]);
+		}
+		Part->CreateMeshSection_LinearColor(Slot, SV, SIndex, SN, S0, S1, S2, S3, SC, TArray<FProcMeshTangent>(), false, false);
+		if (Mat) Part->SetMaterial(Slot, Mat);
+	};
+	if (WallIndex.IsEmpty())
+	{
+		Part->CreateMeshSection_LinearColor(0, Verts, Index, Norms, UV0, UV1, UV2, UV3, Cols, TArray<FProcMeshTangent>(), false, false);
+		if (Material) Part->SetMaterial(0, Material);
+	}
+	else
+	{
+		Section(0, Index, Material);
+		Section(1, WallIndex, WallMaterial);
+	}
 	Parts.Add(Part);
 	IsBuilding.Add(false);
 }
@@ -361,6 +463,8 @@ void AShipWorld::LoadRoads(std::vector<ss::RoadStrip>& Strips)
 	RoadAt = FVector2D(1e12, 1e12);
 	Roads.reset();
 	RoadFit.reset();
+	Paved.reset();
+	PavedFit.reset();
 
 	// Testing: -ShipNoRoads leaves them out (to measure what they cost).
 	if (FParse::Param(FCommandLine::Get(), TEXT("ShipNoRoads"))) return;
@@ -371,13 +475,19 @@ void AShipWorld::LoadRoads(std::vector<ss::RoadStrip>& Strips)
 	RoadFit = std::make_shared<ss::roads::Fitted>(ss::roads::FitAll(*Set, ShipData::World()));
 	Strips = ss::roads::Strips(*Set, *RoadFit);
 	Roads = Set;
+	auto Ground = std::make_shared<ss::PavedSet>();
+	if (ShipData::LoadBytes(TEXT("paved.bin"), Bytes) && Ground->Load(Bytes.GetData(), Bytes.Num()))
+	{
+		PavedFit = std::make_shared<ss::roads::Fitted>(ss::roads::FitPaved(*Ground, ShipData::World()));
+		Paved = Ground;
+	}
 	// The scans are licensed and not in git (README, Roads): without them M_Road
 	// can't compile, so the roads are drawn in M_Land's flat grey instead.
 	if (LoadObject<UTexture>(nullptr, TEXT("/Game/Textures/Ground/T_AspMain_C.T_AspMain_C")))
 		RoadMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Road.M_Road"));
 	if (!RoadMaterial) RoadMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Land.M_Land"));
-	UE_LOG(LogTemp, Display, TEXT("SHIPSIM roads: %d roads, %d points fitted to the coast in %.0f ms"), static_cast<int32>(Set->roads.size()),
-		static_cast<int32>(Set->x.size()), 1000 * (FPlatformTime::Seconds() - Start));
+	UE_LOG(LogTemp, Display, TEXT("SHIPSIM roads: %d roads, %d points, %d paved areas fitted to the coast in %.0f ms"), static_cast<int32>(Set->roads.size()),
+		static_cast<int32>(Set->x.size()), Paved ? static_cast<int32>(Paved->areas.size()) : 0, 1000 * (FPlatformTime::Seconds() - Start));
 }
 
 void AShipWorld::Tick(float DeltaSeconds)
@@ -426,7 +536,7 @@ void AShipWorld::UpdateRoads(const FVector& Camera)
 	// A few squares a frame, nearest first.
 	std::unordered_set<long long> Now;
 	for (int32 I = 0; I < 4 && !RoadPending.IsEmpty(); I++) Now.insert(RoadPending.Pop(EAllowShrinking::No));
-	const std::vector<ss::RoadMesh> Meshes = ss::roads::Build(*Roads, *RoadFit, &Now);
+	const std::vector<ss::RoadMesh> Meshes = ss::roads::Build(*Roads, *RoadFit, &Now, nullptr, Paved.get(), PavedFit.get());
 	for (const ss::RoadMesh& Mesh : Meshes)
 	{
 		RoadParts.Add(Mesh.key, MakeRoadPart(Mesh));

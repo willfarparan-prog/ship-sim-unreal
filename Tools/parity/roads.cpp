@@ -125,6 +125,15 @@ int main(int argc, char** argv)
 	}
 	std::printf("roads.bin: %zu roads, %zu points, %.1f MB\n", set.roads.size(), set.x.size(), rb.size() / 1e6);
 
+	const std::string pb = ReadFile(data + "paved.bin");
+	PavedSet paved;
+	if (!paved.Load(reinterpret_cast<const unsigned char*>(pb.data()), pb.size()))
+	{
+		std::printf("FAIL: paved.bin missing or unreadable (Tools/roads/paved.py)\n");
+		return 1;
+	}
+	std::printf("paved.bin: %zu areas, %zu triangles, %.1f MB\n", paved.areas.size(), paved.index.size() / 3, pb.size() / 1e6);
+
 	const auto since = [](std::chrono::steady_clock::time_point t) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); };
 	auto t0 = std::chrono::steady_clock::now();
 	const roads::Fitted fitted = roads::FitAll(set, world);
@@ -134,8 +143,28 @@ int main(int argc, char** argv)
 	const double msStrips = since(t0);
 	t0 = std::chrono::steady_clock::now();
 	RoadStats st;
-	const std::vector<RoadMesh> meshes = roads::Build(set, fitted, nullptr, &st);
+	const roads::Fitted pavedFit = roads::FitPaved(paved, world);
+	const double msPavedFit = since(t0);
+	t0 = std::chrono::steady_clock::now();
+	const std::vector<RoadMesh> meshes = roads::Build(set, fitted, nullptr, &st, &paved, &pavedFit);
 	const double ms = since(t0);
+	{
+		size_t kept[4] = {0, 0, 0, 0}, all[4] = {0, 0, 0, 0};
+		for (const PavedSet::Area& a : paved.areas)
+			for (int k = a.first; k + 2 < a.first + a.count; k += 3)
+			{
+				all[a.kind]++;
+				bool on = true;
+				for (int i = 0; i < 3; i++)
+				{
+					const roads::Fit f = pavedFit.fit[paved.index[k + i]];
+					on = on && (a.kind == PavedSet::Pier || f == roads::Fit::Land || f == roads::Fit::Shifted);
+				}
+				kept[a.kind] += on;
+			}
+		std::printf("paved fitted in %.0f ms; triangles kept: lots %zu of %zu, concrete lots %zu of %zu, yards %zu of %zu, piers %zu of %zu\n", msPavedFit,
+			kept[0], all[0], kept[1], all[1], kept[2], all[2], kept[3], all[3]);
+	}
 	std::printf("fitted in %.0f ms, strips in %.0f ms; every square built in %.0f ms: %d meshes (%zu far-seen), %d vertices, %d triangles\n", msFit, msStrips, ms, st.meshes,
 		static_cast<size_t>(std::count_if(meshes.begin(), meshes.end(), [](const RoadMesh& m) { return m.tier == 0; })), st.vertices, st.triangles);
 	std::printf("%.0f km of road: %.0f on land, %.0f moved inland, %.0f on embankments, %.0f bridges, %.0f left out (%.1f%%)\n", st.km, st.kmLand,
@@ -155,7 +184,7 @@ int main(int argc, char** argv)
 		for (int v : m.index)
 			if (v < 0 || v >= m.Vertices()) bad++;
 		for (size_t i = 1; i < m.uv0.size(); i += 2)
-			if (m.uv0[i] < -0.01f || m.uv0[i] > 540) bad++;
+			if ((m.uv0[i] < -0.01f && m.uv2[i] != 3) || std::abs(m.uv0[i]) > 540) bad++;  // (a pier's deck: across it either way)
 		if (m.uv1.size() != m.uv0.size() || m.uv2.size() != m.uv0.size() || m.uv3.size() != m.uv0.size() || m.normal.size() != m.pos.size()) bad++;
 	}
 	std::printf("largest square: %zu vertices; %zu stretches of road on land for the city\n", biggest, strips.size());
@@ -173,7 +202,7 @@ int main(int argc, char** argv)
 		const std::unordered_set<long long> keys = roads::Around(x, z, radius);
 		t0 = std::chrono::steady_clock::now();
 		RoadStats near;
-		const std::vector<RoadMesh> part = roads::Build(set, fitted, &keys, &near);
+		const std::vector<RoadMesh> part = roads::Build(set, fitted, &keys, &near, &paved, &pavedFit);
 		const double msPart = since(t0);
 		int mismatched = 0;
 		for (const RoadMesh& m : part)
