@@ -2,7 +2,7 @@
 
   python3 Tools/frickie/build.py [path/to/yacht.zip]
 
-Reads the model (default ~/Desktop/frickies-yacht/source/yacht.zip), swaps its
+Reads the model (default $SHIPSIM_ASSETS/Boats/frickies-yacht/source/yacht.zip), swaps its
 flat bottom plate for a real one (keel, bulbous bow, skeg, bilge keels, twin
 screws and rudders, fin stabilisers, bow thruster tunnels, bottom paint), and
 writes
@@ -34,7 +34,7 @@ import fbx
 
 PROJECT = os.path.dirname(os.path.dirname(HERE))
 WORK = os.path.join(PROJECT, "Saved", "Frickie")
-ZIP = os.path.expanduser("~/Desktop/frickies-yacht/source/yacht.zip")
+ZIP = os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Boats", "frickies-yacht", "source", "yacht.zip")
 
 ID = "frickie"
 DRAUGHT = 3.9              # keel baseline below the waterline

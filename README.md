@@ -1,6 +1,9 @@
 # Ship Sim (Unreal)
 
-The Unreal Engine 5.8 port of the browser simulator in `~/Desktop/ship-sim`.
+The Unreal Engine 5.8 port of the browser simulator in `~/Desktop/Ship Sim/Browser Game`.
+Every outside source (models, textures, plants, sounds) lives in
+`~/Desktop/Ship Sim/Assets` (or `SHIPSIM_ASSETS`); `~/Desktop/Ship Sim/SOURCES.md` lists
+them all and says which tool reads each.
 Miami to the Bahamas at true scale, five boats, and AI traffic that keeps the
 Rules of the Road.
 
@@ -145,7 +148,7 @@ used when it exists):
 fits the mannequin's joints to it, weights the skin by distance and smooths it
 over the surface. `Saved/Walker/rig-front.png` and `rig-side.png` show the
 result. It expects one person standing in an A or T pose, facing +Z in glTF.
-Jason (`~/Desktop/jason-duval-gta-vi`) is a GTA VI likeness, so like Frickie's
+Jason (`Assets/Characters/jason-duval-gta-vi`) is a GTA VI likeness, so like Frickie's
 yacht he is for private play only; `.gitignore` keeps `Content/Characters`
 (him and Epic's mannequin) out of the repository.
 
@@ -157,7 +160,7 @@ helm on the flybridge using the superyacht's consoles. Press 5 until you are
 aboard, or start with `-ShipBoat=6`.
 
 `Tools/frickie/build.py` (needs numpy) reads
-`~/Desktop/frickies-yacht/source/yacht.zip` and writes the model to
+`Assets/Boats/frickies-yacht/source/yacht.zip` and writes the model to
 `Saved/Frickie` and her numbers to `Content/Data/Extra/frickie.json`. Then
 import the model:
 
@@ -480,7 +483,7 @@ across the swale. The islands' open land (`M_Ground`, `Tools/unreal/ground.hlsl`
 keeps its colours but takes the grain of the grass scans.
 
 **The scans.** They are licensed Megascans, so they are not in git. To set them
-up, put the downloaded folders in `~/Desktop/Textures` (or give the folder as
+up, put the downloaded folders in `Assets/Textures` (or give the folder as
 the argument), then
 
     Tools/roads/.venv/bin/python Tools/textures/ground.py

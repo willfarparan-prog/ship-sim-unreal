@@ -34,7 +34,7 @@ import numpy as np  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.normpath(os.path.join(HERE, "..", ".."))
 WORK = os.path.join(PROJECT, "Saved", "Walker")
-DEFAULT = os.path.expanduser("~/Desktop/jason-duval-gta-vi/source/Jason Duval.glb")
+DEFAULT = os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Characters", "jason-duval-gta-vi", "source", "Jason Duval.glb")
 MANNY_HEIGHT = 180.0  # cm, the mannequin's
 
 # --- glTF in ------------------------------------------------------------------

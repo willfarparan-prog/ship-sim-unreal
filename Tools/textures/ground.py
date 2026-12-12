@@ -4,7 +4,7 @@ git), for Tools/unreal/setup.py's "roads" step to import:
     Tools/roads/.venv/bin/python -I Tools/textures/ground.py [folder of scans]
 
 The scans are your own downloads (Fab / Quixel Megascans, under their licence:
-they stay out of git), by default from ~/Desktop/Textures. Each surface becomes
+they stay out of git), by default from $SHIPSIM_ASSETS/Textures. Each surface becomes
 two 1024 x 1024 PNGs:
     T_<name>_C  colour (the scan's base colour, with half its AO) and roughness in alpha
     T_<name>_N  normal, DirectX (the scans are OpenGL: green flipped)
@@ -46,7 +46,7 @@ def load(folder, part, mode):
 
 
 def main():
-    source = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Desktop/Textures")
+    source = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Textures")
     os.makedirs(OUT, exist_ok=True)
     for name, (prefix, what, metres) in SURFACES.items():
         folders = sorted(f for f in glob.glob(os.path.join(source, prefix + "*")) if os.path.isdir(f))

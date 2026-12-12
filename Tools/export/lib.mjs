@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PROJECT = path.resolve(HERE, '..', '..');
-export const SHIPSIM = process.env.SHIPSIM_DIR ?? path.join(process.env.HOME, 'Desktop', 'ship-sim');
+export const SHIPSIM = process.env.SHIPSIM_DIR ?? path.join(process.env.HOME, 'Desktop', 'Ship Sim', 'Browser Game');
 export const DATA = path.join(PROJECT, 'Content', 'Data');
 
 const ctx2d = new Proxy(function () {}, {
