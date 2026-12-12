@@ -487,7 +487,14 @@ are Poly Haven's full scans (1-2 million triangles a tree) drawn with Nanite,
 which keeps the leaves' area as it simplifies them far off. Both masters,
 `M_PlantSway` (cut-out leaves that sway in the wind, more the higher up) and
 `M_PlantSolid` (trunks and branches), light the leaves through from behind.
-Testing: `-ShipPlants=0` plants nothing.
+Plants cast shadows and sway only near the camera, as the Graphics page's
+"Tree shadows and sway" says. Shadows go by 500 m tile: every tile with any
+part that near keeps them, so nothing that near loses its shadow. Sway stops
+per plant (Unreal's `WorldPositionOffsetDisableDistance`). On the M5 the trees
+drawn into every shadow cascade were the biggest single shadow cost; turn it
+up on a faster machine.
+Testing: `-ShipPlants=0` plants nothing; `-ShipPlantDetail=<m>` sets the
+distance (0 = everywhere) over the setting.
 
 The models are left out of git (`Content/Plants`): the setup script's `plants`
 step brings them in.

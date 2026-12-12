@@ -16,6 +16,7 @@ constexpr double kTile = 500;     // metres a side
 constexpr double kRadius = 3300;  // tiles whose centre is this near the camera are planted
 constexpr double kDrop = 3900;    // and cleared beyond this
 constexpr int32 kBusy = 6;        // tiles being worked out at once
+constexpr int32 kSquares = 4;     // each tile's plants split kSquares x kSquares, for shadows by distance
 
 // The models, and how far off each is still drawn (m).
 enum EKind : uint8 { Coconut, Date, Tree1, Tree2, Tree3, Bush1, Bush2, Bush3, Bush4, KindCount };
@@ -248,6 +249,8 @@ void AShipPlants::BeginPlay()
 	int32 On = 1;
 	FParse::Value(FCommandLine::Get(), TEXT("ShipPlants="), On);
 	bOn = On != 0;
+	// Testing: -ShipPlantDetail=<m> overrides the graphics setting (0: everywhere).
+	FParse::Value(FCommandLine::Get(), TEXT("ShipPlantDetail="), DetailOverride);
 	Place = MakeShared<FPlace, ESPMode::ThreadSafe>();
 	FPlace& P = *Place;
 	P.World = &ShipData::World();
@@ -291,6 +294,25 @@ void AShipPlants::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
+bool AShipPlants::WantShadow(const FPart& Part, double X, double Z) const
+{
+	if (DetailDistance <= 0) return true;
+	// The nearest point of the square to the camera.
+	const double DX = FMath::Max(FMath::Max(Part.X0 - X, X - Part.X1), 0.0);
+	const double DZ = FMath::Max(FMath::Max(Part.Z0 - Z, Z - Part.Z1), 0.0);
+	return DX * DX + DZ * DZ <= DetailDistance * DetailDistance;
+}
+
+void AShipPlants::SetDetailDistance(double Metres)
+{
+	if (DetailOverride >= 0) Metres = DetailOverride;
+	if (Metres == DetailDistance) return;
+	DetailDistance = Metres;
+	const int32 Sway = DetailDistance > 0 ? static_cast<int32>(DetailDistance * 100) : 0;
+	for (UInstancedStaticMeshComponent* Part : Parts) Part->SetWorldPositionOffsetDisableDistance(Sway);
+	// Shadows follow at the next Show.
+}
+
 void AShipPlants::Show(double CameraX, double CameraZ)
 {
 	if (!bOn || !Place) return;
@@ -308,10 +330,14 @@ void AShipPlants::Show(double CameraX, double CameraZ)
 		TArray<FPlant> Plants = It.Value().Get();
 		It.RemoveCurrent();
 		if (Far(Tile) > kDrop) continue;
+		// By model and by square of the tile, so shadows can stop square by square.
 		TArray<TArray<FTransform>> ByKind;
-		ByKind.SetNum(KindCount);
+		ByKind.SetNum(KindCount * kSquares * kSquares);
+		const double Square = kTile / kSquares;
 		for (const FPlant& P : Plants)
 		{
+			const int32 SX = FMath::Clamp(FMath::FloorToInt32((P.X + kTile / 2) / Square), 0, kSquares - 1);
+			const int32 SZ = FMath::Clamp(FMath::FloorToInt32((P.Z + kTile / 2) / Square), 0, kSquares - 1);
 			const double Lean = FMath::Sqrt(P.LeanX * P.LeanX + P.LeanZ * P.LeanZ);
 			FQuat Q(FVector::UpVector, P.Yaw);
 			if (Lean > 1e-4)
@@ -319,12 +345,19 @@ void AShipPlants::Show(double CameraX, double CameraZ)
 				const FVector Toward = ShipData::ToUE(P.LeanX / Lean, 0, P.LeanZ / Lean).GetSafeNormal();
 				Q = FQuat(FVector::CrossProduct(FVector::UpVector, Toward).GetSafeNormal(), Lean) * Q;
 			}
-			ByKind[P.Kind].Add(FTransform(Q, ShipData::ToUE(P.X, P.Y, P.Z), FVector(P.Scale)));
+			ByKind[(P.Kind * kSquares + SZ) * kSquares + SX].Add(FTransform(Q, ShipData::ToUE(P.X, P.Y, P.Z), FVector(P.Scale)));
 		}
-		TArray<UInstancedStaticMeshComponent*>& Made = Tiles.FindOrAdd(Tile);
-		for (int32 K = 0; K < KindCount; K++)
+		TArray<FPart>& Made = Tiles.FindOrAdd(Tile);
+		for (int32 Index = 0; Index < ByKind.Num(); Index++)
 		{
-			if (ByKind[K].IsEmpty() || !Meshes[K]) continue;
+			const int32 K = Index / (kSquares * kSquares), SZ = Index / kSquares % kSquares, SX = Index % kSquares;
+			if (ByKind[Index].IsEmpty() || !Meshes[K]) continue;
+			FPart Piece;
+			Piece.X0 = Tile.X * kTile + SX * Square;
+			Piece.Z0 = Tile.Y * kTile + SZ * Square;
+			Piece.X1 = Piece.X0 + Square;
+			Piece.Z1 = Piece.Z0 + Square;
+			Piece.bShadow = WantShadow(Piece, CameraX, CameraZ);
 			// Nanite draws its own detail; the palms want the hierarchy's culling.
 			UInstancedStaticMeshComponent* Part = Meshes[K]->IsNaniteEnabled()
 				? NewObject<UInstancedStaticMeshComponent>(this, NAME_None, RF_Transient)
@@ -336,21 +369,35 @@ void AShipPlants::Show(double CameraX, double CameraZ)
 			Part->SetCanEverAffectNavigation(false);
 			Part->bAffectDistanceFieldLighting = false;
 			Part->SetCullDistances(0, static_cast<int32>(Kinds[K].Cull * 100));
+			Part->SetCastShadow(Piece.bShadow);
+			Part->SetWorldPositionOffsetDisableDistance(DetailDistance > 0 ? static_cast<int32>(DetailDistance * 100) : 0);
 			Part->RegisterComponent();
-			Part->AddInstances(ByKind[K], false, false, false);
-			Made.Add(Part);
+			Part->AddInstances(ByKind[Index], false, false, false);
+			Piece.Mesh = Part;
+			Made.Add(Piece);
 			Parts.Add(Part);
 		}
 	}
+
+	// Shadows on for the squares near the camera, off for the rest. (Changing it
+	// rebuilds a part's render state, so it is only done when a square crosses.)
+	for (TPair<FIntPoint, TArray<FPart>>& Tile : Tiles)
+		for (FPart& Part : Tile.Value)
+		{
+			const bool bWant = WantShadow(Part, CameraX, CameraZ);
+			if (bWant == Part.bShadow) continue;
+			Part.bShadow = bWant;
+			Part.Mesh->SetCastShadow(bWant);
+		}
 
 	// Tiles gone far behind: cleared.
 	for (auto It = Tiles.CreateIterator(); It; ++It)
 	{
 		if (Far(It.Key()) <= kDrop) continue;
-		for (UInstancedStaticMeshComponent* Part : It.Value())
+		for (const FPart& Part : It.Value())
 		{
-			Parts.Remove(Part);
-			Part->DestroyComponent();
+			Parts.RemoveSingleSwap(Part.Mesh);
+			Part.Mesh->DestroyComponent();
 		}
 		It.RemoveCurrent();
 	}
