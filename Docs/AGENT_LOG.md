@@ -113,3 +113,9 @@ An Unreal Insights trace of the same run is in
 | One shared "upload a Picture to a texture" helper for cockpit, console and map (three copies of the same code) | tidier, no speed change | Low; a refactor-only commit | Your OK |
 | Go-fast: `handling.sh` still capsizes her (roll 180) at every step size in its rough-sea run; physics, not numerics | handling realism | Tuning; the Phase 2 hydro work | Part of Phase 2 A |
 | Tuning constants in `Vessel.cpp`/`Hydro.cpp`/`ShipSession.cpp` (live range 3 km, yaw gain, slam threshold, deadrise lift...) moved into data | data-driven per vessel | SimCore must stay engine-free for the parity checks, so JSON, not Data Assets (or a Data Asset that writes the JSON) | Your call |
+
+## Phase 2: audit and roadmap (branch `phase2/roadmap`)
+
+| # | Change | Why | Measured effect |
+|---|---|---|---|
+| 8 | `Docs/ROADMAP_AUDIT.md`: areas A-F, free plugins, milestones M1-M10, "do next", what's needed from you | Phase 2 brief | None (document only). Handling numbers in it are from `Tools/parity/handling.sh` on this branch, 12 Dec 2026: all stable; go-fast still capsizes in the rough run |
