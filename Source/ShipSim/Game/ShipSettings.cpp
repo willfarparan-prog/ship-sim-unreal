@@ -1,6 +1,7 @@
 #include "ShipSettings.h"
 
 #include "ShipGameMode.h"
+#include "ShipPlants.h"
 #include "ShipTraffic.h"
 #include "ShipWorld.h"
 
@@ -13,12 +14,12 @@ namespace
 	const TCHAR* kGraphics = TEXT("ShipSim.Graphics");
 	const TCHAR* kWeather = TEXT("ShipSim.Weather");
 
-	struct FPresetRows { const TCHAR* Name; int32 DrawKm; const TCHAR* Resolution; const TCHAR* Shadows; bool bWakeSim, bSpray, bBowWaves, bUnderwater, bBuildings; };
+	struct FPresetRows { const TCHAR* Name; int32 DrawKm; const TCHAR* Resolution; const TCHAR* Shadows; const TCHAR* Trees; bool bWakeSim, bSpray, bBowWaves, bUnderwater, bBuildings; };
 	const FPresetRows kPresets[] = {
-		{TEXT("low"), 4, TEXT("auto"), TEXT("off"), false, false, false, false, true},
-		{TEXT("medium"), 8, TEXT("auto"), TEXT("low"), true, true, true, true, true},
-		{TEXT("high"), 15, TEXT("auto"), TEXT("high"), true, true, true, true, true},
-		{TEXT("ultra"), 30, TEXT("100"), TEXT("high"), true, true, true, true, true},
+		{TEXT("low"), 4, TEXT("auto"), TEXT("off"), TEXT("near"), false, false, false, false, true},
+		{TEXT("medium"), 8, TEXT("auto"), TEXT("low"), TEXT("near"), true, true, true, true, true},
+		{TEXT("high"), 15, TEXT("auto"), TEXT("high"), TEXT("far"), true, true, true, true, true},
+		{TEXT("ultra"), 30, TEXT("100"), TEXT("high"), TEXT("all"), true, true, true, true, true},
 	};
 }
 
@@ -26,6 +27,14 @@ const TArray<FString>& FShipSettings::Presets() { static const TArray<FString> L
 const TArray<int32>& FShipSettings::DrawKms() { static const TArray<int32> L = {2, 4, 8, 15, 30}; return L; }
 const TArray<FString>& FShipSettings::Resolutions() { static const TArray<FString> L = {TEXT("auto"), TEXT("50"), TEXT("75"), TEXT("100")}; return L; }
 const TArray<FString>& FShipSettings::ShadowLevels() { static const TArray<FString> L = {TEXT("off"), TEXT("low"), TEXT("high")}; return L; }
+const TArray<FString>& FShipSettings::TreeLevels() { static const TArray<FString> L = {TEXT("near"), TEXT("far"), TEXT("all")}; return L; }
+
+double FShipSettings::TreeDistance(const FString& Level)
+{
+	// The scanned trees drawn into every shadow cascade cost the M5 about 1 ms
+	// of GPU; near the camera is where their shadows and sway show.
+	return Level == TEXT("all") ? 0 : Level == TEXT("far") ? 1500 : 300;
+}
 
 void FShipSettings::Load(bool bKeep)
 {
@@ -35,6 +44,8 @@ void FShipSettings::Load(bool bKeep)
 	GConfig->GetInt(kGraphics, TEXT("DrawKm"), DrawKm, GGameUserSettingsIni);
 	GConfig->GetString(kGraphics, TEXT("Resolution"), Resolution, GGameUserSettingsIni);
 	GConfig->GetString(kGraphics, TEXT("Shadows"), Shadows, GGameUserSettingsIni);
+	GConfig->GetString(kGraphics, TEXT("Trees"), Trees, GGameUserSettingsIni);
+	if (!TreeLevels().Contains(Trees)) Trees = TEXT("near");
 	GConfig->GetBool(kGraphics, TEXT("WakeSim"), bWakeSim, GGameUserSettingsIni);
 	GConfig->GetBool(kGraphics, TEXT("BowWaves"), bBowWaves, GGameUserSettingsIni);
 	GConfig->GetBool(kGraphics, TEXT("Spray"), bSpray, GGameUserSettingsIni);
@@ -51,6 +62,7 @@ void FShipSettings::Save() const
 	GConfig->SetInt(kGraphics, TEXT("DrawKm"), DrawKm, GGameUserSettingsIni);
 	GConfig->SetString(kGraphics, TEXT("Resolution"), *Resolution, GGameUserSettingsIni);
 	GConfig->SetString(kGraphics, TEXT("Shadows"), *Shadows, GGameUserSettingsIni);
+	GConfig->SetString(kGraphics, TEXT("Trees"), *Trees, GGameUserSettingsIni);
 	GConfig->SetBool(kGraphics, TEXT("WakeSim"), bWakeSim, GGameUserSettingsIni);
 	GConfig->SetBool(kGraphics, TEXT("BowWaves"), bBowWaves, GGameUserSettingsIni);
 	GConfig->SetBool(kGraphics, TEXT("Spray"), bSpray, GGameUserSettingsIni);
@@ -68,6 +80,7 @@ void FShipSettings::SetPreset(const FString& Name)
 			DrawKm = P.DrawKm;
 			Resolution = P.Resolution;
 			Shadows = P.Shadows;
+			Trees = P.Trees;
 			bWakeSim = P.bWakeSim;
 			bSpray = P.bSpray;
 			bBowWaves = P.bBowWaves;
@@ -80,7 +93,7 @@ void FShipSettings::SetPreset(const FString& Name)
 FString FShipSettings::Match() const
 {
 	for (const FPresetRows& P : kPresets)
-		if (DrawKm == P.DrawKm && Resolution == P.Resolution && Shadows == P.Shadows && bWakeSim == P.bWakeSim && bSpray == P.bSpray &&
+		if (DrawKm == P.DrawKm && Resolution == P.Resolution && Shadows == P.Shadows && Trees == P.Trees && bWakeSim == P.bWakeSim && bSpray == P.bSpray &&
 			bBowWaves == P.bBowWaves && bUnderwater == P.bUnderwater && bBuildings == P.bBuildings)
 			return P.Name;
 	return TEXT("custom");
@@ -103,6 +116,7 @@ void FShipSettings::Apply(AShipGameMode& Game) const
 	// What the game draws: land and buildings out to the draw distance, the traffic too.
 	for (TActorIterator<AShipWorld> It(World); It; ++It) It->SetLook(DrawKm * 1000.0, bBuildings);
 	if (Game.TrafficActor) Game.TrafficActor->DrawDistance = DrawKm * 1000.0;
+	if (Game.PlantsActor) Game.PlantsActor->SetDetailDistance(TreeDistance(Trees));
 	Game.Session.bWakeSim = bWakeSim;
 	Game.Session.bSpray = bSpray;
 	Game.Session.bBowWaves = bBowWaves;

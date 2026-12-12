@@ -546,6 +546,12 @@ void UShipMenu::DrawGraphics(AShipGameMode& Game, float X, float Y, float W)
 		Changed();
 	});
 	Labels.Reset();
+	for (const FString& T : FShipSettings::TreeLevels()) Labels.Add(T == TEXT("near") ? FString(TEXT("Near (300 m)")) : T == TEXT("far") ? FString(TEXT("Far (1.5 km)")) : FString(TEXT("All")));
+	Y = Row(X, Y, W, TEXT("Tree shadows and sway"), TEXT("How far off trees cast shadows and move in the wind"), Labels, FShipSettings::TreeLevels().IndexOfByKey(G.Trees), [&Game, Changed](int32 I) {
+		Game.Settings.Trees = FShipSettings::TreeLevels()[I];
+		Changed();
+	});
+	Labels.Reset();
 	for (int32 I = 0; I < ss::kDensityCount; I++) Labels.Add(Capital(UTF8_TO_TCHAR(ss::kDensityNames[I])));
 	Y = Row(X, Y, W, TEXT("AI traffic"), TEXT("Ships and boats keeping the Rules of the Road"), Labels, Game.Session.Density,
 		[&Game](int32 I) { Game.Session.SetDensity(I); });
@@ -571,7 +577,7 @@ void UShipMenu::DrawGraphics(AShipGameMode& Game, float X, float Y, float W)
 			Changed();
 		});
 	}
-	Paragraph(TEXT("Draw distance and resolution make the biggest difference on a laptop. Auto resolution draws 70% of the pixels and lets Unreal's upscaler fill in the rest."),
+	Paragraph(TEXT("Draw distance and resolution make the biggest difference on a laptop. Auto resolution draws 70% of the pixels and upscales."),
 		X, Y + 14 * S, 13 * S, W, Css(0xeef4f8, 0.6f));
 }
 

@@ -296,7 +296,9 @@ resolution and upscales, to go easy on a fanless MacBook Air. The pause menu's
 **Graphics** page sets it (`Game/ShipSettings`, kept in GameUserSettings.ini):
 Quality presets (low, medium, high, ultra) or custom, draw distance (2-30 km;
 farther land, buildings and traffic are not drawn), resolution (auto = 70%, or
-50/75/100%), shadows, AI traffic, sound volume, and switches for the wake
+50/75/100%), shadows, tree shadows and sway (near = within 300 m, the
+low and medium presets; far = 1.5 km, high; all, ultra), AI traffic, sound
+volume, and switches for the wake
 simulation, bow waves, spray, see-through water, buildings and the small
 chart.
 

@@ -15,12 +15,16 @@ struct FShipSettings
 	int32 DrawKm = 8;                   // 2, 4, 8, 15, 30
 	FString Resolution = TEXT("auto");  // auto, 50, 75, 100 (per cent)
 	FString Shadows = TEXT("low");      // off, low, high
+	FString Trees = TEXT("near");       // near, far, all: how far off plants cast shadows and sway
 	bool bWakeSim = true, bBowWaves = true, bSpray = true, bUnderwater = true, bBuildings = true, bMinimap = true;
 
 	static const TArray<FString>& Presets();     // without custom
 	static const TArray<int32>& DrawKms();
 	static const TArray<FString>& Resolutions();
 	static const TArray<FString>& ShadowLevels();
+	static const TArray<FString>& TreeLevels();
+	/** How far off (m) plants cast shadows and sway at a Trees level; 0 is everywhere. */
+	static double TreeDistance(const FString& Level);
 
 	/** Saved choices; test runs (bKeep false) take the defaults. */
 	void Load(bool bKeep);
