@@ -96,6 +96,7 @@ public:
 	double StartHour = 15;
 	double WxRate = 1;           // weather seconds a second; 0 stops the clock
 	int32 WxSeed = 0;            // 0: from the clock
+	int32 TrafficSeed = 0;       // testing: the traffic's dice (0: from the clock)
 	double SkipHours = 0;        // testing: let the weather run this long before the start
 	double StormAt = -1;         // testing: a heavy squall this many metres east of the start (0: right over it)
 	ss::WxLocal Here;            // the weather where you are

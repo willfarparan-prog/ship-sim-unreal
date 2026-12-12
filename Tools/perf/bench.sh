@@ -18,7 +18,10 @@ ARGS=("$PWD/ShipSim.uproject" -game -windowed -ResX=1600 -ResY=1000 -nosplash -u
   "-ShipShots=$OUT" -csvCaptureFrames=1200 -csvGpuStats "-csvFileName=$LABEL.csv" "-abslog=$OUT/run.log")
 [[ -n "$UNCAPPED" ]] && ARGS+=(-ShipMaxFps=0 -dpcvars=r.VSync=0)
 [[ -n "$TRACE" ]] && ARGS+=(-trace=cpu,gpu,frame,bookmark "-tracefile=$OUT/trace.utrace")
-"$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "${ARGS[@]}" "$@" > /dev/null 2>&1
+# The same scene every run: fixed weather at 3 pm, the same traffic. (Flags
+# given on the command line come first, and Unreal reads the first of a name.)
+"$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "${ARGS[@]}" "$@" \
+  -ShipWeather=0 -ShipHour=15 -ShipTrafficSeed=1 > /dev/null 2>&1
 # A boot-time capture lands in the engine's user folder under its own name.
 CSV=$(find Saved/Profiling/CSV "$HOME/Library/Application Support/Epic/UnrealEngine/5.8/Saved/Profiling/CSV" \
   -name '*.csv' -newer "$OUT/.start" 2>/dev/null | head -1)

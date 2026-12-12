@@ -81,7 +81,7 @@ void FShipSession::Start()
 		return !World.IsLand(X, Z) && World.DistanceToCoast(X, Z, R) >= R && !(Job.Pier && Job.Pier->Near(X, Z, R));
 	};
 	Traffic.env.depth = [this](double X, double Z) { return Sea.DepthAt(X, Z); };
-	const auto Dice = std::make_shared<std::mt19937>(static_cast<uint32>(FDateTime::Now().GetTicks()));
+	const auto Dice = std::make_shared<std::mt19937>(TrafficSeed != 0 ? static_cast<uint32>(TrafficSeed) : static_cast<uint32>(FDateTime::Now().GetTicks()));
 	Traffic.random = [Dice] { return std::uniform_real_distribution<double>(0.0, 1.0)(*Dice); };
 	// Fog and rain slow the traffic and bring out its fog signals.
 	Traffic.env.visibility = [this](double X, double Z) {

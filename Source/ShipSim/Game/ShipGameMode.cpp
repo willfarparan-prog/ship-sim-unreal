@@ -100,6 +100,7 @@ void AShipGameMode::BeginPlay()
 	}
 	if (FParse::Value(FCommandLine::Get(), TEXT("ShipWeather="), Value)) Session.WeatherChoice = Value;  // 0 fixed, 1 trades, 2 front, 3 squalls, 4 fog
 	if (FParse::Value(FCommandLine::Get(), TEXT("ShipWeatherSeed="), Value)) Session.WxSeed = Value;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipTrafficSeed="), Value)) Session.TrafficSeed = Value;  // testing: the same ships each run
 	double Hours = 0;
 	if (FParse::Value(FCommandLine::Get(), TEXT("ShipHour="), Hours)) Session.StartHour = Hours;
 	if (FParse::Value(FCommandLine::Get(), TEXT("ShipClock="), Hours)) Session.WxRate = Hours;

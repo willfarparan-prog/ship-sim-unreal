@@ -82,7 +82,15 @@ are a few hundred triangles each.
   by the browser, and their words; `cockpit.sh` draws and times every
   wheelhouse screen; `map.sh` draws and times the full-screen map and checks
   its clicks, panning, zoom and boat dragging; `dock.sh` checks the pier, fenders, mooring
-  lines and docking job against four runs of the browser's.
+  lines and docking job against four runs of the browser's. `all.sh` runs every
+  check and prints a line each (about 15 minutes).
+- `Tools/perf` - `bench.sh <label> [flags]` times a picture run with Unreal's
+  CSV profiler (`UNCAPPED=1`: without the 60 fps cap, so GPU times show the
+  work; `TRACE=1`: also an Unreal Insights trace) and `summary.py` prints the
+  frame, thread and GPU-pass times and each of the game's named scopes
+  (`Game/ShipProfile.h`), side by side for several runs. Each run uses fixed
+  weather at 3 pm and the same traffic (`-ShipTrafficSeed=1`). See
+  `Docs/AGENT_LOG.md` for measured numbers.
 - `Tools/plants` - `fetch.sh` downloads the trees (see Palms and trees).
 - `Tools/roads` - `fetch.sh` downloads OpenStreetMap's Florida and Bahamas
   extracts, `extract.py` writes `Content/Data/roads.bin` and `paved.py`
@@ -685,8 +693,10 @@ with a gust front ahead of them, and fog banks that drift with the wind.
 - Testing flags: `-ShipWeather=0..4` (fixed, trades, front, squalls, fog),
   `-ShipHour=`, `-ShipClock=` (weather seconds a second), `-ShipSkip=` (hours
   the day runs before the start), `-ShipWeatherSeed=`, `-ShipStorm=<metres east>`
-  (a squall cell there), `-ShipQuick` (only the first pictures). Giving
-  `-ShipSea=` and no `-ShipWeather=` keeps fixed weather.
+  (a squall cell there), `-ShipQuick` (only the first pictures),
+  `-ShipTrafficSeed=<n>` (the same traffic every run), `-ShipMaxFps=<n>` (the
+  frame cap, 60 by default; 0 for none). Giving `-ShipSea=` and no
+  `-ShipWeather=` keeps fixed weather.
 
 ### Navigation lights
 
