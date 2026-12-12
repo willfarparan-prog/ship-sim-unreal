@@ -1,6 +1,7 @@
 #include "ShipSession.h"
 
 #include "ShipData.h"
+#include "ShipProfile.h"
 
 #include "Collision.h"
 
@@ -377,19 +378,35 @@ void FShipSession::Advance(double Dt)
 {
 	if (Job.Paused()) return;  // the briefing or the result is up
 	Job.MessageLeft = FMath::Max(0.0, Job.MessageLeft - Dt);
-	StepWeather(FMath::Min(Dt, 0.1));
+	{
+		SHIP_SCOPE(Weather);
+		StepWeather(FMath::Min(Dt, 0.1));
+	}
 	// The surf follows the sea (SimCore/Surf).
 	Sea.surfParams = ss::surf::ParamsFor(Sea.SignificantHeight(), Sea.swellPeriod);
 	Accumulator += FMath::Min(Dt, 0.1);
-	while (Accumulator >= ss::kTick && !Job.Paused())
 	{
-		Accumulator -= ss::kTick;
-		Time += ss::kTick;
-		Tick();
+		SHIP_SCOPE(SimTicks);
+		while (Accumulator >= ss::kTick && !Job.Paused())
+		{
+			Accumulator -= ss::kTick;
+			Time += ss::kTick;
+			Tick();
+		}
 	}
-	RunTraffic(FMath::Min(Dt, 0.1));
-	if (!Boats.empty() && bWakeSim) Wake.Update(FMath::Min(Dt, 0.1), Current());
-	FlySpray(FMath::Min(Dt, 0.1));
+	{
+		SHIP_SCOPE(Traffic);
+		RunTraffic(FMath::Min(Dt, 0.1));
+	}
+	if (!Boats.empty() && bWakeSim)
+	{
+		SHIP_SCOPE(WakeSim);
+		Wake.Update(FMath::Min(Dt, 0.1), Current());
+	}
+	{
+		SHIP_SCOPE(Spray);
+		FlySpray(FMath::Min(Dt, 0.1));
+	}
 	ShelterTimer += Dt;
 	if (ShelterTimer > 1)
 	{

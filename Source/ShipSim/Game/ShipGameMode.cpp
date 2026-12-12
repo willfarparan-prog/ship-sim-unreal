@@ -13,6 +13,7 @@
 #include "ShipOcean.h"
 #include "ShipPier.h"
 #include "ShipPlants.h"
+#include "ShipProfile.h"
 #include "ShipSound.h"
 #include "ShipSpray.h"
 #include "ShipTraffic.h"
@@ -310,23 +311,38 @@ void AShipGameMode::Tick(float DeltaSeconds)
 		if (!ShotDir.IsEmpty()) RunScreenshots();
 		return;
 	}
-	ReadInput(DeltaSeconds);
+	{
+		SHIP_SCOPE(Input);
+		ReadInput(DeltaSeconds);
+	}
 	Session.Job.Camera = static_cast<int32>(CameraMode);  // the tutorial asks you to change the view
-	Session.Advance(DeltaSeconds);
+	{
+		SHIP_SCOPE(Advance);
+		Session.Advance(DeltaSeconds);
+	}
 	LeaveAsked = FMath::Max(0.0, LeaveAsked - DeltaSeconds);
 	Bridge.Update(DeltaSeconds, Session.Current().systems.underKeel);
-	PlaceActors(DeltaSeconds);
+	{
+		SHIP_SCOPE(PlaceActors);
+		PlaceActors(DeltaSeconds);
+	}
 	if (bWalkSoon)
 	{
 		bWalkSoon = false;
 		LeaveHelm();
 	}
-	PlaceCamera(DeltaSeconds);
+	{
+		SHIP_SCOPE(PlaceCamera);
+		PlaceCamera(DeltaSeconds);
+	}
 	// Only the boat being driven keeps her screens going.
 	if (CockpitAwake != Session.Active && Cockpits.IsValidIndex(CockpitAwake)) Cockpits[CockpitAwake]->Sleep();
 	CockpitAwake = Session.Active;
 	if (Cockpits.IsValidIndex(CockpitAwake))
+	{
+		SHIP_SCOPE(Cockpit);
 		Cockpits[CockpitAwake]->Update(*this, DeltaSeconds, CameraMode == EShipCamera::Helm && !bOnFoot, WeatherActor ? WeatherActor->ExposureStops() : 0);
+	}
 	if (!ShotDir.IsEmpty()) RunScreenshots();
 }
 
@@ -869,6 +885,7 @@ void AShipGameMode::PlaceActors(float Dt)
 		BuoyActors[I]->SetActorLocationAndRotation(ShipData::ToUE(B.x, H - 0.3, B.z), Lean);
 	}
 	// The traffic rides the water drawn round your boat.
+	SHIP_SCOPE(TrafficDraw);
 	if (TrafficActor) TrafficActor->Show(Session.Traffic, Sea, Session.Current().pos, Session.CurrentBoat().Shelter, Dt);
 	if (PierActor) PierActor->Show(Session, Sea);
 	Sea.time = Was;
@@ -946,6 +963,7 @@ void AShipGameMode::PlaceCamera(float Dt)
 	// they go through it and the harder the sea works on them.
 	if (Ocean)
 	{
+		SHIP_SCOPE(FoamHulls);
 		const std::shared_ptr<const ss::FftSpectrum> SeaSpec = Sea.Spectrum();
 		const double Hs = SeaSpec ? SeaSpec->sigHeight : 0;
 		TArray<FFoamHull> Hulls;
@@ -962,12 +980,32 @@ void AShipGameMode::PlaceCamera(float Dt)
 		Ocean->SetHulls(MoveTemp(Hulls));
 	}
 	// The water round the player's boat is what it floats on.
-	if (Ocean) Ocean->Show(Sea, CameraPos.x, CameraPos.z, Boat.Shelter, Session.bWakeSim ? &Session.Wake : nullptr);
-	if (PlantsActor) PlantsActor->Show(CameraPos.x, CameraPos.z);
-	if (SprayActor) SprayActor->Show(Session.Spray, CameraPos);
-	if (WeatherActor) WeatherActor->Show(Session, CameraPos, Camera, Ocean, Dt);
+	if (Ocean)
+	{
+		SHIP_SCOPE(Ocean);
+		Ocean->Show(Sea, CameraPos.x, CameraPos.z, Boat.Shelter, Session.bWakeSim ? &Session.Wake : nullptr);
+	}
+	if (PlantsActor)
+	{
+		SHIP_SCOPE(Plants);
+		PlantsActor->Show(CameraPos.x, CameraPos.z);
+	}
+	if (SprayActor)
+	{
+		SHIP_SCOPE(SprayDraw);
+		SprayActor->Show(Session.Spray, CameraPos);
+	}
+	if (WeatherActor)
+	{
+		SHIP_SCOPE(WeatherDraw);
+		WeatherActor->Show(Session, CameraPos, Camera, Ocean, Dt);
+	}
 	// The water against the hulls and the foam trails, in the light the sea is drawn in.
-	Session.FlyWakes(Dt, CameraPos);
+	{
+		SHIP_SCOPE(FlyWakes);
+		Session.FlyWakes(Dt, CameraPos);
+	}
+	SHIP_SCOPE(Overlays);
 	if (WakesActor && Ocean) WakesActor->Show(Session, Ocean->SunToward, Ocean->SunColour, Ocean->FoamDetailTexture());
 	// The hulls under the surface, for the boats within a mile or so.
 	if (UnderwaterActor)

@@ -1,4 +1,5 @@
 #include "ShipHUD.h"
+#include "ShipProfile.h"
 
 #include "ShipMenu.h"
 
@@ -123,6 +124,7 @@ void AShipHUD::BeginPlay()
 
 void AShipHUD::DrawHUD()
 {
+	SHIP_SCOPE(HUD);
 	Super::DrawHUD();
 	AShipGameMode* Game = GetWorld()->GetAuthGameMode<AShipGameMode>();
 	if (!Canvas || !Game || !Game->bReady) return;
