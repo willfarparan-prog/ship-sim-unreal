@@ -154,6 +154,15 @@ void DrawRadar(Picture& p, const ScopeView& view, int range, double sweep, Scope
 			const P2 at = toS(b.x, b.z);
 			p.Rect(at.x - 1.5, at.y - 1.5, 3, 3, Rgb(0xffd65a));
 		}
+	// The channel marks: steel buoys and piles show as small returns, lighthouses bigger.
+	if (view.world)
+		for (const NavAid& m : view.world->navaids)
+		{
+			if (std::fabs(m.x - x) > rangeM || std::fabs(m.z - z) > rangeM) continue;
+			const P2 at = toS(m.x, m.z);
+			const double size = m.kind == NavAid::Kind::Lighthouse ? 4 : 2.4;
+			p.Rect(at.x - size / 2, at.y - size / 2, size, size, Rgb(0xffd65a));
+		}
 	for (const ScopeShip& o : view.ships)
 	{
 		if (std::hypot(o.x - x, o.z - z) > rangeM * 1.05) continue;

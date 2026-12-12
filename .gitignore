@@ -36,3 +36,7 @@ Tools/roads/osm/
 Tools/roads/.venv/
 Tools/textures/ground/
 Content/Textures/Ground/
+# The PK25 lateral buoy: someone else's model (licence unknown), kept and
+# imported locally (Tools/navaids/models.py, setup.py "navaids").
+Tools/navaids/pk25/
+Content/Navaids/PK25/

@@ -133,6 +133,38 @@ void DrawChart(Picture& p, const MapView& at, const ScopeView& view, const Waypo
 				p.Fill({corner(-f.hw, -f.hd), corner(f.hw, -f.hd), corner(f.hw, f.hd), corner(-f.hw, f.hd)}, Rgb(0x9aa595));
 			}
 
+		// The channels' centre lines, dashed, and their marks: buoys as dots, daybeacons as
+		// a red triangle or a green square, lighthouses as a yellow star of light.
+		if (k > 0.004)
+			for (const NavRoute& r : view.world->routes)
+			{
+				std::vector<P2> line;
+				for (size_t i = 0; i + 1 < r.pts.size(); i += 2) line.push_back(toS(r.pts[i], r.pts[i + 1]));
+				p.Dashed(line, 1, Rgb(0xc77dff, 0.55), 4, 4);
+			}
+		for (const NavAid& m : view.world->navaids)
+		{
+			const bool light = m.kind == NavAid::Kind::Lighthouse;
+			if (!light && k <= 0.02) continue;
+			const P2 q = toS(m.x, m.z);
+			if (q.x < -8 || q.x > w + 8 || q.y < -8 || q.y > h + 8) continue;
+			const Colour c = Rgb(m.colour == NavAid::Colour::Red ? 0xff4b3e : m.colour == NavAid::Colour::Green ? 0x3ee07a
+				: m.colour == NavAid::Colour::Yellow ? 0xffd23f : 0xffffff);
+			if (light)
+			{
+				p.Disc(q.x, q.y, 3.5, Rgb(0xffd65a));
+				p.Disc(q.x, q.y, 1.5, Rgb(0x1a2b3c));
+				if (k > 0.004 && !m.name.empty()) p.Text(m.name, q.x + 7, q.y - 5, 10, Rgb(0xffd65a), -1);
+			}
+			else if (m.kind == NavAid::Kind::Buoy)
+				p.Disc(q.x, q.y, 2, c);
+			else if (m.colour == NavAid::Colour::Red)
+				p.Fill({{q.x, q.y - 3}, {q.x + 2.6, q.y + 1.6}, {q.x - 2.6, q.y + 1.6}}, c);
+			else
+				p.Fill({{q.x - 2, q.y - 2}, {q.x + 2, q.y - 2}, {q.x + 2, q.y + 2}, {q.x - 2, q.y + 2}}, c);
+			if (k > 0.25 && !m.num.empty()) p.Text(m.num, q.x + 5, q.y + 4, 9, c, -1);
+		}
+
 		if (k > 0.02)
 			for (const Buoy& b : view.world->buoys)
 			{

@@ -132,6 +132,8 @@ void TrafficGlows(const TrafficLightPlan& plan, double x, double y, double z, do
 	for (const auto& r : plan.round) put(0, r.y, r.z, r.colour);
 }
 
+void AddLampGlow(std::vector<Glow>& out, const Vec3& pos, LampColour colour, double k, float px) { Add(out, pos, colour, k, px); }
+
 double BuoyNight(double night, double vis) { return std::max(night, vis < 1500 ? 0.6 : 0.0); }
 
 // US buoy characters: Fl R 4s and Fl G 4s (0.4 s every 4 s), Fl Y 4s, and on the

@@ -32,7 +32,8 @@ public:
 	 * exposure, which the lamps must not brighten with.
 	 */
 	void Show(FShipSession& Session, const ss::Vec3& Eye, ACameraActor* Camera, const TArray<TObjectPtr<AShipBoat>>& Boats,
-		const TArray<TObjectPtr<AShipBoat>>& Buoys, bool bFromHelm, double Stops, double Dt);
+		const TArray<TObjectPtr<AShipBoat>>& Buoys, bool bFromHelm, double Stops, double Dt,
+		const std::vector<ss::Glow>* NavGlows = nullptr);
 
 private:
 	static constexpr int32 kMaxDraw = 512;

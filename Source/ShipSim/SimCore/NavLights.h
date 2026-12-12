@@ -78,6 +78,8 @@ double BuoyNight(double night, double vis);
 bool BuoyFlashing(const std::string& type, int index, double time);
 /** The glow of a flashing buoy whose lamp is at `lamp`. */
 void BuoyGlow(const std::string& type, const Vec3& lamp, const Vec3& eye, double night, double vis, std::vector<Glow>& out);
+/** Adds a glow of a lamp of this colour, k times its full brightness (3 at most), px across. */
+void AddLampGlow(std::vector<Glow>& out, const Vec3& pos, LampColour colour, double k, float px);
 /** Height of a buoy's lamp above its waterline origin, m. */
 inline double BuoyLampHeight(const std::string& type) { return type == "safe" ? 3.55 : 3.8; }
 } // namespace ss

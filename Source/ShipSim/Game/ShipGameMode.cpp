@@ -6,6 +6,7 @@
 #include "ShipLights.h"
 #include "ShipMap.h"
 #include "ShipMenu.h"
+#include "ShipNavAids.h"
 #include "ShipSaves.h"
 #include "ShipData.h"
 #include "ShipHUD.h"
@@ -146,6 +147,7 @@ void AShipGameMode::BeginPlay()
 	UnderwaterActor = World->SpawnActor<AShipUnderwater>();
 	WeatherActor = World->SpawnActor<AShipWeather>();
 	LightsActor = World->SpawnActor<AShipLights>();
+	NavAidsActor = World->SpawnActor<AShipNavAids>();
 	SoundActor = World->SpawnActor<AShipSound>();
 	FString Tape;
 	if (FParse::Value(FCommandLine::Get(), TEXT("ShipSoundDump="), Tape)) SoundActor->Record(Tape);
@@ -972,9 +974,10 @@ void AShipGameMode::PlaceCamera(float Dt)
 			BoatsNear.Add(std::hypot(Each.Vessel->pos.x - CameraPos.x, Each.Vessel->pos.z - CameraPos.z) < 1500 + Each.Vessel->def->L);
 		UnderwaterActor->Show(Settings.bUnderwater, Camera, BoatActors, BoatsNear, Ocean);
 	}
+	if (NavAidsActor) NavAidsActor->Show(Sea, CameraPos, Session.Night, Session.Here.visibility, Dt);
 	if (LightsActor)
 		LightsActor->Show(Session, CameraPos, Camera, BoatActors, BuoyActors, bAtHelm,
-			WeatherActor ? WeatherActor->ExposureStops() : 0, Dt);
+			WeatherActor ? WeatherActor->ExposureStops() : 0, Dt, NavAidsActor ? &NavAidsActor->Glows() : nullptr);
 	Sea.time = Was;
 	if (SoundActor) SoundActor->Show(Session, CameraPos, bAtHelm, Dt);
 }

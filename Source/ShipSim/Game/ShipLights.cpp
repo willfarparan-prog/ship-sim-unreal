@@ -48,7 +48,7 @@ void AShipLights::Build()
 }
 
 void AShipLights::Show(FShipSession& Session, const ss::Vec3& Eye, ACameraActor* Camera, const TArray<TObjectPtr<AShipBoat>>& Boats,
-	const TArray<TObjectPtr<AShipBoat>>& Buoys, bool bFromHelm, double Stops, double Dt)
+	const TArray<TObjectPtr<AShipBoat>>& Buoys, bool bFromHelm, double Stops, double Dt, const std::vector<ss::Glow>* NavGlows)
 {
 	Clock += Dt;
 	if (!bData)
@@ -102,6 +102,9 @@ void AShipLights::Show(FShipSession& Session, const ss::Vec3& Eye, ACameraActor*
 	// A job's yellow marks, each on its own beat.
 	for (int32 I = 0; bBuoyNight && I < Session.Job.Buoys.Num(); I++)
 		if (ss::BuoyFlashing("yellow", I, Clock)) ss::BuoyGlow("yellow", Session.Job.Buoys[I].Lamp, Eye, Night, Vis, Glows);
+
+	// The channel marks and lighthouses (AShipNavAids), nearest first, after the rest.
+	if (NavGlows) Glows.insert(Glows.end(), NavGlows->begin(), NavGlows->end());
 
 	const int32 Num = FMath::Min(static_cast<int32>(Glows.size()), kMaxDraw);
 	if (Num == 0 && Drawn == 0) return;

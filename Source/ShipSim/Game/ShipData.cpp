@@ -41,6 +41,13 @@ namespace ShipData
 			LoadBytes(TEXT("bathy.bin"), Bin);
 			Instance.Load(LoadJson(TEXT("world.json")), LoadJson(TEXT("bathy.json")), Bin.GetData(), Bin.Num());
 			bLoaded = !Instance.coast.empty();
+			// The channel marks and lighthouses (Tools/navaids/build.py).
+			if (bLoaded && FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Data/navaids.json")))
+			{
+				const int Dropped = ss::LoadNavAids(LoadJson(TEXT("navaids.json")), Instance, Instance.navaids, Instance.routes);
+				UE_LOG(LogShipData, Display, TEXT("SHIPSIM navaids: %d marks, %d channels (%d on land left out)"),
+					static_cast<int32>(Instance.navaids.size()), static_cast<int32>(Instance.routes.size()), Dropped);
+			}
 		}
 		return Instance;
 	}

@@ -624,6 +624,48 @@ across at any distance, fading with its range and with fog or rain.
   them. Night with busy traffic holds 60 frames a second.
 - Testing flag: `-ShipDark` starts with your own lights off.
 
+### Channel marks, beacons and lighthouses
+
+Beyond the tutorial's nine buoys, 434 aids to navigation (`SimCore/NavAids`,
+`Game/ShipNavAids`, `Content/Data/navaids.json`):
+- **Where:** every mark OpenStreetMap has in the game's waters (about 150,
+  from (c) OpenStreetMap contributors, ODbL: Fishermans Channel's lights,
+  PortMiami's turning basins, the lighthouses), and mock marks laid along the
+  real channels where it has none. The mock channels are Government Cut inside
+  the jetties, the Intracoastal down Biscayne Bay from Haulover to Card Sound,
+  the Miami River, Bear Cut, Dinner Key, Port Everglades, Hillsboro, Boca Raton
+  and Lake Worth inlets, and in the Bahamas Freeport, Lucaya, Bimini, West End,
+  Nassau and Chub Cay. US waters are IALA-B: red to starboard coming in from
+  sea, even numbers.
+- **What:** lighted buoys in the ship channels, timber daybeacons and light
+  beacons (red triangle, green square) in the bay, yellow special marks,
+  safe-water buoys off the big inlets, and lighthouses.
+- **How:** instanced meshes. The buoys within 1.5 km ride and lean with the
+  waves; the beacons' boards face along their channel.
+- **At night:** each lit mark flashes its own character (Fl, Fl(2), Q, Iso,
+  Mo(A)...), and the lighthouses carry 15 to 20 miles.
+- **On the chart, radar and minimap:** the marks, with the channels as dashed
+  lines on the chart.
+
+`Tools/navaids/build.py` remakes the positions from the OSM extracts
+(`Tools/roads/fetch.sh`):
+
+    Tools/roads/.venv/bin/python -I Tools/navaids/build.py
+
+`Tools/navaids/models.py` builds the models as small glbs in
+`Tools/navaids/models` (kept in git): daybeacons, light beacons (lamp at 6 m),
+a yellow diamond beacon, red and green pillar buoys (lamp 2.87 m), a red and
+white safe-water buoy (lamp 3.6 m), a yellow special buoy (lamp 2.41 m) and a
+white lighthouse (lamp 30 m). They are at real size, with the pivot at mean
+water level, and one material (`M_NavPaint`) paints them all by vertex colour.
+The red lateral buoy the game prefers, PK25, is someone else's model and stays
+out of git. Put `PK25_Lateral_Navigation_Buoy_Red.fbx` in `Tools/navaids/pk25/`
+and `models.py` extracts its textures and makes a green twin. Without it, the
+pillar buoys stand in.
+
+    Tools/roads/.venv/bin/python -I Tools/navaids/models.py
+    SHIPSIM_STEPS=navaids "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
 ### Sound
 
 All of it is synthesised as it plays, with no recordings (`SimCore/SoundSim`, the

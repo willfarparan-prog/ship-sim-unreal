@@ -661,6 +661,17 @@ void AShipHUD::Chart(AShipGameMode& Game)
 		const FLinearColor Colour = Buoy.type == "red" ? kRed : Buoy.type == "green" ? kGood : kInk;
 		DrawRect(Colour, P.X - 2 * Scale, P.Y - 2 * Scale, 4 * Scale, 4 * Scale);
 	}
+	// The channel marks and lighthouses.
+	for (const ss::NavAid& Mark : ShipData::World().navaids)
+	{
+		const FVector2D P = At(Mark.x, Mark.z);
+		if (!Box.IsInside(P)) continue;
+		using C = ss::NavAid::Colour;
+		const FLinearColor Colour = Mark.colour == C::Red ? kRed : Mark.colour == C::Green ? kGood
+			: Mark.colour == C::Yellow ? FLinearColor(1.f, 0.82f, 0.25f) : kInk;
+		const float Side = (Mark.kind == ss::NavAid::Kind::Lighthouse ? 5.f : 3.f) * Scale;
+		DrawRect(Colour, P.X - Side / 2, P.Y - Side / 2, Side, Side);
+	}
 	// A hull to scale, but never too small to see.
 	const auto Hull = [&](double X, double Z, double Heading, double Length, const FLinearColor& Colour) {
 		const FVector2D P = At(X, Z);

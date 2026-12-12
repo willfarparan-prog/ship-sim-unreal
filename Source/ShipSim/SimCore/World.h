@@ -3,6 +3,7 @@
 // World x east, z south, metres from the seaward end of Government Cut.
 #pragma once
 
+#include "NavAids.h"
 #include "SimJson.h"
 #include "SimMath.h"
 
@@ -50,6 +51,9 @@ public:
 	std::vector<Zone> zones;
 	std::vector<Place> places;
 	std::vector<Channel> channels;
+	/** The channel marks and lighthouses beyond the tutorial's buoys, and the channels' centre lines (NavAids.h; may be empty). */
+	std::vector<NavAid> navaids;
+	std::vector<NavRoute> routes;
 
 	// The sea-bed grid: depth (m) and murk (0..1), row by row from the north.
 	std::vector<float> depths, murk;

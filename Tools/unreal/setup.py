@@ -3,7 +3,7 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, materials, ocean, beach, roads, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, materials, ocean, beach, roads, navaids, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
@@ -12,7 +12,9 @@ Tools/walker/rig.py; beach brings in the sand's scans, downloaded by
 Tools/textures/fetch.sh, and makes the sand's material; roads brings in the
 road scans packed by Tools/textures/ground.py and makes the roads' material, the
 land's grass (M_Ground), the seawalls' (M_Seawall) and the pier's concrete
-(M_Built)).
+(M_Built); navaids brings in the channel marks, beacons, sea buoys and
+lighthouse made by Tools/navaids/models.py, and the PK25 buoy if its FBX is in
+Tools/navaids/pk25).
 """
 import json
 import os
@@ -1142,6 +1144,203 @@ def built_material():
     library.save_asset("/Game/Materials/M_Built")
 
 
+# --- Channel marks, beacons and lighthouses -------------------------------------
+# Tools/navaids/models.py writes the generated ones (kept in git) and, from the
+# user's PK25 FBX in Tools/navaids/pk25 (not kept in git), the PK25 buoy, its
+# textures and a green twin of its paint. All of it goes in /Game/Navaids; the
+# PK25 parts in /Game/Navaids/PK25, which git leaves out.
+NAVAIDS = os.path.join(PROJECT, "Tools", "navaids")
+NAV = "/Game/Navaids"
+
+
+def nav_material(name):
+    path = NAV + "/" + name
+    if library.does_asset_exist(path):
+        material = library.load_asset(path)
+        mel.delete_all_material_expressions(material)
+    else:
+        material = assets.create_asset(name, NAV, unreal.Material, unreal.MaterialFactoryNew())
+    material.set_editor_property("used_with_instanced_static_meshes", True)
+    material.set_editor_property("used_with_nanite", True)
+    return material
+
+
+def nav_paint_material():
+    """The generated marks' paint: their vertex colour, roughness 0.6. A corner
+    with alpha 0 is a lamp's lens: it glows by LampGlow plus the instance's
+    custom data 0 (both 0 unless the game sets them)."""
+    material = nav_material("M_NavPaint")
+    colour = node(material, unreal.MaterialExpressionVertexColor, -700, 0)
+    glow = node(material, unreal.MaterialExpressionScalarParameter, -700, 200, parameter_name="LampGlow", default_value=0.0)
+    data = node(material, unreal.MaterialExpressionPerInstanceCustomData, -700, 300, data_index=0)
+    rough = node(material, unreal.MaterialExpressionScalarParameter, -400, 250, parameter_name="Roughness", default_value=0.6)
+    f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    paint = custom(material, -350, 0, "NavPaint",
+                   "Glow = C.rgb * (1 - A) * max(G + D, 0);\n"
+                   "return C.rgb;",
+                   [("C", colour), ("A", (colour, "A")), ("G", glow), ("D", data)], f3, [("Glow", f3)])
+    mel.connect_material_property(paint, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(paint, "Glow", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(material)
+    library.save_asset(NAV + "/M_NavPaint")
+    return material
+
+
+def nav_white():
+    """A 4x4 white mask texture (linear): the textured material's default roughness and metal."""
+    target = NAV + "/T_NavWhite"
+    if library.does_asset_exist(target):
+        return library.load_asset(target)
+    import struct, zlib
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    rows = b"".join(b"\x00" + b"\xff" * 12 for _ in range(4))
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 2, 0, 0, 0)) + \
+        chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+    os.makedirs(WORK, exist_ok=True)
+    path = os.path.join(WORK, "T_NavWhite.png")
+    open(path, "wb").write(png)
+    return nav_texture(path, NAV, "M")
+
+
+def nav_textured_material():
+    """For the PK25 buoy: colour, normal, roughness and metal maps."""
+    material = nav_material("M_NavTextured")
+    white = library.load_asset("/Engine/EngineResources/WhiteSquareTexture")
+    flat = unreal.load_asset("/Engine/EngineMaterials/DefaultNormal")
+    mask = nav_white()
+    base = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -500, -200, parameter_name="Base", texture=white,
+                sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    normal = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -500, 50, parameter_name="Normal", texture=flat,
+                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    rough = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -500, 300, parameter_name="Rough", texture=mask,
+                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    metal = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -500, 550, parameter_name="Metal", texture=mask,
+                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    mel.connect_material_property(base, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(normal, "RGB", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(rough, "R", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(metal, "R", unreal.MaterialProperty.MP_METALLIC)
+    mel.recompile_material(material)
+    library.save_asset(NAV + "/M_NavTextured")
+    return material
+
+
+def nav_import(source, final, nanite, material=None):
+    """Bring in one glb (its mesh named as the file) as the static mesh `final`,
+    over the old one if it is there; no materials of its own."""
+    name = final.split("/")[-1]
+    folder = final.rsplit("/", 1)[0]
+    pipeline = unreal.InterchangeGenericAssetsPipeline()
+    pipeline.get_editor_property("mesh_pipeline").set_editor_property(
+        "combine_static_meshes_behavior", unreal.InterchangeCombineStaticMeshesBehavior.ALL)
+    # The paint is in the vertex colours.
+    pipeline.get_editor_property("common_meshes_properties").set_editor_property(
+        "vertex_color_import_option", unreal.InterchangeVertexColorImportOption.IVCIO_REPLACE)
+    try:
+        pipeline.get_editor_property("material_pipeline").set_editor_property("import_materials", False)
+    except Exception as error:
+        log("navaids: the glb's own material comes in too (%s)" % error)
+    stack = unreal.InterchangePipelineStackOverride()
+    stack.add_pipeline(pipeline)
+    task = unreal.AssetImportTask()
+    task.filename = source
+    task.destination_path = folder
+    task.automated = True
+    task.replace_existing = True
+    task.save = False
+    task.options = stack
+    assets.import_asset_tasks([task])
+    mesh = library.load_asset(final) if library.does_asset_exist(final) else None
+    if not isinstance(mesh, unreal.StaticMesh):
+        unreal.log_error("SHIPSIM %s: no static mesh %s after importing %s" % (name, final, source))
+        return None
+    settings = mesh.get_editor_property("nanite_settings")
+    settings.set_editor_property("enabled", nanite)
+    mesh.set_editor_property("nanite_settings", settings)
+    if material:
+        for i in range(len(mesh.get_editor_property("static_materials"))):
+            mesh.set_material(i, material)
+    library.save_asset(final)
+    return mesh
+
+
+def nav_log(mesh):
+    box = mesh.get_bounding_box()
+    slots = [str(m.get_editor_property("material_interface").get_name()) if m.get_editor_property("material_interface") else "-"
+             for m in mesh.get_editor_property("static_materials")]
+    log("navaid %s: %d triangles%s, X %.1f..%.1f Y %.1f..%.1f Z %.1f..%.1f cm, %s" % (
+        mesh.get_name(), mesh.get_num_triangles(0),
+        " (Nanite)" if mesh.get_editor_property("nanite_settings").get_editor_property("enabled") else "",
+        box.min.x, box.max.x, box.min.y, box.max.y, box.min.z, box.max.z, ", ".join(slots)))
+
+
+def nav_texture(path, folder, kind):
+    """C colour (sRGB), N normal (DirectX, as the PK25's), M a mask (linear)."""
+    name = os.path.splitext(os.path.basename(path))[0]
+    task = unreal.AssetImportTask()
+    task.filename = path
+    task.destination_path = folder
+    task.destination_name = name
+    task.automated = True
+    task.replace_existing = True
+    task.save = False
+    assets.import_asset_tasks([task])
+    target = folder + "/" + name
+    texture = library.load_asset(target)
+    texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
+    if kind == "C":
+        texture.set_editor_property("srgb", True)
+    elif kind == "N":
+        texture.set_editor_property("srgb", False)
+        texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+    else:
+        texture.set_editor_property("srgb", False)
+        texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+    library.save_asset(target)
+    return texture
+
+
+def import_navaids():
+    paint = nav_paint_material()
+    source = os.path.join(NAVAIDS, "models")
+    for file in sorted(os.listdir(source)):
+        if file.endswith(".glb"):
+            mesh = nav_import(os.path.join(source, file), NAV + "/" + os.path.splitext(file)[0], False, paint)
+            if mesh:
+                nav_log(mesh)
+    build = os.path.join(NAVAIDS, "pk25", "build")
+    glb = os.path.join(build, "SM_NavBuoy_PK25.glb")
+    if not os.path.exists(glb):
+        if os.path.isdir(os.path.join(NAVAIDS, "pk25")):
+            log("navaids: no %s: run Tools/navaids/models.py first" % glb)
+        else:
+            log("navaids: no PK25 buoy (Tools/navaids/pk25), the pillar buoys stand in")
+        return
+    folder = NAV + "/PK25"
+    parent = nav_textured_material()
+    tex = {k: nav_texture(os.path.join(build, "T_NavBuoy_PK25_%s.png" % k), folder, kind)
+           for k, kind in (("BaseColor", "C"), ("Green_BaseColor", "C"), ("Normal", "N"), ("Roughness", "M"), ("Metallic", "M"))}
+    made = {}
+    for slot, base in (("Red", "BaseColor"), ("Green", "Green_BaseColor")):
+        path = folder + "/MI_NavBuoy_" + slot
+        if library.does_asset_exist(path):
+            mi = library.load_asset(path)
+        else:
+            mi = assets.create_asset("MI_NavBuoy_" + slot, folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        mel.set_material_instance_parent(mi, parent)
+        mel.set_material_instance_texture_parameter_value(mi, "Base", tex[base])
+        mel.set_material_instance_texture_parameter_value(mi, "Normal", tex["Normal"])
+        mel.set_material_instance_texture_parameter_value(mi, "Rough", tex["Roughness"])
+        mel.set_material_instance_texture_parameter_value(mi, "Metal", tex["Metallic"])
+        library.save_asset(path)
+        made[slot] = mi
+    mesh = nav_import(glb, folder + "/SM_NavBuoy_PK25", True, made["Red"])
+    if mesh:
+        nav_log(mesh)
+
+
 # --- The level ---------------------------------------------------------------
 
 def level():
@@ -1240,6 +1439,8 @@ if "materials" in STEPS or "roads" in STEPS:
     ground_material()
     seawall_material()
     built_material()
+if "navaids" in STEPS:
+    import_navaids()
 if "walker" in STEPS:
     walker()
 if "jason" in STEPS:
