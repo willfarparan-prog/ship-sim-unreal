@@ -3,7 +3,7 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, materials, ocean, beach, roads, navaids, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, roads, navaids, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
@@ -1406,6 +1406,10 @@ elif "cockpits" in STEPS:
 FRICKIE = os.path.join(PROJECT, "Saved", "Frickie")
 if os.path.exists(os.path.join(FRICKIE, "boat_frickie.glb")) and ("frickie" in STEPS or "boats" in STEPS):
     import_boats("boat_frickie", FRICKIE)
+# The sport superyacht, made by Tools/superyacht/build.py (neither is kept in git).
+SUPERYACHT2 = os.path.join(PROJECT, "Saved", "Superyacht2")
+if os.path.exists(os.path.join(SUPERYACHT2, "boat_superyacht2.glb")) and ("superyacht2" in STEPS or "boats" in STEPS):
+    import_boats("boat_superyacht2", SUPERYACHT2)
 if "cockpits" in STEPS:
     screen_material()
 if "beach" in STEPS:

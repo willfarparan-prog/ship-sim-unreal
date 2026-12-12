@@ -173,6 +173,30 @@ mesh the game has its five boats as before. `Content/Data/Extra/*.json` adds
 boats the same way: each holds the boat, her bow-wave sections, lamps and
 wheelhouse.
 
+## The sport superyacht
+
+A seventh boat, 85 m overall, sleek and quick: 30 knots flat out (20 within
+half a minute), twin screws and rudders, a hard-over turn at full speed heels
+her about 5 degrees. The helm is in the wheelhouse behind the upper windscreen,
+using the superyacht's consoles. Press 5 until you are aboard (superyacht,
+Frickie's yacht, then her), or start with `-ShipBoat=7`.
+
+`Tools/superyacht/build.py` (needs numpy; borrows `Tools/frickie`'s reader and
+tools) reads `Assets/Boats/super_yacht02/source/super-yacht02.fbx` and its
+teak picture, scales her to 85 m, paints her bottom, adds navigation lamps,
+screws, rudders and decks inside her (the model is a shell, and you would drop
+through it walking about), and writes the model to `Saved/Superyacht2` and her
+numbers to `Content/Data/Extra/superyacht2.json`. Then import the model:
+
+    python3 -I Tools/superyacht/build.py
+    SHIPSIM_STEPS=superyacht2 "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+Her centre of gravity is set for a GM of 4.5 m, not the 2 m of the slower
+yachts: with 2 m she rolls over turning hard at 30 knots. She is semi-planing
+(`"planing": 0.02`): at speed her bow lifts about 3 degrees and skims, so her
+bow wave stays low; as a plain displacement hull, at 30 knots it stood as high
+as her portholes.
+
 ## Build
 
 Unreal builds the code when you open the project. Each file compiles on its own

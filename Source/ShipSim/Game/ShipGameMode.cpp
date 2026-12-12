@@ -1301,12 +1301,15 @@ void AShipGameMode::RunScreenshots()
 		ShotClicks.Reset();
 	}
 	// -ShipSeaFilm=<n>: n pictures of the chase view half a second apart from
-	// 12 s (film-0.png and on), to see the sea move, then quit.
+	// 12 s (film-0.png and on), to see the sea move, then quit. -ShipFilmAt=<s>
+	// starts them later (a boat getting up to full speed).
 	static int32 Film = -1;
+	static double FilmAt = 12;
 	if (Film < 0)
 	{
 		Film = 0;
 		FParse::Value(FCommandLine::Get(), TEXT("ShipSeaFilm="), Film);
+		FParse::Value(FCommandLine::Get(), TEXT("ShipFilmAt="), FilmAt);
 	}
 	if (Film > 0)
 	{
@@ -1317,7 +1320,7 @@ void AShipGameMode::RunScreenshots()
 		if (FParse::Value(FCommandLine::Get(), TEXT("ShipPitch="), Look)) OrbitPitch = FMath::DegreesToRadians(Look);
 		if (FParse::Value(FCommandLine::Get(), TEXT("ShipZoom="), Look)) Zoom = Look;
 		static int32 Taken = 0;
-		if (Taken < Film && ShotTime >= 12 + Taken * 0.5)
+		if (Taken < Film && ShotTime >= FilmAt + Taken * 0.5)
 		{
 			Shot(*FString::Printf(TEXT("film-%d.png"), Taken));
 			if (++Taken == Film)
