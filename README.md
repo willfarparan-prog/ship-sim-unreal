@@ -490,8 +490,9 @@ which keeps the leaves' area as it simplifies them far off. Both masters,
 `M_PlantSway` (cut-out leaves that sway in the wind, more the higher up) and
 `M_PlantSolid` (trunks and branches), light the leaves through from behind.
 Plants cast shadows and sway only near the camera, as the Graphics page's
-"Tree shadows and sway" says. Shadows go by 500 m tile: every tile with any
-part that near keeps them, so nothing that near loses its shadow. Sway stops
+"Tree shadows and sway" says. Shadows go by 125 m square (each tile's plants
+are split that way): every square with any part that near keeps them, so
+nothing that near loses its shadow. Sway stops
 per plant (Unreal's `WorldPositionOffsetDisableDistance`). On the M5 the trees
 drawn into every shadow cascade were the biggest single shadow cost; turn it
 up on a faster machine.

@@ -745,9 +745,10 @@ wipers and lights. **From you**:
 9. **Duplicate gameplay for the browser:** SimCore keeps
    `classicHydro`-only paths for parity. Keep them, but mark them clearly as
    test-only.
-10. **Leftover proposals from Phase 1:** plant shadows past ~300 m, the
-    velocity pass, painting the cockpit screens on a worker thread (see
-    `Docs/AGENT_LOG.md`).
+10. **Leftover proposals from Phase 1:** the velocity pass, painting the
+    cockpit screens on a worker thread (see `Docs/AGENT_LOG.md`). Plant
+    shadows and sway were limited to 300 m on 12 Dec 2026, with a Graphics
+    setting to raise them.
 
 ---
 
@@ -937,8 +938,8 @@ M2 (stability) should follow straight after, using those numbers.
 5. **Seats and walking:** which seats beyond the helm; doors and ladders, or
    free walking (M6).
 6. **Look against speed:** whether Lumen in wheelhouses is worth losing frame
-   rate on the M5, or fill lights only (M8). The Phase 1 trade-offs (plant
-   shadows, cascades) are still open too.
+   rate on the M5, or fill lights only (M8). Two shadow cascades instead of
+   three (Phase 1) is still open.
 7. **Multiplayer and VR:** goals or not. Both change long-term choices; neither
    is needed for M1–M8.
 8. **Branches:** whether `phase1/review` and this branch get merged to `main`

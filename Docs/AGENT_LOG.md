@@ -119,3 +119,45 @@ An Unreal Insights trace of the same run is in
 | # | Change | Why | Measured effect |
 |---|---|---|---|
 | 8 | `Docs/ROADMAP_AUDIT.md`: areas A-F, free plugins, milestones M1-M10, "do next", what's needed from you | Phase 2 brief | None (document only). Handling numbers in it are from `Tools/parity/handling.sh` on this branch, 12 Dec 2026: all stable; go-fast still capsizes in the rough run |
+
+## After Phase 2: limited tree shadows and sway (branch `perf/plant-detail`)
+
+You approved the plants proposal on 12 Dec 2026: keep tree shadows and sway
+near the camera for now, and turn them up later on a faster computer.
+
+| # | Change | Why | Measured effect |
+|---|---|---|---|
+| 9 | Plants cast shadows only from 125 m squares within the detail distance (default 300 m) and stop swaying past it; `-ShipPlantDetail=<m>` | Trees drawn into every shadow cascade were the biggest single shadow cost | Shadow depths 5.21 / 5.24 / 5.21 ms -> 4.37 / 4.73 / 4.61 ms (three alternating pairs: two uncapped, one capped), about -0.65 ms; the Plants scope on the game thread 0.014 -> 0.05 ms |
+| 10 | Graphics page row "Tree shadows and sway": near 300 m (low and medium presets), far 1.5 km (high), all (ultra) | So a faster machine can turn them back up | No change in itself; the page's last note shortened to fit |
+
+How it was found. A first version switched shadows per 500 m tile and saved
+nothing. Two things together explained it. The sun's shadows only reach
+about 510 m (600 m on the level's sun x 0.85 at medium shadow quality). And
+a tile with any part within 300 m spans out to about 1 km. So nearly every
+tree inside the shadow range still cast one. Limits measured with
+`-ShipPlantDetail=1` (only the squares round the camera) and `-ShipPlants=0`:
+
+| Shadow depths (ms) | Run 1 | Run 2 |
+|---|---|---|
+| Shadows everywhere | 5.41 | 5.09 |
+| Only right round the camera | 4.25 | 4.19 |
+| No plants at all | 4.16 | 4.18 |
+
+So the trees' shadows cost about 1 ms here, and the 300 m limit wins back
+about two thirds of it.
+
+Sway: no measurable change in this view (Nanite visibility buffer 1.29 ->
+1.25-1.33 ms): the trees here are mostly farther than the shadow range
+anyway.
+
+Caveat on these runs: the Mac was busy. A crash reporter from another
+session's crashed filming run has been using a whole core since 11 Dec,
+macOS Software Update was working, and the load average was 12-13. Every run
+went at about 30 fps, limited by the render thread. That is why the absolute
+times are higher than in Phase 1. The before/after differences come from
+runs one after the other.
+
+Pictures: before against after, the mean difference per pixel was 1.3-3.4
+(out of 255). Two runs of the same build differ by 2.0-5.4, so the change
+is no bigger than the noise. The far shore's tree shadows are a little
+lighter.
