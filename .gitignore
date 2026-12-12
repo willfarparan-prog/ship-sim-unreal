@@ -39,6 +39,8 @@ Tools/roads/osm/
 Tools/roads/.venv/
 Tools/textures/ground/
 Content/Textures/Ground/
+# The sea's recordings: the user's licensed Mediterraneo Sound Pack (Tools/seasounds).
+Content/Sound/Sea/
 # The PK25 lateral buoy: someone else's model (licence unknown), kept and
 # imported locally (Tools/navaids/models.py, setup.py "navaids").
 Tools/navaids/pk25/

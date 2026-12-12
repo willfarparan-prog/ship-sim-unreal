@@ -197,6 +197,23 @@ yachts: with 2 m she rolls over turning hard at 30 knots. She is semi-planing
 bow wave stays low; as a plain displacement hull, at 30 knots it stood as high
 as her portholes.
 
+## Sea sounds
+
+Under the synthesised engines and wind, the sea itself: two looping recordings
+from the user's Cactus Sound Lab "Mediterraneo Sound Pack" (Standard Fab
+License, so kept out of git), small waves lapping in a calm and breaking seas
+mixed in as the sea builds, fainter the higher the camera and muffled in the
+wheelhouse. The J key's volume covers them too. Without the pack the game is
+as before.
+
+    python3 -I Tools/seasounds/prepare.py [path/to/mediterraneo_soundpack.unitypackage]
+    SHIPSIM_STEPS=seasounds "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+`prepare.py` takes the two recordings out of the package, makes each loop
+without a seam and evens their loudness. `-ShipSoundDump=<file.wav>` now also
+writes `<file>-mix.wav`, everything the game played. The model is the
+user's own download and is kept out of git like Frickie's.
+
 ## Build
 
 Unreal builds the code when you open the project. Each file compiles on its own

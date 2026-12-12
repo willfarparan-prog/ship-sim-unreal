@@ -2,7 +2,11 @@
 
 #include "ShipSession.h"
 
+#include "AudioMixerBlueprintLibrary.h"
+#include "Components/AudioComponent.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/Paths.h"
+#include "Sound/SoundWave.h"
 #include "Misc/FileHelper.h"
 #include "Misc/ScopeLock.h"
 #include "Sound/SoundGenerator.h"
@@ -94,6 +98,58 @@ void AShipSound::BeginPlay()
 	Chatter = std::make_unique<ss::RadioChatter>(
 		[Rng = std::mt19937(FPlatformTime::Cycles())]() mutable { return Rng() / 4294967296.0; });
 	Speaker->Start();
+
+	// The sea: looping, each from a random point so it never starts the same.
+	const auto Loop = [this](const TCHAR* Path) -> UAudioComponent* {
+		USoundWave* Wave = LoadObject<USoundWave>(nullptr, Path);
+		if (!Wave) return nullptr;
+		Wave->bLooping = true;
+		UAudioComponent* Sound = NewObject<UAudioComponent>(this);
+		Sound->bAutoActivate = false;
+		Sound->bIsUISound = true;
+		Sound->bAllowSpatialization = false;
+		Sound->SetSound(Wave);
+		Sound->SetupAttachment(RootComponent);
+		Sound->RegisterComponent();
+		Sound->SetVolumeMultiplier(0.001f);
+		Sound->SetLowPassFilterEnabled(true);
+		Sound->Play(FMath::FRandRange(0.f, FMath::Max(Wave->Duration - 1.f, 0.f)));
+		return Sound;
+	};
+	// -ShipSeaSound=0 leaves them out (testing: how much they add).
+	int32 Want = 1;
+	FParse::Value(FCommandLine::Get(), TEXT("ShipSeaSound="), Want);
+	SeaCalm = Want ? Loop(TEXT("/Game/Sound/Sea/SW_SeaCalm.SW_SeaCalm")) : nullptr;
+	SeaRough = Want ? Loop(TEXT("/Game/Sound/Sea/SW_SeaRough.SW_SeaRough")) : nullptr;
+	UE_LOG(LogTemp, Display, TEXT("SHIPSIM sea sounds: %s"), SeaCalm && SeaRough ? TEXT("on") : TEXT("missing (Tools/seasounds)"));
+}
+
+void AShipSound::Sea(FShipSession& Session, const ss::Vec3& Eye, bool bInside, float Dt)
+{
+	if (!SeaCalm || !SeaRough) return;
+	// Small waves lapping in a calm, breaking seas mixed in as they build;
+	// fainter the higher above the water you are, and muffled in a closed wheelhouse.
+	const FSimBoat& Boat = Session.CurrentBoat();
+	const double H = Session.Sea.SignificantHeight() * Boat.Shelter;
+	const double Rough = FMath::SmoothStep(0.5, 1.8, H);
+	const double Lively = 0.45 + 0.55 * FMath::SmoothStep(0.0, 1.2, H);
+	const double Far = 1 / (1 + FMath::Max(Eye.y - 6, 0.0) / 60);
+	const double Mix = 1.2 * Far * (bInside ? 0.35 : 1);
+	const double Want[2] = {Lively * (1 - 0.6 * Rough) * Mix, 1.1 * Rough * Mix};
+	const double K = 1 - FMath::Exp(-Dt / 0.8);
+	UAudioComponent* Sounds[2] = {SeaCalm, SeaRough};
+	for (int32 I = 0; I < 2; I++)
+	{
+		SeaGain[I] += (Want[I] - SeaGain[I]) * K;
+		Sounds[I]->SetVolumeMultiplier(FMath::Max(SeaGain[I] * Volume, 0.001));
+		Sounds[I]->SetLowPassFilterFrequency(bInside ? 1200.f : 20000.f);
+	}
+	if (Time > SeaLogged + 5)
+	{
+		SeaLogged = Time;
+		UE_LOG(LogTemp, Display, TEXT("SHIPSIM sea sounds: sea %.1f m, eye %.0f m up, calm %.2f rough %.2f, playing %d %d"), H, Eye.y,
+			SeaGain[0], SeaGain[1], SeaCalm->IsPlaying() ? 1 : 0, SeaRough->IsPlaying() ? 1 : 0);
+	}
 }
 
 void AShipSound::EndPlay(const EEndPlayReason::Type Reason)
@@ -104,6 +160,13 @@ void AShipSound::EndPlay(const EEndPlayReason::Type Reason)
 
 void AShipSound::SaveTape()
 {
+	// Everything the game played (the sea's recordings too), beside the synth's tape.
+	if (!MixPath.IsEmpty())
+	{
+		UAudioMixerBlueprintLibrary::StopRecordingOutput(this, EAudioRecordingExportType::WavFile,
+			FPaths::GetBaseFilename(MixPath), FPaths::GetPath(MixPath));
+		MixPath.Reset();
+	}
 	if (TapePath.IsEmpty()) return;
 	FScopeLock Hold(&Speaker->Tape->Lock);
 	SaveWav(TapePath, Speaker->Tape->Samples, Speaker->Tape->Rate);
@@ -114,6 +177,8 @@ void AShipSound::SaveTape()
 void AShipSound::Record(const FString& Path)
 {
 	TapePath = Path;
+	MixPath = FPaths::GetPath(Path) / FPaths::GetBaseFilename(Path) + TEXT("-mix");
+	UAudioMixerBlueprintLibrary::StartRecordingOutput(this, 0.f);
 	FScopeLock Hold(&Speaker->Tape->Lock);
 	Speaker->Tape->bOn = true;
 }
@@ -199,4 +264,5 @@ void AShipSound::Show(FShipSession& Session, const ss::Vec3& Eye, bool bInside, 
 		if (Whistle.bToYou && FCStringAnsi::Strcmp(Channel, "13") == 0) Synth.Radio(2.5);
 	}
 	Session.Whistles.Reset();
+	Sea(Session, Eye, bInside, Dt);
 }

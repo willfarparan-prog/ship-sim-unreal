@@ -3,7 +3,7 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, roads, navaids, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, roads, seasounds, navaids, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
@@ -66,6 +66,21 @@ def import_file(path, folder):
     task.replace_existing = True
     task.save = True
     assets.import_asset_tasks([task])
+
+
+def sea_sounds():
+    """The sea's recordings (Tools/seasounds/prepare.py) as looping sounds."""
+    source = os.path.join(PROJECT, "Saved", "SeaSounds")
+    for name in ("SW_SeaCalm", "SW_SeaRough"):
+        path = os.path.join(source, name + ".wav")
+        if not os.path.exists(path):
+            log("no %s: run Tools/seasounds/prepare.py first" % path)
+            continue
+        import_file(path, "/Game/Sound/Sea")
+        wave = unreal.load_asset("/Game/Sound/Sea/" + name)
+        wave.set_editor_property("looping", True)
+        unreal.EditorAssetLibrary.save_loaded_asset(wave)
+        log("sea sound %s: %.1f s" % (name, wave.get_editor_property("duration")))
 
 
 def import_boats(prefix="", source=MODELS):
@@ -1449,6 +1464,8 @@ if "walker" in STEPS:
     walker()
 if "jason" in STEPS:
     jason()
+if "seasounds" in STEPS:
+    sea_sounds()
 if "level" in STEPS:
     level()
 log("setup done")

@@ -1,5 +1,7 @@
 // The sound: engines, water, wind, bumps, horns and the VHF, synthesised by
-// SimCore/SoundSim and played through one Unreal synth component.
+// SimCore/SoundSim and played through one Unreal synth component; and under it
+// the sea itself, two looping recordings (calm and rough) from the user's
+// sound pack, when Tools/seasounds has brought them in.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -68,6 +70,16 @@ public:
 private:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UShipSynth> Speaker;
+	/** The sea's recordings: calm, rough. Null without the sound pack. */
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> SeaCalm;
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> SeaRough;
+	double SeaGain[2] = {0, 0};
+	double SeaLogged = 0;
+	FString MixPath;
+
+	void Sea(FShipSession& Session, const ss::Vec3& Eye, bool bInside, float Dt);
 
 	ss::SoundDirector Director;
 	ss::SoundTargets Targets;  // kept: a voice that stops holds its note while fading
