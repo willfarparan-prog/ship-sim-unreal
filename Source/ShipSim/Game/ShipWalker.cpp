@@ -253,7 +253,7 @@ bool AShipWalker::ClearOfEdges() const
 
 FVector UShipWalkerMovement::GetImpartedMovementBaseVelocity() const
 {
-	const UPrimitiveComponent* Base = GetMovementBase();
+	const UPrimitiveComponent* Base = Cast<UPrimitiveComponent>(GetMovementBaseObject());
 	const AShipBoat* Boat = Base ? Cast<AShipBoat>(Base->GetOwner()) : nullptr;
 	if (!Boat || !CharacterOwner) return Super::GetImpartedMovementBaseVelocity();
 	return Boat->PointVelocity(CharacterOwner->GetActorLocation() - FVector(0, 0, CharacterOwner->GetSimpleCollisionHalfHeight()));
