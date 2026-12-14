@@ -19,6 +19,13 @@ static constexpr double kSlamStart = 1.2;
 // up in a hard turn at speed.
 static constexpr double kDeadriseLift = 0.05;
 
+const char* ForceParts::Name(int part)
+{
+	static const char* const names[Count] = {"weight", "buoyancy", "slam", "deckwater", "waves", "resistance",
+		"hull", "damping", "stabilisers", "wind", "thrust", "rudder", "other"};
+	return part >= 0 && part < Count ? names[part] : "?";
+}
+
 Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 {
 	const BoatDef& d = *def;
@@ -225,7 +232,13 @@ void Vessel::Step(double dt)
 		if ((ln->a.body ? ln->a.body : ln->b.body) == this) ln->Update(dt);
 	const int n = std::max(1, static_cast<int>(JsRound(dt / (kTick / kSubsteps))));
 	const double h = dt / n;
+	partSum = ForceParts();
 	for (int i = 0; i < n; i++) Substep(h);
+	for (int i = 0; i < ForceParts::Count; i++)
+	{
+		forces.force[i] = partSum.force[i] * (1.0 / n);
+		forces.moment[i] = partSum.moment[i] * (1.0 / n);
+	}
 
 	const Vec3 rel = (vel - waterVel).Rotated(q.Inverse());
 	speed = -rel.z;
@@ -294,6 +307,20 @@ void Vessel::Substep(double h)
 	const double u = -vB.z;
 	const double sv = vB.x;
 
+	// Each source's share of the force and moment, for the overlay and telemetry:
+	// what the running totals gained since the last mark. (Read only: the sums
+	// themselves are untouched.)
+	Vec3 markF, markT, FB, TB;
+	const auto mark = [&](int part)
+	{
+		const Vec3 f = F.Rotated(qInv) + FB, t = Tq.Rotated(qInv) + TB;
+		partSum.force[part] += f - markF;
+		partSum.moment[part] += t - markT;
+		markF = f;
+		markT = t;
+	};
+	mark(ForceParts::Weight);
+
 	// Buoyancy.
 	double wetArea = 0, wetVol = 0;
 	Vec3 B;  // centre of the displaced water (world, from G) x volume
@@ -303,9 +330,10 @@ void Vessel::Substep(double h)
 	const Vec3 rollW = classicHydro ? Vec3() : Vec3(0, 0, omega.z).Rotated(q);
 	// How far she heels, degrees (+ starboard side up), for a planing hull's lift.
 	const double heel = Rad2Deg(std::asin(Clamp(Vec3(1, 0, 0).Rotated(q).y, -1, 1)));
-	for (const Pillar& pl : pillars)
+	for (Pillar& pl : pillars)
 	{
 		Vec3 r = pl.r.Rotated(q);
+		pl.fy = 0;
 		const double wetDepth = pl.water - (pos.y + r.y);
 		if (wetDepth <= 0) continue;
 		// Deeper in, short waves push less (the surface itself still wets her).
@@ -337,12 +365,15 @@ void Vessel::Substep(double h)
 		// Push at the centre of the submerged part, up the hull's own vertical.
 		r = Vec3(pl.r.x, pl.r.y + d * 0.5, pl.r.z).Rotated(q);
 		B += r * (pl.area * d);
+		pl.fy = fy;
 		F.y += fy;
 		Tq.x += -r.z * fy;
 		Tq.z += r.x * fy;
 	}
 	wetFrac = wetArea / totalArea;
 	slam = slamAll;
+	partSum.force[ForceParts::Slam] += Vec3(0, slamAll, 0).Rotated(qInv);
+	mark(ForceParts::Buoyancy);
 	const double wet = Clamp(wetFrac / wetFrac0, 0, 1);
 	// Water shipped on deck weighs the boat down where it lies.
 	if (deckWater.volume > 0)
@@ -353,6 +384,7 @@ void Vessel::Substep(double h)
 		Tq.x += -r.z * fy;
 		Tq.z += r.x * fy;
 	}
+	mark(ForceParts::DeckWater);
 	// Froude-Krylov: passing waves push the hull.
 	if (wetVol > 0)
 	{
@@ -365,14 +397,16 @@ void Vessel::Substep(double h)
 		Tq.y += B.z * fx - B.x * fz;
 		Tq.z += -B.y * fx;
 	}
+	buoyCentre = B.Rotated(qInv);
+	mark(ForceParts::Waves);
 
 	// Hydrodynamic forces in the body frame.
-	Vec3 FB, TB;
 	const double dragScale = (p.planing != 0 ? 0.3 + 0.7 * wet : wet) * shallow.drag;
 	// The rising keel at the bow turns part of a slam against her way.
 	if (u > 0) FB.z += 0.3 * slamBow;
 	if (classicHydro) FB.z += kU * u * std::fabs(u) * dragScale;
 	else FB.z += (u >= 0 ? 1 : -1) * hydro.Resistance(u) * dragScale;
+	mark(ForceParts::Resistance);
 
 	const double fs = -(kV * sv * std::fabs(sv) + cV * std::fabs(u) * sv) * wet * shallow.sway;
 	FB.x += fs;
@@ -384,6 +418,7 @@ void Vessel::Substep(double h)
 	double clrY = clr.y;
 	if (!classicHydro && p.planing != 0) clrY *= SmoothStep(std::max(u, 0.0) / std::sqrt(kGrav * def->L), 1.0, 2.0);
 	TB.z += -clrY * fs;
+	mark(ForceParts::Hull);
 
 	const double yawRate = omega.y;
 	// (a planing hull riding bow-up grips harder with what is left in the water)
@@ -404,11 +439,15 @@ void Vessel::Substep(double h)
 		// (the lift is under her: none once she is on her beam ends)
 		TB.x += hydro.TrimMoment(u, std::asin(Clamp(Vec3(0, 0, -1).Rotated(q).y, -1, 1))) * wet * std::max(Vec3(0, 1, 0).Rotated(q).y, 0.0);
 		// The water a wave accelerates carries the added mass along too.
+		mark(ForceParts::Damping);
 		const Vec3 accB = waterAcc.Rotated(qInv);
 		FB.x += hydro.addedMass.x * accB.x * wet;
 		FB.z += hydro.addedMass.z * accB.z * wet;
+		mark(ForceParts::Waves);
 	}
+	mark(ForceParts::Damping);
 	TB.z += stabilisers.RollMoment(std::max(u, 0.0), omega.z) * wet;
+	mark(ForceParts::Stabilisers);
 
 	// Wind.
 	const double wa = Deg2Rad(sea->windFrom);
@@ -421,6 +460,7 @@ void Vessel::Substep(double h)
 	TB.y += windCE.z * fwx;
 	TB.z += -windCE.y * fwx;
 	TB.x += windCE.y * fwz;
+	mark(ForceParts::Wind);
 
 	// Propulsion.
 	if (propWater > 0)
@@ -445,6 +485,7 @@ void Vessel::Substep(double h)
 		{
 			FB.z += -thrust;
 			TB.x += propR.y * -thrust;
+			mark(ForceParts::Thrust);
 			// Rudder in the propeller wash.
 			double lift = 0;
 			if (classicHydro)
@@ -471,8 +512,10 @@ void Vessel::Substep(double h)
 			FB.x += -lift;
 			TB.y += rudderR.z * -lift;
 			TB.z += -rudderR.y * -lift;
+			mark(ForceParts::Rudder);
 		}
 	}
+	mark(ForceParts::Thrust);
 
 	systems.ThrusterForce(u, FB, TB);
 	systems.AnchorForce(*this, F, Tq);
@@ -480,6 +523,7 @@ void Vessel::Substep(double h)
 	for (Line* ln : lines) ln->Force(*this, F, Tq);
 	if (fenders) FenderForce(*this, *fenders, F, Tq);
 	shallow.Apply(*this, F, Tq, FB, TB);
+	mark(ForceParts::Other);
 
 	// Body-frame force/torque -> world.
 	F += FB.Rotated(q);
