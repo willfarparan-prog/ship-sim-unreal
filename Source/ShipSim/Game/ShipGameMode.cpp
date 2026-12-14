@@ -112,7 +112,9 @@ void AShipGameMode::BeginPlay()
 	// The sea's snapshots are made on another thread, with everything the
 	// water material reads as well as what the boats float on.
 	Session.Sea.SetVisuals(true);
+	Debug.BeforeStart(Session);
 	Session.Start();
+	Debug.AfterStart(Session);
 	Session.Sea.StartWorker();
 	Session.Wake.StartWorker();
 	if (Session.Boats.empty()) return;
@@ -303,6 +305,7 @@ void AShipGameMode::EndPlay(const EEndPlayReason::Type Reason)
 	// change would otherwise leave them running on a world that has gone).
 	Session.Wake.StopWorker();
 	Session.Sea.StopWorker();
+	Debug.End();
 	Super::EndPlay(Reason);
 }
 
@@ -337,6 +340,7 @@ void AShipGameMode::Tick(float DeltaSeconds)
 		SHIP_SCOPE(PlaceActors);
 		PlaceActors(DeltaSeconds);
 	}
+	Debug.Draw(GetWorld(), Session);
 	if (bWalkSoon)
 	{
 		bWalkSoon = false;

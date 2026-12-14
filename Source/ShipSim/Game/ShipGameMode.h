@@ -6,6 +6,7 @@
 #include "GameFramework/GameModeBase.h"
 
 #include "Bridge.h"
+#include "ShipDebug.h"
 #include "ShipSession.h"
 #include "ShipSettings.h"
 
@@ -45,6 +46,8 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	FShipSession Session;
+	/** Telemetry, the fixed test sea and the force and wave overlays (-ShipTelemetry, -ShipFixedSea, ShipSim.Debug.*). */
+	FShipDebug Debug;
 	/** What the weather keys just did, for a few seconds on screen. */
 	FString WeatherNote;
 	double WeatherNoteLeft = 0;

@@ -137,6 +137,7 @@ void AShipHUD::DrawHUD()
 	const bool bConsole = Console && Game->ConsoleUp();
 	Instruments(*Game);
 	Traffic(*Game);
+	Game->Debug.Panel(Canvas, Scale, Game->Session);
 	if (bConsole) Console->Draw(*this, Canvas, *Game, Held);
 	else
 	{
