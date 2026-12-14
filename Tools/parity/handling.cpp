@@ -1,15 +1,30 @@
 // How each boat handles, in numbers: speeds for the telegraph, the turning
-// circle, the crash stop, roll decay, and whether long time steps give the same
-// answer. "old" is the browser sim's forces, "new" Hydro.h. Fails if anything
-// blows up or a long step drifts from the 1/60 s run.
-// Build and run with Tools/parity/handling.sh.
+// circle, the crash stop, her stability (GZ curve, GM) and natural periods, and
+// whether long time steps give the same answer. "old" is the browser sim's
+// forces, "new" Hydro.h. Then a table of the new numbers against each boat's
+// targets in Tools/parity/handling-targets.json.
+//
+// Fails if anything blows up, a long step drifts from the 1/60 s run, or a
+// number leaves its target (unless that target is listed as known).
+//
+// Build and run with Tools/parity/handling.sh [options]:
+//   --only <boat id>           one boat
+//   --targets <file>           other targets
+//   --telemetry <boat id> <turn|stop|rough|zigzag> <file.csv>
+//                              write one scenario's telemetry and stop
 #include "BoatDef.h"
 #include "Sea.h"
+#include "Stability.h"
+#include "Telemetry.h"
 #include "Vessel.h"
 
 #include <cstdio>
+#include <cstring>
+#include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
+#include <unistd.h>
 
 using namespace ss;
 
@@ -27,6 +42,19 @@ Json ReadJson(const std::string& path)
 		std::exit(2);
 	}
 	return j;
+}
+
+/** boats.json, then the extra boats in Content/Data/Extra (as the game). */
+std::vector<BoatDef> AllBoats(const std::string& root)
+{
+	std::vector<BoatDef> boats = LoadBoats(ReadJson(root + "/Content/Data/boats.json"));
+	std::vector<std::string> extras;
+	std::error_code ec;
+	for (const auto& e : std::filesystem::directory_iterator(root + "/Content/Data/Extra", ec))
+		if (e.path().extension() == ".json") extras.push_back(e.path().string());
+	std::sort(extras.begin(), extras.end());
+	for (const std::string& f : extras) boats.push_back(BoatDef::FromJson(ReadJson(f)["boat"]));
+	return boats;
 }
 
 void Run(Vessel& v, TestSea& sea, double seconds, double dt = kTick)
@@ -49,7 +77,10 @@ double Settle(const BoatDef& boat, double lever)
 	return v.speed / kKnot;
 }
 
-void Turn(const BoatDef& boat, double& advance, double& tactical, double& knots)
+// Full ahead, then hard over (to starboard) until she has turned a full
+// circle. heel: the most she leans once she has turned 90 degrees, in the
+// steady turn, degrees, + outward (to port); outward: whether she leans out.
+void Turn(const BoatDef& boat, double& advance, double& tactical, double& knots, double& heel, double& radius, double& sog)
 {
 	TestSea sea;
 	Vessel v(boat, sea);
@@ -58,7 +89,7 @@ void Turn(const BoatDef& boat, double& advance, double& tactical, double& knots)
 	Run(v, sea, boat.L > 100 ? 2400 : 600);
 	const double x0 = v.pos.x, z0 = v.pos.z, h0 = v.Heading();
 	v.steerCmd = 1;
-	advance = tactical = 0;
+	advance = tactical = heel = 0;
 	double turned = 0, last = h0;
 	for (int i = 0; i < 60 * 900 && turned < 360; i++)
 	{
@@ -70,8 +101,17 @@ void Turn(const BoatDef& boat, double& advance, double& tactical, double& knots)
 		last = h;
 		if (advance == 0 && turned >= 90) advance = std::hypot(0.0, v.pos.z - z0);
 		if (tactical == 0 && turned >= 180) tactical = std::fabs(v.pos.x - x0);
+		if (turned >= 90)
+		{
+			double pitch = 0, roll = 0;
+			v.Attitude(pitch, roll);
+			if (std::fabs(roll) > std::fabs(heel)) heel = -roll;
+		}
 	}
 	knots = v.speed / kKnot;
+	// The steady turn's radius: her speed over her rate of turn.
+	radius = std::fabs(v.omega.y) > 1e-6 ? v.sog / std::fabs(v.omega.y) : 0;
+	sog = v.sog;
 }
 
 void Stop(const BoatDef& boat, double& metres, double& seconds, double& swung)
@@ -93,42 +133,74 @@ void Stop(const BoatDef& boat, double& metres, double& seconds, double& swung)
 	swung = Wrap180(v.Heading() - h0);
 }
 
-// Heeled 10 degrees in still water and let go.
-void Roll(const BoatDef& boat, double& period, double& settle)
+// Pushed off her rest in still water and let go: heave (down a twentieth of
+// her draught), pitch (1 degree bow down) or roll (10 degrees). The period from
+// the zero crossings, the damping ratio from the first two swings, and when it
+// stays under a fifth of the push. Period 0: she doesn't swing back past rest.
+struct Swing { double period = 0, zeta = 0, settle = 0; };
+enum class Axis { Heave, Pitch, Roll };
+Swing Oscillate(const BoatDef& boat, Axis axis)
 {
 	TestSea sea;
 	Vessel v(boat, sea);
 	v.Place(0, 0, 0);
-	Run(v, sea, 20);
-	v.q = v.q * Quat::AxisAngle(Vec3(0, 0, 1), Deg2Rad(10));
-	v.q.Normalize();
-	double pitch = 0, roll = 0, was = 0, firstCross = -1, lastCross = -1, peak = 0;
+	Run(v, sea, 30);
+	const auto read = [&]
+	{
+		double pitch = 0, roll = 0;
+		v.Attitude(pitch, roll);
+		return axis == Axis::Heave ? v.pos.y : (axis == Axis::Pitch ? pitch : roll);
+	};
+	const double rest = read();
+	double push = 0;
+	if (axis == Axis::Heave)
+	{
+		push = 0.05 * boat.T;
+		v.pos.y -= push;
+	}
+	else
+	{
+		push = axis == Axis::Pitch ? 1 : 10;
+		const Vec3 about = axis == Axis::Pitch ? Vec3(1, 0, 0) : Vec3(0, 0, 1);
+		v.q = v.q * Quat::AxisAngle(about, Deg2Rad(axis == Axis::Pitch ? -push : push));
+		v.q.Normalize();
+	}
+	Swing out;
+	double was = read() - rest, firstCross = -1, lastCross = -1, peak = 0;
+	std::vector<double> peaks;
 	int crossings = 0;
-	period = 0;
-	settle = 0;
-	v.Attitude(pitch, was);
 	for (int i = 1; i <= 60 * 120; i++)
 	{
 		Run(v, sea, kTick);
-		v.Attitude(pitch, roll);
-		const double t = i * kTick;
-		if ((roll < 0) != (was < 0))
+		const double x = read() - rest, t = i * kTick;
+		if ((x < 0) != (was < 0))
 		{
 			if (firstCross < 0) firstCross = t;
 			else crossings++;
 			lastCross = t;
+			peaks.push_back(peak);
+			peak = 0;
 		}
-		peak = std::fabs(roll);
-		if (peak > 2) settle = t;
-		was = roll;
+		peak = std::max(peak, std::fabs(x));
+		if (std::fabs(x) > 0.2 * std::fabs(push)) out.settle = t;
+		was = x;
 	}
-	if (crossings > 0) period = 2 * (lastCross - firstCross) / crossings;
+	if (crossings > 0) out.period = 2 * (lastCross - firstCross) / crossings;
+	// Peaks one period apart: the first (the push itself) and the one after the second crossing.
+	const double p0 = std::fabs(push), p2 = peaks.size() > 2 ? peaks[2] : 0;
+	if (p2 > 0)
+	{
+		const double delta = std::log(p0 / p2);
+		out.zeta = delta / std::sqrt(4 * kPi * kPi + delta * delta);
+	}
+	else out.zeta = 1;
+	return out;
 }
 
 struct End { double x, z, heading, worstRoll, worstPitch; bool finite, sane; };
 
 // Hard turns, a head and a beam sea and a gale, stepped dt at a time.
-End Rough(const BoatDef& boat, double dt, double nudge = 0)
+End Rough(const BoatDef& boat, double dt, double nudge = 0, std::ofstream* tape = nullptr)
 {
 	TestSea sea;
 	sea.AddWave(2.5, 8, 180);
@@ -147,6 +219,7 @@ End Rough(const BoatDef& boat, double dt, double nudge = 0)
 		v.steerCmd = t < 30 ? 0 : (t < 60 ? 1 : -1);
 		sea.time = t + dt;
 		v.Tick(dt);
+		if (tape) *tape << TelemetryRow(v, sea.time);
 		double pitch = 0, roll = 0;
 		v.Attitude(pitch, roll);
 		out.worstRoll = std::max(out.worstRoll, std::fabs(roll));
@@ -165,30 +238,152 @@ End Rough(const BoatDef& boat, double dt, double nudge = 0)
 	out.heading = v.Heading();
 	return out;
 }
+// One scenario run for its telemetry, a row a tick.
+bool Tape(const BoatDef& boat, const std::string& scenario, const std::string& file)
+{
+	std::ofstream out(file);
+	if (!out) return false;
+	out << TelemetryHeader();
+	if (scenario == "rough")
+	{
+		Rough(boat, kTick, 0, &out);
+		return true;
+	}
+	TestSea sea;
+	Vessel v(boat, sea);
+	v.Place(0, 0, 0);
+	v.throttleCmd = 1;
+	// Up to speed first, unrecorded.
+	Run(v, sea, boat.L > 100 ? 2400 : 600);
+	const double t0 = sea.time, h0 = v.Heading();
+	const double length = scenario == "turn" ? (boat.L > 100 ? 1200 : 240) : (scenario == "stop" ? (boat.L > 100 ? 900 : 120) : (boat.L > 100 ? 1500 : 300));
+	double side = 1;
+	for (int i = 0; i < static_cast<int>(length / kTick); i++)
+	{
+		const double t = sea.time - t0;
+		if (scenario == "turn") v.steerCmd = t > 10 ? 1 : 0;
+		else if (scenario == "stop") v.throttleCmd = t > 10 ? -1 : 1;
+		else if (scenario == "zigzag")
+		{
+			// 20/20: helm 20 degrees one way until she has swung 20 off the course, then the other.
+			const double off = Wrap180(v.Heading() - h0);
+			if (side > 0 && off > 20) side = -1;
+			if (side < 0 && off < -20) side = 1;
+			v.steerCmd = t > 10 ? side * std::min(20 / boat.physics.maxSteer, 1.0) : 0;
+		}
+		else return false;
+		sea.time += kTick;
+		v.Tick(kTick);
+		out << TelemetryRow(v, sea.time - t0);
+	}
+	return true;
+}
+
+using Metrics = std::map<std::string, double>;
+
+const char* const kOrder[] = {"top_kn", "advance_L", "tactical_L", "turn_heel_deg", "stop_L", "roll_s", "heave_s", "pitch_s", "GM_m",
+	"GZmax_deg", "vanish_deg", "area30", "area40", "area30_40", "GZ30_m", "rough_roll_deg"};
 }
 
 int main(int argc, char** argv)
 {
-	const std::string root = argc > 1 ? argv[1] : ".";
-	const std::vector<BoatDef> boats = LoadBoats(ReadJson(root + "/Content/Data/boats.json"));
+	std::string root = ".", only, targetsFile;
+	std::string tapeBoat, tapeScenario, tapeFile;
+	for (int i = 1; i < argc; i++)
+	{
+		const std::string a = argv[i];
+		if (a == "--only" && i + 1 < argc) only = argv[++i];
+		else if (a == "--targets" && i + 1 < argc) targetsFile = argv[++i];
+		else if (a == "--telemetry" && i + 3 < argc)
+		{
+			tapeBoat = argv[++i];
+			tapeScenario = argv[++i];
+			tapeFile = argv[++i];
+		}
+		else root = a;
+	}
+	if (targetsFile.empty()) targetsFile = root + "/Tools/parity/handling-targets.json";
+	const std::vector<BoatDef> boats = AllBoats(root);
+
+	if (!tapeFile.empty())
+	{
+		for (const BoatDef& boat : boats)
+			if (boat.id == tapeBoat)
+			{
+				if (!Tape(boat, tapeScenario, tapeFile))
+				{
+					std::fprintf(stderr, "could not write %s, or no scenario '%s' (turn, stop, rough, zigzag)\n", tapeFile.c_str(), tapeScenario.c_str());
+					return 2;
+				}
+				std::printf("%s: %s telemetry in %s\n", boat.id.c_str(), tapeScenario.c_str(), tapeFile.c_str());
+				return 0;
+			}
+		std::fprintf(stderr, "no boat '%s'\n", tapeBoat.c_str());
+		return 2;
+	}
+
 	int failed = 0;
+	std::vector<std::pair<std::string, Metrics>> measured;
 	for (const BoatDef& boat : boats)
 	{
+		if (!only.empty() && boat.id != only) continue;
+		Metrics m;
 		std::printf("%s (L %.0f m)\n", boat.id.c_str(), boat.L);
 		for (const bool classic : {true, false})
 		{
 			Vessel::classicHydro = classic;
 			const char* name = classic ? "old" : "new";
-			double advance, tactical, turnKnots, metres, seconds, swung, period, settle;
-			Turn(boat, advance, tactical, turnKnots);
+			double advance, tactical, turnKnots, turnHeel, turnRadius, turnSog, metres, seconds, swung;
+			Turn(boat, advance, tactical, turnKnots, turnHeel, turnRadius, turnSog);
+			// What the textbook gives for that turn: tan(heel) = V^2 (KG - T/2) / (g R GM).
+			const StabilityReport st0 = MeasureStability(boat);
+			const double V = turnSog, R = std::max(turnRadius, 1.0);
+			const double textbook = Rad2Deg(std::atan(V * V * (boat.physics.KG - boat.T / 2) / (kGrav * R * std::max(st0.GM, 0.01))));
 			Stop(boat, metres, seconds, swung);
-			Roll(boat, period, settle);
-			std::printf("  %s: knots at dead slow/slow/half/full/nav %.1f %.1f %.1f %.1f %.1f | turn: advance %.1f L, tactical %.1f L, slows to %.1f kt\n",
-				name, Settle(boat, 0.12), Settle(boat, 0.25), Settle(boat, 0.45), Settle(boat, 0.7), Settle(boat, 1.0),
-				advance / boat.L, tactical / boat.L, turnKnots);
-			std::printf("       crash stop %.1f L in %.0f s, swinging %.0f deg | roll period %.1f s, under 2 deg after %.0f s\n",
-				metres / boat.L, seconds, swung, period, settle);
+			const Swing roll = Oscillate(boat, Axis::Roll);
+			const double full = Settle(boat, 1.0);
+			std::printf("  %s: knots at dead slow/slow/half/full/nav %.1f %.1f %.1f %.1f %.1f | turn: advance %.1f L, tactical %.1f L, slows to %.1f kt, heels %.1f deg %s (textbook %.1f out)\n",
+				name, Settle(boat, 0.12), Settle(boat, 0.25), Settle(boat, 0.45), Settle(boat, 0.7), full,
+				advance / boat.L, tactical / boat.L, turnKnots, std::fabs(turnHeel), turnHeel >= 0 ? "out" : "in", textbook);
+			std::printf("       crash stop %.1f L in %.0f s, swinging %.0f deg | roll period %.1f s, damping %.2f of critical, under 2 deg after %.0f s\n",
+				metres / boat.L, seconds, swung, roll.period, roll.zeta, roll.settle);
+			if (!classic)
+			{
+				m["top_kn"] = full;
+				m["advance_L"] = advance / boat.L;
+				m["tactical_L"] = tactical / boat.L;
+				m["turn_heel_deg"] = turnHeel;  // + outward
+				m["stop_L"] = metres / boat.L;
+				m["roll_s"] = roll.period;
+			}
 		}
+		Vessel::classicHydro = false;
+		const Swing heave = Oscillate(boat, Axis::Heave), pitch = Oscillate(boat, Axis::Pitch);
+		m["heave_s"] = heave.period;
+		m["pitch_s"] = pitch.period;
+		std::printf("  new: heave period %.1f s (damping %.2f), pitch period %.1f s (damping %.2f)\n", heave.period, heave.zeta, pitch.period, pitch.zeta);
+
+		// Stability in calm water, from the same columns.
+		const StabilityReport st = MeasureStability(boat);
+		std::printf("  stability: %.0f t, KG %.2f KB %.2f BM %.2f m; GM %.2f m (from the hull's shape %.2f), GM long %.0f m\n",
+			st.tonnes, st.KG, st.KB, st.BM, st.GM, st.GMshape, st.GML);
+		std::printf("       biggest righting arm %.2f m at %.0f deg, vanishes at %.0f deg | area to 30 %.3f, to 40 %.3f, 30-40 %.3f m rad | GZ at 30 %.2f m\n",
+			st.maxGZ, st.maxGZAngle, st.vanishing, st.area30, st.area40, st.area30to40, st.GZ30);
+		std::printf("       undamped periods from the inertias: roll %.1f s, heave %.1f s, pitch %.1f s\n", st.rollPeriod, st.heavePeriod, st.pitchPeriod);
+		std::printf("       GZ (m) every 10 deg:");
+		for (int d = 0; d <= 180; d += 10) std::printf(" %.2f", st.curve[d].GZ);
+		std::printf("\n");
+		bool floats = true;
+		for (const StabilityReport::Point& p : st.curve) floats = floats && p.floats;
+		if (!floats) std::printf("       (at some heels she found no level to float at)\n");
+		m["GM_m"] = st.GM;
+		m["GZmax_deg"] = st.maxGZAngle;
+		m["vanish_deg"] = st.vanishing;
+		m["area30"] = st.area30;
+		m["area40"] = st.area40;
+		m["area30_40"] = st.area30to40;
+		m["GZ30_m"] = st.GZ30;
+
 		// The same rough scenario on the old forces, for comparison.
 		Vessel::classicHydro = true;
 		const End before = Rough(boat, kTick);
@@ -196,6 +391,7 @@ int main(int argc, char** argv)
 		std::printf("  rough, old forces: worst roll %.1f pitch %.1f deg\n", before.worstRoll, before.worstPitch);
 		// Long steps (new forces) must land where the short ones do.
 		const End base = Rough(boat, kTick);
+		m["rough_roll_deg"] = base.worstRoll;
 		// A boat tumbling in a capsize is chaotic: moved a thousandth of a
 		// millimetre at the start it ends somewhere else. Allow that much.
 		const End nudged = Rough(boat, kTick, 1e-6);
@@ -211,7 +407,57 @@ int main(int argc, char** argv)
 			std::printf("  step %5.3f s: %s, worst roll %4.1f pitch %4.1f deg, ends %.1f m from the 1/60 run\n",
 				dt, ok ? "ok" : "FAIL", e.worstRoll, e.worstPitch, off);
 		}
+		measured.emplace_back(boat.id, m);
 	}
-	std::printf(failed ? "\n%d FAILED\n" : "\nall stable\n", failed);
-	return failed ? 1 : 0;
+	std::printf(failed ? "\n%d FAILED to stay stable\n" : "\nall stable\n", failed);
+
+	// The new numbers against the targets.
+	const Json targets = ReadJson(targetsFile);
+	const bool colour = isatty(1);
+	const char* red = colour ? "\033[31m" : "";
+	const char* amber = colour ? "\033[33m" : "";
+	const char* green = colour ? "\033[32m" : "";
+	const char* plain = colour ? "\033[0m" : "";
+	int missed = 0, known = 0, fixed = 0;
+	std::printf("\nTargets (%s)\n", targetsFile.c_str());
+	std::printf("%-12s %-15s %9s   %-17s %s\n", "boat", "metric", "value", "target", "");
+	for (const auto& [id, m] : measured)
+	{
+		const Json& t = targets["boats"][id.c_str()];
+		if (t.IsNull())
+		{
+			std::printf("%-12s (no targets)\n", id.c_str());
+			continue;
+		}
+		for (const char* key : kOrder)
+		{
+			const auto it = m.find(key);
+			if (it == m.end()) continue;
+			const Json& range = t["targets"][key];
+			const double x = it->second;
+			char want[32] = "-";
+			bool in = true;
+			if (!range.IsNull())
+			{
+				const Json& lo = range.At(0);
+				const Json& hi = range.At(1);
+				if (!lo.IsNull() && !hi.IsNull()) std::snprintf(want, sizeof want, "%g to %g", lo.Num(), hi.Num());
+				else if (!lo.IsNull()) std::snprintf(want, sizeof want, "at least %g", lo.Num());
+				else if (!hi.IsNull()) std::snprintf(want, sizeof want, "at most %g", hi.Num());
+				in = (lo.IsNull() || x >= lo.Num()) && (hi.IsNull() || x <= hi.Num());
+			}
+			const bool isKnown = !t["known"][key].IsNull();
+			const char* verdict = range.IsNull() ? "" : (in ? (isKnown ? "ok, but listed as known: take it off" : "ok") : (isKnown ? "KNOWN" : "FAIL"));
+			const char* tint = range.IsNull() ? plain : (in ? green : (isKnown ? amber : red));
+			if (!range.IsNull() && !in && !isKnown) missed++;
+			if (!range.IsNull() && !in && isKnown) known++;
+			if (!range.IsNull() && in && isKnown) fixed++;
+			std::printf("%-12s %-15s %9.3g   %-17s %s%s%s", id.c_str(), key, x, want, tint, verdict, plain);
+			if (!in && isKnown) std::printf(" (%s)", t["known"][key].Str().c_str());
+			std::printf("\n");
+		}
+	}
+	std::printf("\n%d outside their targets, %d known, %d known that now pass\n", missed, known, fixed);
+	std::printf(failed || missed ? "FAILED\n" : "all stable, all targets met or known\n");
+	return failed || missed ? 1 : 0;
 }
