@@ -16,6 +16,7 @@
 #include "WaveSea.h"
 #include "Weather.h"
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -81,6 +82,15 @@ public:
 	/** A frame of the water against the hulls and the trails, as drawn from Eye. */
 	void FlyWakes(double Dt, const ss::Vec3& Eye);
 	int32 SeaPreset = 1;
+	/** Testing (-ShipFixedSea, ShipDebug): a wind sea that stands in for every sea state. */
+	struct FFixedSea
+	{
+		bool bOn = false;
+		double WindKts = 18, HeightScale = 1, Choppiness = 0.75, From = 230;
+	};
+	FFixedSea FixedSea;
+	/** Called after each fixed tick with the sim time (the telemetry). */
+	std::function<void(double)> OnTick;
 	ss::Traffic Traffic;
 	int32 Density = 2;  // off, light, normal, busy
 	TArray<FTrafficNote> Notes;

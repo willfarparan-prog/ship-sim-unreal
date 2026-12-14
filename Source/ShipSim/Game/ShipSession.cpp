@@ -326,6 +326,15 @@ void FShipSession::SetSeaPreset(int32 Index)
 	Sea.choppiness = State.choppiness;
 	Sea.swellHeight = State.swellHeight;
 	Sea.swellPeriod = State.swellPeriod;
+	if (FixedSea.bOn)
+	{
+		Sea.windKts = FixedSea.WindKts;
+		Sea.windFrom = FixedSea.From;
+		Sea.heightScale = FixedSea.HeightScale;
+		Sea.choppiness = FixedSea.Choppiness;
+		Sea.swellHeight = 0;
+		Sea.swellPeriod = 11;
+	}
 	Sea.Build();
 	UpdateShelter();
 }
@@ -606,6 +615,7 @@ void FShipSession::Tick()
 		Job.Mission->Tick(ss::kTick, Job);
 		Job.AfterTick();
 	}
+	if (OnTick) OnTick(Time);
 }
 
 void FShipSession::Pose(const FSimBoat& Boat, ss::Vec3& Pos, ss::Quat& Q) const

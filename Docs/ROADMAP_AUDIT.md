@@ -759,7 +759,7 @@ wipers and lights. **From you**:
 Each milestone is its own branch, committed in small steps, with the build at
 0 warnings and `Tools/parity/all.sh` passing at every commit.
 
-**M1: Measure the boats** (A1 report, A3, A7 validation, F2 tooling)
+**M1: Measure the boats** (A1 report, A3, A7 validation, F2 tooling). *Done 13 Dec 2026, see section 2.*
 
 - *Goal:* see and number what the physics does before changing it.
 - *Tasks:*
@@ -911,18 +911,75 @@ Take each item as a refactor-only commit when its area is next touched:
 - the game mode split, with M3;
 - the texture-upload helper, with M7.
 
-### 2. Do next: **M1, measure the boats**
+### 2. M1 done (13 December 2026); do next: **M2, stability at large angles**
 
-Hydrodynamics is your top priority, and every change in A needs a number to
-judge it by. Today the only automatic check of the new physics is "nothing
-exploded". M1 adds that measuring without changing how any boat handles:
-targets, the stability report, the force overlay and telemetry. So it is low
-risk and quick (a few days). When it is done:
-- the go-fast capsize has a measured cause;
-- every later milestone has a pass/fail line;
-- you can see, at the helm, what each force is doing.
+M1 is built on branch `m1/measure-boats` and changes no handling: every
+`handling.sh` number is the same to the last digit as before. See README,
+"Measuring the boats". It added:
+- `SimCore/Stability`: the GZ curve 0-180 degrees on the sim's own columns,
+  GM two ways, vanishing angle, IMO areas, undamped periods;
+- `handling.sh`: measured heave, pitch and roll periods and damping, the
+  steady heel in a hard turn against the textbook, the extra boats, and a
+  pass/fail table against `Tools/parity/handling-targets.json`
+  (`--only`, `--targets`, `--telemetry`);
+- `Vessel::forces`: each source's force and moment every step;
+- `-ShipTelemetry=<csv>` in the game and `Tools/perf/plot_telemetry.py`;
+- `-ShipFixedSea=<Hs>,<Tp>,<from>`;
+- the `ShipSim.Debug.Forces` and `ShipSim.Debug.Waves` overlays
+  (`Game/ShipDebug`).
 
-M2 (stability) should follow straight after, using those numbers.
+**What the numbers show.** Every target is met except ten, listed as known
+in the targets file:
+
+| Boat | Finding | Measured | Target |
+|---|---|---|---|
+| Go-fast | Capsizes in the rough run | roll to 180 deg | under 90 |
+| Container ship | GM low, so she rolls slowly | GM 0.69 m, roll 31.5 s | 1-3 m, 18-28 s |
+| Container ship | Leans out in a hard turn | 12.9 deg (textbook 6.0) | at most 10 |
+| Yacht | Deckhouse columns keep righting her past 90 deg | biggest arm at 145 deg, never vanishes | 25-70 deg; vanishes by 130 |
+| Yacht | Leans out in a hard turn | 12.4 deg (textbook 9.6) | at most 10 |
+| Frickie's yacht | Righting arm gone early | vanishes at 47 deg | 60-130 |
+| Sport superyacht | Very stiff | GM 4.8 m | 0.8-2 m |
+| Sport superyacht | Biggest arm early | 21 deg | at least 25 |
+
+The tug and the tanker meet all of theirs. Calm-water stability of the
+go-fast is fine (GM 0.74 m, vanishes at 86 deg), and GM from the GZ slope
+matches KB + BM - KG on every boat.
+
+**The go-fast capsize, measured** (`handling.sh --telemetry speedboat rough`):
+at about 68 kt and hard over she comes off a crest bow-up (pitch 10 to 24
+deg) and is clear of the water (wet share 0) for over a second. Her steered
+drive, still in the water, keeps pushing sideways below G, about 8 kN m of
+roll, with nothing to resist it. She spins from about 2 to 60 deg of roll in
+1.5 s and lands on her side. Before the turn she already leaves the water completely on
+every crest from about 50 kt, every 2-3 s. After the capsize she drives on at
+about 40 kt upside down, as her drive still finds water. M2's cure is
+therefore dynamic, not only the GZ curve:
+- how long she can fly;
+- the drive's side force when the hull is dry (ventilation, from M4);
+- the trim moment that throws her bow up;
+- no thrust when she is capsized.
+
+**Ships lean out further in turns than the textbook says**, by about 30% on
+the yachts and twice on the container ship. Two likely reasons, for M2 to
+check:
+- the sway added mass takes part in the centripetal force in the sums;
+- the hull side force's height.
+
+**In the game, the waves' push comes in jerks.** `WaveSea::Orbital` gives the
+water's velocity as the difference between two snapshots 1/20 s apart. So it
+holds for three ticks and then steps. The wave (Froude-Krylov and added-mass)
+force is zero on two ticks in three and three times too big on the third.
+Over time it adds up right, but it is jerky, and in a heavy sea the 8 m/s^2
+cap on `waterAcc` can cut it. The parity runs use the smooth `TestSea`, so
+they don't show it. Fix with M2 or M5: interpolate the velocity between
+snapshot pairs.
+
+**Next: M2.** The numbers above are its starting line:
+- fix the pillars at large heel, which the yacht, Frickie's yacht and the
+  sport superyacht show;
+- the go-fast's flight and drive;
+- the container ship's KG, if you agree.
 
 ### 3. What I need from you
 

@@ -1,0 +1,96 @@
+{
+  "about": [
+    "What each boat should measure in Tools/parity/handling.sh (new forces). Each target is [low, high]; null means no limit that side.",
+    "Defaults, to be narrowed where the real boat is known:",
+    "  stability (GM_m, GZmax_deg, area*, GZ30_m) for ships: IMO 2008 Intact Stability Code, Part A 2.2 (area 0-30 >= 0.055 m rad, 0-40 >= 0.090, 30-40 >= 0.030, GZ at 30 >= 0.20 m, max GZ at >= 25 deg, GM >= 0.15 m); upper limits and vanishing angles from typical values for the type.",
+    "  turning and stopping for ships of 100 m and more: IMO MSC.137(76) (advance <= 4.5 L, tactical diameter <= 5 L, crash-stop track reach <= 15 L); the lower limits and the smaller boats' ranges are typical values, not a standard.",
+    "  roll periods: typical for the type when loaded.",
+    "'known' lists targets a boat misses today on purpose: they print KNOWN instead of FAIL and don't fail the run, with the milestone that is to fix them. A known target that starts passing prints a note to take it off the list.",
+    "Metrics: top_kn speed at full ahead; advance_L and tactical_L, full ahead and hard over; turn_heel_deg the most she leans in that turn once steady (+ outward, - inward as a planing hull banks), limit 10 degrees outward for ships as the IS Code's passenger-ship turning criterion; stop_L crash-stop distance; roll_s heave_s pitch_s measured natural periods; GM_m from the GZ slope; GZmax_deg angle of the biggest righting arm; vanish_deg angle of vanishing stability; area30 area40 area30_40 (m rad); GZ30_m; rough_roll_deg the worst roll in the rough run (90 or more is a capsize)."
+  ],
+  "boats": {
+    "tug": {
+      "type": "harbour tug, azimuth drives",
+      "targets": {
+        "top_kn": [12.4, 13.7], "advance_L": [0.5, 3.0], "tactical_L": [0.4, 2.5], "turn_heel_deg": [-12, 10], "stop_L": [0.5, 4],
+        "roll_s": [6, 10], "GM_m": [1.0, 3.0], "GZmax_deg": [25, null], "vanish_deg": [60, 120],
+        "area30": [0.055, null], "area40": [0.09, null], "area30_40": [0.03, null], "GZ30_m": [0.2, null],
+        "rough_roll_deg": [null, 60]
+      }
+    },
+    "tanker": {
+      "type": "loaded tanker, 245 m",
+      "targets": {
+        "top_kn": [14.2, 15.7], "advance_L": [2.5, 4.5], "tactical_L": [2.5, 5.0], "turn_heel_deg": [null, 10], "stop_L": [4, 15],
+        "roll_s": [11, 18], "GM_m": [2.0, 8.0], "GZmax_deg": [25, null], "vanish_deg": [60, 110],
+        "area30": [0.055, null], "area40": [0.09, null], "area30_40": [0.03, null], "GZ30_m": [0.2, null],
+        "rough_roll_deg": [null, 20]
+      }
+    },
+    "container": {
+      "type": "loaded container ship, 220 m",
+      "targets": {
+        "top_kn": [20.9, 23.1], "advance_L": [2.5, 4.5], "tactical_L": [2.5, 5.0], "turn_heel_deg": [null, 10], "stop_L": [4, 15],
+        "roll_s": [18, 28], "GM_m": [1.0, 3.0], "GZmax_deg": [25, null], "vanish_deg": [50, 100],
+        "area30": [0.055, null], "area40": [0.09, null], "area30_40": [0.03, null], "GZ30_m": [0.2, null],
+        "rough_roll_deg": [null, 30]
+      },
+      "known": {
+        "roll_s": "A3/M2: her GM is low, so she rolls slowly; set KG for a period of about 25 s if agreed",
+        "GM_m": "A3/M2: as roll_s",
+        "turn_heel_deg": "A3/M2: she leans 13 degrees out in a hard turn at full speed, twice the textbook figure for her GM and turn (6.0)"
+      }
+    },
+    "speedboat": {
+      "type": "go-fast, 12.5 m deep V, 70 kt",
+      "targets": {
+        "top_kn": [66.5, 73.5], "advance_L": [5, 40], "tactical_L": [8, 45], "turn_heel_deg": [-30, 15], "stop_L": [5, 30],
+        "roll_s": [1.5, 4], "GM_m": [0.5, 1.5], "GZmax_deg": [25, null], "vanish_deg": [70, 130],
+        "GZ30_m": [0.15, null],
+        "rough_roll_deg": [null, 90]
+      },
+      "known": {
+        "rough_roll_deg": "M2: she capsizes in the rough run (hard turns at full speed in a 2.5 m sea)"
+      }
+    },
+    "yacht": {
+      "type": "motor yacht, 50 m, bilge keels",
+      "targets": {
+        "top_kn": [16.2, 17.9], "advance_L": [1.5, 4.5], "tactical_L": [1.8, 5.0], "turn_heel_deg": [null, 10], "stop_L": [1, 6],
+        "roll_s": [6, 11], "GM_m": [0.8, 1.8], "GZmax_deg": [25, 70], "vanish_deg": [60, 130],
+        "area30": [0.055, null], "area40": [0.09, null], "area30_40": [0.03, null], "GZ30_m": [0.2, null],
+        "rough_roll_deg": [null, 45]
+      },
+      "known": {
+        "GZmax_deg": "M2: her deckhouse columns keep pushing at large heel, so the biggest arm comes past 90 degrees",
+        "vanish_deg": "M2: as GZmax_deg; she would right herself from upside down",
+        "turn_heel_deg": "M2: she leans 12 degrees out in a hard turn at full speed, about 30% more than the textbook figure for her GM and turn (9.6)"
+      }
+    },
+    "frickie": {
+      "type": "motor yacht, 69 m",
+      "targets": {
+        "top_kn": [17.1, 18.9], "advance_L": [1.5, 4.5], "tactical_L": [1.8, 5.0], "turn_heel_deg": [null, 10], "stop_L": [1, 8],
+        "roll_s": [7, 13], "GM_m": [0.8, 2.5], "GZmax_deg": [25, 70], "vanish_deg": [60, 130],
+        "area30": [0.055, null], "area40": [0.09, null], "area30_40": [0.03, null], "GZ30_m": [0.2, null],
+        "rough_roll_deg": [null, 45]
+      },
+      "known": {
+        "vanish_deg": "M2: her righting arm is gone by 47 degrees, as if she had no topsides above the deck edge; her columns' tops want checking"
+      }
+    },
+    "superyacht2": {
+      "type": "sport superyacht, 74 m, 30 kt",
+      "targets": {
+        "top_kn": [28.5, 31.5], "advance_L": [1.5, 6], "tactical_L": [1.8, 7], "turn_heel_deg": [null, 10], "stop_L": [1, 10],
+        "roll_s": [7, 13], "GM_m": [0.8, 2.0], "GZmax_deg": [25, 70], "vanish_deg": [60, 130],
+        "area30": [0.055, null], "area40": [0.09, null], "area30_40": [0.03, null], "GZ30_m": [0.2, null],
+        "rough_roll_deg": [null, 45]
+      },
+      "known": {
+        "GM_m": "M2: very stiff for a yacht (KG low for her 17.5 m beam), so her roll is quick and hard",
+        "GZmax_deg": "M2: her biggest arm comes at 21 degrees, as her deck edge goes under early"
+      }
+    }
+  }
+}

@@ -90,7 +90,8 @@ are a few hundred triangles each.
   frame, thread and GPU-pass times and each of the game's named scopes
   (`Game/ShipProfile.h`), side by side for several runs. Each run uses fixed
   weather at 3 pm and the same traffic (`-ShipTrafficSeed=1`). See
-  `Docs/AGENT_LOG.md` for measured numbers.
+  `Docs/AGENT_LOG.md` for measured numbers. `plot_telemetry.py` draws a
+  telemetry CSV (see Measuring the boats).
 - `Tools/plants` - `fetch.sh` downloads the trees (see Palms and trees).
 - `Tools/roads` - `fetch.sh` downloads OpenStreetMap's Florida and Bahamas
   extracts, `extract.py` writes `Content/Data/roads.bin` and `paved.py`
@@ -288,6 +289,63 @@ Left out: the coupling between sway and yaw added mass (the Munk moment).
 tests that compare with its recorded runs set it. `Tools/parity/handling.sh`
 prints each boat's telegraph speeds, turning circle, crash stop and roll, old
 against new, and fails if a long time step ends anywhere else than short ones.
+
+### Measuring the boats
+
+`Tools/parity/handling.sh` also measures each boat (the extra boats in
+`Content/Data/Extra` too) and checks the numbers against
+`Tools/parity/handling-targets.json`:
+
+- **Stability** (`SimCore/Stability`): she is heeled 0 to 180 degrees in calm
+  water on the same columns the sim floats her on, let sink and trim until her
+  weight is carried, and the righting moment read off. It prints the GZ curve,
+  GM (from the curve's slope, and from KB + BM - KG), the biggest righting arm
+  and its angle, the angle of vanishing stability, and the IMO areas under the
+  curve.
+- **Natural periods**: she is pushed in heave, pitch and roll in still water
+  and let go; the period and damping ratio are measured, beside the undamped
+  periods worked from her inertias.
+- **The steady heel in a hard turn**, beside the textbook figure for her GM and
+  turn (tan heel = V^2 (KG - T/2) / (g R GM)).
+- A **table of targets**: each number, its range and `ok`, `FAIL` (red in a
+  terminal) or `KNOWN`. The ranges come from the IMO stability code and
+  manoeuvring standards for the ships and typical values for the type; see the
+  file's `about`. A miss the boat has today on purpose is listed under `known`
+  with the milestone that is to fix it, so it prints `KNOWN` and doesn't fail
+  the run; one that starts passing says to take it off. Any other miss fails.
+
+Options: `--only <boat id>`; `--targets <file>`;
+`--telemetry <boat id> <turn|stop|zigzag|rough> <file.csv>` writes one
+scenario's telemetry (see below) and stops.
+
+Every `Vessel` keeps what each source of force did over its last step
+(`Vessel::forces`: weight, buoyancy, slam, deck water, waves, resistance, the
+hull's side force, damping, stabilisers, wind, thrust, rudder, the rest), in
+body axes, plus each column's push. They add up to the net force; recording
+them changes no sum (`handling.sh`'s numbers are the same to the last digit).
+
+**Telemetry**: `-ShipTelemetry=<file.csv>` writes a row per tick for the boat
+you drive: position, attitude, speeds and rates, helm and engine, rpm, wetted
+share, slam, deck water, and each source's force and moment (kN, kN m).
+`python3 Tools/perf/plot_telemetry.py <file.csv> [panels]` draws it as an SVG
+of stacked panels and the track (no extra packages; open it in a browser).
+
+**Fixed sea**: `-ShipFixedSea=<Hs>,<Tp>,<from>` (metres, seconds, degrees):
+fixed weather, no swell, a wind sea of that height and peak period from that
+direction. The same flag gives the same waves every run.
+
+**Overlays** (not in shipping builds): `ShipSim.Debug.Forces 1` in the
+console, or `-ShipForces=1`, draws on your boat each column's push, G, the
+centre of buoyancy and the metacentre, the waterline where the sea meets the
+hull, and arrows for the resistance, hull, waves, wind, thrust and rudder
+forces, with a panel of the numbers (heel, trim, GZ now and GM, Froude number,
+wetted share, slam, each force). `ShipSim.Debug.Waves 1` (`-ShipWaveOverlay=1`)
+draws the sea's sampled height and water velocity on a grid round the boat, to
+check against the drawn water.
+
+What the numbers showed first time (the ten known misses, the go-fast
+capsize traced, the ships' heel in turns, the waves' jerky push in the game)
+is in `Docs/ROADMAP_AUDIT.md`, section "M1 done".
 
 ## Graphics
 

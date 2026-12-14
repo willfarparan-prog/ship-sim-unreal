@@ -24,12 +24,46 @@ class Line;
 /** Centreline from bow to stern in world x/z, with a radius. */
 struct Capsule { double ax = 0, az = 0, bx = 0, bz = 0, r = 0; };
 
+/**
+ * What each source of force did over the last step, for the force overlay and
+ * telemetry. Forces at G and moments about G, both in body axes (x starboard,
+ * y up, z aft), each the mean over the step's substeps. The parts add up to
+ * the net force and moment.
+ */
+struct ForceParts
+{
+	enum Part
+	{
+		Weight,
+		Buoyancy,     // the columns' push, heave damping and planing lift
+		Slam,         // part of Buoyancy, kept apart as well (not in the sum)
+		DeckWater,    // water shipped on deck
+		Waves,        // Froude-Krylov and the added mass the waves carry
+		Resistance,   // drag along the hull, and the bow's slam against her way
+		Hull,         // the side force on the hull (sway)
+		Damping,      // roll, pitch and yaw damping, and a planing hull's trim moment
+		Stabilisers,  // bilge keels and fins
+		Wind,
+		Thrust,       // the screws or drives, prop walk
+		Rudder,       // lift and drag, and a single screw's prop walk
+		Other,        // bow thruster, anchor, lines, fenders, the bottom
+		Count
+	};
+	Vec3 force[Count], moment[Count];
+	static const char* Name(int part);
+};
+
 class Vessel
 {
 public:
-	struct Pillar { Vec3 r; double area, len, damp, water, vy; bool house; double draft, push, pushVy; };
+	struct Pillar { Vec3 r; double area, len, damp, water, vy; bool house; double draft, push, pushVy, fy = 0; };
 	/** The slamming force on the hull in the last substep (N). */
 	double slam = 0;
+	/** The forces by source over the last step (see ForceParts); each column's
+	 *  upward push is in its Pillar::fy, the centre of the displaced water in buoyCentre. */
+	ForceParts forces;
+	/** Where the displaced water's centre was in the last substep (body axes, from G). */
+	Vec3 buoyCentre;
 
 	const BoatDef* def;
 	Sea* sea;
@@ -85,6 +119,8 @@ private:
 	bool orbOk = false;
 	/** Where each flow point was at the last step (world), for the waves' own acceleration. */
 	std::vector<Vec3> flowWas;
+	/** The force parts summed over this step's substeps so far. */
+	ForceParts partSum;
 
 	void Step(double dt);
 	void SampleWater(double dt);
