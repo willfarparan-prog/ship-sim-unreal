@@ -19,6 +19,35 @@ const { fittings } = await load('sim/lines.js');
 // Figures the game uses in place of the browser's (see the file's about).
 const TUNED = JSON.parse(fs.readFileSync(path.join(PROJECT, 'Tools', 'export', 'tuned.json'), 'utf8'));
 
+// The hull's flare: at each station of the columns, the section from the
+// waterline breadth (where the columns stop) out to the deck edge, on the
+// starboard side (the sim mirrors it). The columns are as wide as the hull at
+// the waterline all the way up; above it a flared bow or stern is wider, and
+// that is what she rolls onto and what a passing wave takes away or adds.
+function flare(hull, nz) {
+  const out = [];
+  for (let k = 0; k < nz; k++) {
+    const s = (k + 0.5) / nz;
+    const w = hull.halfWidth(s);
+    const keel = hull.keel(s);
+    const deck = hull.deck(s);
+    if (w < 0.02) continue;
+    const pts = H.sectionPoints(hull.section(s), w, keel, deck, 40);
+    // As buildPillars: the columns' half breadth, at the waterline.
+    const yRef = Math.min(Math.max(hull.T, keel + 0.15 * (deck - keel)), deck);
+    const half = Math.max(H.widthAt(pts, yRef), 0.05);
+    if (w - half < Math.max(0.02, 0.01 * w) || deck - yRef < 0.05) continue;
+    const curve = [0, 1 / 3, 2 / 3, 1].map((t) => {
+      const y = yRef + (deck - yRef) * t;
+      return [Math.max(H.widthAt(pts, y), half), y];
+    });
+    curve[0][0] = half;
+    curve[3][0] = Math.max(w, half);
+    out.push({ z: -hull.L / 2 + s * hull.L, dz: hull.L / nz, pts: curve });
+  }
+  return out;
+}
+
 const boats = FLEET.map((def) => {
   const hull = def.hull;
   const p = def.physics;
@@ -45,6 +74,7 @@ const boats = FLEET.map((def) => {
     physics: TUNED[def.id] ? { ...p, tuned: TUNED[def.id] } : p,
     profile,
     pillars,
+    flare: flare(hull, p.pillarsLong),
     waterline: H.waterlinePoints(hull, Math.max(8, Math.round(hull.L / 12))),
     // For fenders (sim/fenders.js) the waterline again, a metre or so apart.
     fenderPoints: H.waterlinePoints(hull, Math.max(12, Math.round(hull.L / 1.0))),

@@ -145,6 +145,45 @@ Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 		pillars.push_back(out);
 	}
 
+	// The flare, each side of each station, beside the outermost hull column
+	// there, and as high as that column reaches (its bulwark too).
+	for (const FlareDef& f : d.flare)
+		for (const double side : {1.0, -1.0})
+		{
+			int beside = -1;
+			for (size_t i = 0; i < d.pillars.size(); i++)
+			{
+				const PillarDef& pl = d.pillars[i];
+				if (pl.house || std::fabs(pl.z - f.z) > f.dz / 2 || pl.x * side <= 0) continue;
+				if (beside < 0 || pl.x * side > d.pillars[beside].x * side) beside = static_cast<int>(i);
+			}
+			if (beside < 0) continue;
+			std::vector<std::pair<double, double>> poly = f.pts;
+			const double top = std::max(d.pillars[beside].y + pillars[beside].len, poly.back().second);
+			if (top > poly.back().second + 1e-3) poly.emplace_back(poly.back().first, top);
+			// A fan from the top of the columns' side.
+			const auto at = [&](double x, double y) { return Vec3(x * side, y, f.z - f.dz / 2) - cg; };
+			const Vec3 hinge = at(poly.front().first, top);
+			Flare out;
+			out.dz = f.dz;
+			out.pillar = beside;
+			for (size_t i = 0; i + 1 < poly.size(); i++)
+			{
+				const Vec3 a = at(poly[i].first, poly[i].second), b = at(poly[i + 1].first, poly[i + 1].second);
+				if ((a - hinge).Cross(b - hinge).Length() < 1e-6) continue;
+				out.tris.insert(out.tris.end(), {hinge, a, b});
+			}
+			if (!out.tris.empty()) flares.push_back(out);
+		}
+
+	for (const Pillar& pl : pillars)
+	{
+		int best = 0;
+		for (size_t i = 1; i < flowPoints.size(); i++)
+			if (std::fabs(flowPoints[i].z - pl.r.z) < std::fabs(flowPoints[best].z - pl.r.z)) best = static_cast<int>(i);
+		pillarFlow.push_back(best);
+	}
+
 	propR = p.prop - cg;
 	rudderR = p.rudder - cg;
 	clr = Vec3(0, p.clrY - cg.y, 0);
@@ -253,6 +292,46 @@ bool Vessel::Submerged(const Pillar& pl, const Quat& q, double y, double water, 
 	centre = mom * (1 / vol);
 	if (pl.house) vol *= HouseTight(q);
 	return vol > 0;
+}
+
+bool Vessel::Submerged(const Flare& f, const Quat& q, double y, double water, double& vol, Vec3& centre)
+{
+	vol = 0;
+	centre = Vec3();
+	const Vec3 ez = Vec3(0, 0, f.dz).Rotated(q);
+	Vec3 mom;
+	for (size_t i = 0; i + 2 < f.tris.size(); i += 3)
+	{
+		// The prism's corners (0-2 forward, 3-5 aft) and their depths.
+		Vec3 c[6];
+		double d[6];
+		int under = 0;
+		for (int k = 0; k < 3; k++)
+		{
+			c[k] = f.tris[i + k].Rotated(q);
+			c[k + 3] = c[k] + ez;
+		}
+		for (int k = 0; k < 6; k++)
+		{
+			d[k] = water - (y + c[k].y);
+			if (d[k] > 0) under++;
+		}
+		if (under == 0) continue;
+		static constexpr int kTets[3][4] = {{0, 1, 2, 3}, {1, 2, 3, 4}, {2, 3, 4, 5}};
+		for (const auto& t : kTets)
+		{
+			const Vec3 p[4] = {c[t[0]], c[t[1]], c[t[2]], c[t[3]]};
+			const double dd[4] = {d[t[0]], d[t[1]], d[t[2]], d[t[3]]};
+			ClipTet(p, dd, vol, mom);
+		}
+	}
+	if (vol <= 1e-12)
+	{
+		vol = 0;
+		return false;
+	}
+	centre = mom * (1 / vol);
+	return true;
 }
 
 double Vessel::HouseTight(const Quat& q)
@@ -422,6 +501,8 @@ void Vessel::SampleFlow(double dt)
 	// a go-fast over. (The browser's forces keep the old way.)
 	const bool fixedSpots = !classicHydro && orbOk && dt > 0 && flowWas.size() == flowPoints.size();
 	flowWas.resize(flowPoints.size());
+	flowVel.resize(flowPoints.size());
+	flowAcc.assign(flowPoints.size(), Vec3());
 	Vec3 sum, then;
 	for (size_t i = 0; i < flowPoints.size(); i++)
 	{
@@ -430,12 +511,18 @@ void Vessel::SampleFlow(double dt)
 		sea->Orbital(r.x, r.z, def->T * 0.5, ox, oz);
 		sum.x += ox;
 		sum.z += oz;
+		const Vec3 here(ox, 0, oz);
 		if (fixedSpots)
 		{
 			sea->Orbital(flowWas[i].x, flowWas[i].z, def->T * 0.5, ox, oz);
 			then.x += ox;
 			then.z += oz;
+			Vec3 acc = (Vec3(ox, 0, oz) - flowVel[i]) * (1 / dt);
+			const double len = acc.Length();
+			if (len > 8) acc *= 8 / len;
+			flowAcc[i] = acc;
 		}
+		flowVel[i] = here;
 		flowWas[i] = r;
 	}
 	sum *= 1.0 / flowPoints.size();
@@ -490,6 +577,9 @@ void Vessel::Substep(double h)
 	// Buoyancy.
 	double wetArea = 0, wetVol = 0;
 	Vec3 B;  // centre of the displaced water (world, from G) x volume
+	// The same for each stretch of hull round a flow point (new forces).
+	std::vector<double> segVol(flowPoints.size(), 0.0);
+	std::vector<Vec3> segB(flowPoints.size());
 	double slamAll = 0, slamBow = 0;
 	// The columns don't damp the roll (hydro.RollDamping does that): through
 	// them it was damped many times over, and she never swung.
@@ -552,11 +642,33 @@ void Vessel::Substep(double h)
 		// Push at the centre of the submerged part.
 		r = at;
 		B += r * (pl.area * d);
+		const size_t seg = static_cast<size_t>(pillarFlow[&pl - pillars.data()]);
+		segVol[seg] += pl.area * d;
+		segB[seg] += r * (pl.area * d);
 		pl.fy = fy;
 		F.y += fy;
 		Tq.x += -r.z * fy;
 		Tq.z += r.x * fy;
 	}
+	// The flare, in the water beside its column (not the browser's forces).
+	if (!classicHydro)
+		for (const Flare& f : flares)
+		{
+			Pillar& pl = pillars[f.pillar];
+			double vol = 0;
+			Vec3 at;
+			if (!Submerged(f, q, pos.y, pl.water, vol, at)) continue;
+			const double fy = kRho * kGrav * vol;
+			wetVol += vol;
+			B += at * vol;
+			const size_t seg = static_cast<size_t>(pillarFlow[f.pillar]);
+			segVol[seg] += vol;
+			segB[seg] += at * vol;
+			pl.fy += fy;
+			F.y += fy;
+			Tq.x += -at.z * fy;
+			Tq.z += at.x * fy;
+		}
 	wetFrac = wetArea / totalArea;
 	slam = slamAll;
 	partSum.force[ForceParts::Slam] += Vec3(0, slamAll, 0).Rotated(qInv);
@@ -575,14 +687,25 @@ void Vessel::Substep(double h)
 	// Froude-Krylov: passing waves push the hull.
 	if (wetVol > 0)
 	{
-		const double fx = kRho * wetVol * waterAcc.x;
-		const double fz = kRho * wetVol * waterAcc.z;
 		B *= 1 / wetVol;
-		F.x += fx;
-		F.z += fz;
-		Tq.x += B.y * fz;
-		Tq.y += B.z * fx - B.x * fz;
-		Tq.z += -B.y * fx;
+		// Each stretch of hull by the water's acceleration there (new forces):
+		// all of her by one acceleration, pushing at a centre of buoyancy that
+		// slides fore and aft as a wave runs along her, gave a steady yaw that
+		// turned a boat lying stopped end-on to the sea.
+		for (size_t i = 0; i < segVol.size(); i++)
+		{
+			const double vol = classicHydro ? (i == 0 ? wetVol : 0) : segVol[i];
+			if (vol <= 0) continue;
+			const Vec3 acc = classicHydro ? waterAcc : flowAcc[i];
+			const Vec3 c = classicHydro ? B : segB[i] * (1 / vol);
+			const double fx = kRho * vol * acc.x;
+			const double fz = kRho * vol * acc.z;
+			F.x += fx;
+			F.z += fz;
+			Tq.x += c.y * fz;
+			Tq.y += c.z * fx - c.x * fz;
+			Tq.z += -c.y * fx;
+		}
 	}
 	buoyCentre = B.Rotated(qInv);
 	mark(ForceParts::Waves);
@@ -627,9 +750,16 @@ void Vessel::Substep(double h)
 		TB.x += hydro.TrimMoment(u, std::asin(Clamp(Vec3(0, 0, -1).Rotated(q).y, -1, 1))) * wet * std::max(Vec3(0, 1, 0).Rotated(q).y, 0.0);
 		// The water a wave accelerates carries the added mass along too.
 		mark(ForceParts::Damping);
-		const Vec3 accB = waterAcc.Rotated(qInv);
-		FB.x += hydro.addedMass.x * accB.x * wet;
-		FB.z += hydro.addedMass.z * accB.z * wet;
+		// (each stretch of hull carries its share, by the water it displaces)
+		for (size_t i = 0; i < segVol.size() && wetVol > 0; i++)
+		{
+			const Vec3 accB = flowAcc[i].Rotated(qInv);
+			const double share = segVol[i] / wetVol * wet;
+			const double fx = hydro.addedMass.x * accB.x * share, fz = hydro.addedMass.z * accB.z * share;
+			FB.x += fx;
+			FB.z += fz;
+			TB.y += flowPoints[i].z * fx - flowPoints[i].x * fz;
+		}
 		mark(ForceParts::Waves);
 	}
 	mark(ForceParts::Damping);

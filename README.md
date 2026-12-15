@@ -278,8 +278,12 @@ under 3 flat out).
 Buoyancy is a grid of columns standing up the hull (`boats.json` pillars). Each
 is a box with its own footprint, and the water surface cuts it exactly at any
 attitude (`Vessel::Submerged`), so the righting arm is right far over and
-upside down. An open deck's columns end at the bulwark; water over it is
-`DeckWater`. Deckhouses flood from 50 to 80 degrees of heel. Short waves push
+upside down. Above the waterline the hull is often wider than the columns (a
+flared bow or stern): each station has a flare panel each side, from the
+columns' side out to the hull's (`boats.json` `flare`, `Vessel::Flare`), cut the
+same way. An open deck's columns end at the bulwark; water over it is
+`DeckWater`. Passing waves push each stretch of hull by the water's
+acceleration there (five points along her), the added mass with it. Deckhouses flood from 50 to 80 degrees of heel. Short waves push
 less the deeper the hull (each fades as exp(-k depth), taken per column at half
 its draft), so a loaded ship barely feels chop. A planing bottom's lift grows
 with how fast it comes down onto the water (it meets it steeper than her
@@ -317,10 +321,11 @@ against new, and fails if a long time step ends anywhere else than short ones.
 - **The rough run** (2.5 m and 1.5 m seas, 35 kt of wind; full ahead, hard
   over each way, then full astern), and again at half power and half helm.
 
-The game's centre of gravity can differ from the browser's: `physics.tuned.KG`
-in `boats.json` (from `Tools/export/tuned.json`, which `boats.mjs` writes in)
-is the game's, `physics.KG` the browser's, which its forces and the checks
-against its recorded runs keep.
+- **Three sea-state scenarios** (`kSeaways` in `handling.cpp`): the container
+  ship slow ahead into an 8 m head sea as long as she is (parametric roll); the
+  go-fast at dead slow in a short steep sea 45 degrees off her stern, a helmsman
+  holding the course (broaching); the yacht stopped beam-on to a 3 m swell at
+  her roll period.
 - A **table of targets**: each number, its range and `ok`, `FAIL` (red in a
   terminal) or `KNOWN`. The ranges come from the IMO stability code and
   manoeuvring standards for the ships and typical values for the type; see the
@@ -328,8 +333,13 @@ against its recorded runs keep.
   with the milestone that is to fix it, so it prints `KNOWN` and doesn't fail
   the run; one that starts passing says to take it off. Any other miss fails.
 
+The game's centre of gravity can differ from the browser's: `physics.tuned.KG`
+in `boats.json` (from `Tools/export/tuned.json`, which `boats.mjs` writes in)
+is the game's, `physics.KG` the browser's, which its forces and the checks
+against its recorded runs keep.
+
 Options: `--only <boat id>`; `--targets <file>`;
-`--telemetry <boat id> <turn|stop|zigzag|rough> <file.csv>` writes one
+`--telemetry <boat id> <turn|stop|zigzag|rough|param|broach|beam> <file.csv>` writes one
 scenario's telemetry (see below) and stops.
 
 Every `Vessel` keeps what each source of force did over its last step
@@ -385,7 +395,9 @@ where the surface folds over and where it breaks (`SimCore/FftSea`, `WaveSea`).
 The surface is made on a worker thread twenty times a second (about 11% of one
 core) and the **boats float on those very numbers**: the water material draws
 the same snapshots, blended in time, so a hull and the wave under it agree
-(`Tools/parity/fftsea.sh` checks it). The textures are uploaded in half floats.
+(`Tools/parity/fftsea.sh` checks it). The water's velocity is a centred
+difference at each snapshot, blended between, so the waves' push on a hull
+changes every tick rather than in a step twenty times a second. The textures are uploaded in half floats.
 
 **Shelter is fetch, not a smaller ocean** (`FftSpectrum::shelterCurve`). The
 shelter number at a spot stands for how much open water the wind has upwind of

@@ -6,7 +6,7 @@
     "  turning and stopping for ships of 100 m and more: IMO MSC.137(76) (advance <= 4.5 L, tactical diameter <= 5 L, crash-stop track reach <= 15 L); the lower limits and the smaller boats' ranges are typical values, not a standard.",
     "  roll periods: typical for the type when loaded.",
     "'known' lists targets a boat misses today on purpose: they print KNOWN instead of FAIL and don't fail the run, with the milestone that is to fix them. A known target that starts passing prints a note to take it off the list.",
-    "Metrics: top_kn speed at full ahead; advance_L and tactical_L, full ahead and hard over; turn_heel_deg the most she leans in that turn once steady (+ outward, - inward as a planing hull banks), limit 10 degrees outward for ships as the IS Code's passenger-ship turning criterion; stop_L crash-stop distance; roll_s heave_s pitch_s measured natural periods; GM_m from the GZ slope; GZmax_deg angle of the biggest righting arm; vanish_deg angle of vanishing stability; area30 area40 area30_40 (m rad); GZ30_m; rough_roll_deg the worst roll in the rough run (2.5 m and 1.5 m seas, 35 kt of wind; full ahead, hard over one way then the other, then full astern; 90 or more is a capsize); rough_half_roll_deg the same at half power and half helm."
+    "Metrics: top_kn speed at full ahead; advance_L and tactical_L, full ahead and hard over; turn_heel_deg the most she leans in that turn once steady (+ outward, - inward as a planing hull banks), limit 10 degrees outward for ships as the IS Code's passenger-ship turning criterion; stop_L crash-stop distance; roll_s heave_s pitch_s measured natural periods; GM_m from the GZ slope; GZmax_deg angle of the biggest righting arm; vanish_deg angle of vanishing stability; area30 area40 area30_40 (m rad); GZ30_m; rough_roll_deg the worst roll in the rough run (2.5 m and 1.5 m seas, 35 kt of wind; full ahead, hard over one way then the other, then full astern; 90 or more is a capsize); rough_half_roll_deg the same at half power and half helm. The sea-state scenarios (handling.cpp, kSeaways; limits proposed in M2, to be signed off): param_roll_deg the container ship's worst roll slow ahead into an 8 m head sea as long as she is, about half her roll period (at least 5: she can roll parametrically; at most 40); broach_yaw_deg and broach_roll_deg the go-fast at dead slow (about 20 kt) in a 1.5 m, 3 s sea 45 degrees off her stern, a helmsman holding the course: how far she is thrown off it (at least 20: she can broach) and her worst roll (at most 45: she comes through it); beam_roll_deg and beam_yaw_deg the yacht stopped, beam-on to a 3 m swell at her roll period, stabilisers working: her worst roll (at most 20) and how far she turns from beam-on (at most 20)."
   ],
   "boats": {
     "tug": {
@@ -36,7 +36,11 @@
         "roll_s": [18, 28], "GM_m": [1.0, 3.0], "GZmax_deg": [25, null], "vanish_deg": [50, 100],
         "area30": [0.055, null], "area40": [0.09, null], "area30_40": [0.03, null], "GZ30_m": [0.2, null],
         "rough_roll_deg": [null, 30],
-        "rough_half_roll_deg": [null, 30]
+        "rough_half_roll_deg": [null, 30],
+        "param_roll_deg": [5, 40]
+      },
+      "known": {
+        "param_roll_deg": "M2: she doesn't roll parametrically at all (the 2 degrees she starts with die away). Her hull, the browser's, is box-sided with hardly any flare (0.8 m at most), so a wave passing along her barely changes her GM (up 16% with the crest amidships, 39% in the trough, where a real container ship's falls on the crest). Whether to give her a flared bow and stern, which changes how she looks too, is yours to say"
       }
     },
     "speedboat": {
@@ -46,7 +50,8 @@
         "roll_s": [1.5, 4], "GM_m": [0.5, 1.5], "GZmax_deg": [25, null], "vanish_deg": [70, 130],
         "GZ30_m": [0.15, null],
         "rough_roll_deg": [null, 90],
-        "rough_half_roll_deg": [null, 45]
+        "rough_half_roll_deg": [null, 45],
+        "broach_yaw_deg": [20, null], "broach_roll_deg": [null, 45]
       },
       "known": {
         "rough_roll_deg": "M2: at full power, hard over, in a 2.5 m sea she flies off a crest and her drive rolls her over, or stuffs her stern and floods her cockpit; whether that abuse should capsize her is yours to say (at half power and helm she rides it)"
@@ -59,10 +64,11 @@
         "roll_s": [6, 11], "GM_m": [0.8, 1.8], "GZmax_deg": [25, 70], "vanish_deg": [60, 130],
         "area30": [0.055, null], "area40": [0.09, null], "area30_40": [0.03, null], "GZ30_m": [0.2, null],
         "rough_roll_deg": [null, 45],
-        "rough_half_roll_deg": [null, 45]
+        "rough_half_roll_deg": [null, 45],
+        "beam_roll_deg": [null, 20], "beam_yaw_deg": [null, 20]
       },
       "known": {
-        "turn_heel_deg": "M2: she leans 10.4 degrees out in a hard turn at full speed, about 25% more than the textbook figure for her GM and turn (8.2)"
+        "beam_yaw_deg": "M2: lying stopped she doesn't stay beam-on: she turns about 30 degrees off it, either way, and stays there (in longer waves, 9 s, 60 to 80). A boat lying stopped falls beam-on to the sea. Something in the model gives a steady turning moment at second order, where the real one (the mean wave drift moment) is missing: A5's wave drift forces"
       }
     },
     "frickie": {
@@ -85,7 +91,7 @@
         "rough_half_roll_deg": [null, 45]
       },
       "known": {
-        "GM_m": "M2: stiffer than a yacht, on purpose: her 17.5 m beam and low main deck need it. KG 7.0 m gives GM 4.3 m and a 7.4 s roll with her stability to 66 degrees; at GM 3.5 m it is gone by 59 (Tools/superyacht/build.py)"
+        "GM_m": "M2: stiffer than a yacht, on purpose: her 17.5 m beam and low main deck need it. KG 7.0 m gives GM 4.3 m and a 7.4 s roll with her stability to 67 degrees; at GM 3.5 m it is gone by 59 (Tools/superyacht/build.py)"
       }
     }
   }

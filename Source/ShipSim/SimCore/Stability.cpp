@@ -36,6 +36,17 @@ namespace
 			moment.x += -r.z * fy;
 			moment.z += r.x * fy;
 		}
+		if (Vessel::classicHydro) return;
+		for (const Vessel::Flare& f : v.flares)
+		{
+			double vol = 0;
+			Vec3 r;
+			if (!Vessel::Submerged(f, q, y, 0, vol, r)) continue;
+			const double fy = kRho * kGrav * vol;
+			lift += fy;
+			moment.x += -r.z * fy;
+			moment.z += r.x * fy;
+		}
 	}
 
 	Quat Turned(double heel, double trim)
