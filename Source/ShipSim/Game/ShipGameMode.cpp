@@ -10,10 +10,12 @@
 #include "ShipSaves.h"
 #include "ShipData.h"
 #include "ShipHUD.h"
+#include "ShipLandmarks.h"
 #include "ShipMarinas.h"
 #include "ShipOcean.h"
 #include "ShipPier.h"
 #include "ShipPlants.h"
+#include "ShipProps.h"
 #include "ShipProfile.h"
 #include "ShipSound.h"
 #include "ShipSpray.h"
@@ -150,6 +152,8 @@ void AShipGameMode::BeginPlay()
 	for (TActorIterator<AShipWorld> It(World); It; ++It) Ocean->SetBeach(It->BeachMaterial());
 	PlantsActor = World->SpawnActor<AShipPlants>();
 	World->SpawnActor<AShipMarinas>();  // static: lays itself out once
+	PropsActor = World->SpawnActor<AShipProps>();
+	LandmarksActor = World->SpawnActor<AShipLandmarks>();
 	SprayActor = World->SpawnActor<AShipSpray>();
 	WakesActor = World->SpawnActor<AShipWakes>();
 	UnderwaterActor = World->SpawnActor<AShipUnderwater>();
@@ -958,7 +962,9 @@ void AShipGameMode::PlaceCamera(float Dt)
 		}();
 		const double Dist = Def.chaseDist * Zoom;
 		const double Pitch = FMath::Clamp(OrbitPitch + Def.chaseHeight * 0.3, -0.05, 1.45);
-		const ss::Vec3 Target = FMath::IsNaN(LookAt.X) ? Pos + ss::Vec3(0, Def.chaseTarget, 0) : ss::Vec3(LookAt.X, 3, LookAt.Y);
+		// -ShipLookUp=<m>: how high that spot is (3 m unless given; a building's middle, say).
+		static double LookUp = [] { double Up = 3; FParse::Value(FCommandLine::Get(), TEXT("ShipLookUp="), Up); return Up; }();
+		const ss::Vec3 Target = FMath::IsNaN(LookAt.X) ? Pos + ss::Vec3(0, Def.chaseTarget, 0) : ss::Vec3(LookAt.X, LookUp, LookAt.Y);
 		ss::Vec3 Want = Target + ss::Vec3(FMath::Sin(Yaw) * FMath::Cos(Pitch), FMath::Sin(Pitch), FMath::Cos(Yaw) * FMath::Cos(Pitch)) * Dist;
 		Sea.shelter = CameraShelter;
 		Want.y = FMath::Max(Want.y, Sea.SampleHeight(Want.x, Want.z) + 1.5);
@@ -1020,6 +1026,11 @@ void AShipGameMode::PlaceCamera(float Dt)
 		SHIP_SCOPE(Plants);
 		PlantsActor->Show(CameraPos.x, CameraPos.z);
 	}
+	if (PropsActor)
+	{
+		SHIP_SCOPE(Props);
+		PropsActor->Show(CameraPos.x, CameraPos.z);
+	}
 	if (SprayActor)
 	{
 		SHIP_SCOPE(SprayDraw);
@@ -1046,6 +1057,7 @@ void AShipGameMode::PlaceCamera(float Dt)
 		UnderwaterActor->Show(Settings.bUnderwater, Camera, BoatActors, BoatsNear, Ocean);
 	}
 	if (NavAidsActor) NavAidsActor->Show(Sea, CameraPos, Session.Night, Session.Here.visibility, Dt);
+	if (LandmarksActor) LandmarksActor->Show(CameraPos.x, CameraPos.z, Session.Night);
 	if (LightsActor)
 		LightsActor->Show(Session, CameraPos, Camera, BoatActors, BuoyActors, bAtHelm,
 			WeatherActor ? WeatherActor->ExposureStops() : 0, Dt, NavAidsActor ? &NavAidsActor->Glows() : nullptr);

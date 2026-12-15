@@ -172,6 +172,8 @@ private:
 	TObjectPtr<AShipOcean> Ocean;
 	UPROPERTY(Transient)
 	TObjectPtr<class AShipPlants> PlantsActor;
+	UPROPERTY(Transient)
+	TObjectPtr<class AShipProps> PropsActor;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AShipSpray> SprayActor;
@@ -190,6 +192,8 @@ private:
 	TObjectPtr<AShipPier> PierActor;
 	UPROPERTY(Transient)
 	TObjectPtr<class AShipNavAids> NavAidsActor;  // the channel marks and lighthouses
+	UPROPERTY(Transient)
+	TObjectPtr<class AShipLandmarks> LandmarksActor;  // the real buildings modelled (Tools/landmarks)
 	double LeaveAsked = 0;     // P pressed once during a job: how long a second press counts
 	bool bPadConfirm = false;  // the pad's A took the helm: no horn until it is let go
 	FString ShotJob;           // testing: "brief", "run" or "dock"

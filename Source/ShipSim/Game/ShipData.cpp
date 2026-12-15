@@ -1,5 +1,7 @@
 #include "ShipData.h"
 
+#include "ShipLandmarks.h"
+
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
@@ -41,6 +43,8 @@ namespace ShipData
 			LoadBytes(TEXT("bathy.bin"), Bin);
 			Instance.Load(LoadJson(TEXT("world.json")), LoadJson(TEXT("bathy.json")), Bin.GetData(), Bin.Num());
 			bLoaded = !Instance.coast.empty();
+			// The real buildings modelled (Tools/landmarks) stand in for the city's footprints on their lots.
+			ShipLandmarks::Adjust(Instance.footprints);
 			// The channel marks and lighthouses (Tools/navaids/build.py).
 			if (bLoaded && FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Data/navaids.json")))
 			{

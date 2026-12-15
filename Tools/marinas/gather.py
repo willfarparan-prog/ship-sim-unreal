@@ -4,7 +4,7 @@
 
 Each model of assets.json, downloaded from its Fab page (Download, then the
 .glb where there is one) into ~/Downloads (or the folder given), is moved to
-$SHIPSIM_ASSETS/Fab/<slug>/ (default ~/Desktop/Ship Sim/Assets), a .zip
+$SHIPSIM_ASSETS/Fab/Marinas/<slug>/ (default ~/Desktop/Ship Sim/Assets), a .zip
 unpacked there, with CREDIT.txt beside it (the models are CC BY: their authors
 must be credited). Then setup.py's "marinas" step imports them.
 """

@@ -51,5 +51,7 @@ Tools/navaids/pk25/
 Content/Navaids/PK25/
 
 # Marinas: the free Fab models (CC BY, credited in Tools/marinas/assets.json and the README),
-# gathered into $SHIPSIM_ASSETS/Fab and imported locally (setup.py "marinas" step).
+# gathered into $SHIPSIM_ASSETS/Fab/Marinas and imported locally (setup.py "marinas" step).
 Content/Marinas/
+# Props: the same for the street, beach and dock props (Tools/props, setup.py "props" step).
+Content/Props/

@@ -3,7 +3,7 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, marinas, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, marinas, props, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
@@ -17,7 +17,10 @@ pier's concrete (M_Built); navaids brings in the channel marks, beacons, sea
 buoys and lighthouse made by Tools/navaids/models.py, and the PK25 buoy if
 its FBX is in Tools/navaids/pk25; marinas brings in the free Fab docks,
 buildings, boats and props gathered by Tools/marinas/gather.py, one mesh each
-in /Game/Marinas, SHIPSIM_MARINAS="Slug ..." for only some).
+in /Game/Marinas, SHIPSIM_MARINAS="Slug ..." for only some; props brings in the
+street, beach and dock props made ready by Tools/props/prepare.py, in
+/Game/Props, and writes Content/Data/props.json, SHIPSIM_PROPS="Slug ..." to
+bring only some in again).
 """
 import json
 import os
@@ -1625,7 +1628,7 @@ def import_navaids():
 # SM_<slug>, wearing its own materials; its size goes to
 # Saved/Marinas/bounds.json for Tools/marinas/layout.py.
 MARINAS = os.path.join(PROJECT, "Tools", "marinas")
-FAB = os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Fab")
+FAB = os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Fab", "Marinas")
 
 
 def marina_source(slug):
@@ -1702,6 +1705,416 @@ def import_marinas():
             box.min.x, box.max.x, box.min.y, box.max.y, box.min.z, box.max.z, os.path.basename(source)))
     json.dump(bounds, open(bounds_path, "w"), indent=1, sort_keys=True)
     log("marinas: %d sizes in %s" % (len(bounds), bounds_path))
+
+
+# --- Landmarks ----------------------------------------------------------------
+# The real buildings modelled one by one (Tools/landmarks: kit.py, colony.py,
+# ...; build.py writes Tools/landmarks/models/SM_<Name>.glb, kept in git). Each
+# comes in as /Game/Landmarks/SM_<Name>, one material slot per kind of surface
+# (kit.MATERIALS), each slot given its M_Landmark<Kind>: paint colours are in
+# the vertex colour, and its alpha means something to each (kit.py).
+LANDMARKS = os.path.join(PROJECT, "Tools", "landmarks")
+LM = "/Game/Landmarks"
+LM_KINDS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone"]
+
+
+def lm_material(name):
+    path = LM + "/" + name
+    if library.does_asset_exist(path):
+        material = library.load_asset(path)
+        mel.delete_all_material_expressions(material)
+        return material
+    return assets.create_asset(name, LM, unreal.Material, unreal.MaterialFactoryNew())
+
+
+def lm_finish(material, name):
+    material.set_editor_property("used_with_nanite", True)
+    material.set_editor_property("used_with_static_lighting", True)
+    mel.recompile_material(material)
+    library.save_asset(LM + "/" + name)
+    return material
+
+
+def lm_inputs(material, scans=("Concrete", "OldConcrete")):
+    f = scan_inputs(material, scans)
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    return f + [("VC", colour), ("VA", (colour, "A")),
+                ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120)),
+                ("WorldPos", node(material, unreal.MaterialExpressionWorldPosition, -900, 200))]
+
+
+def lm_wall_material(kind):
+    """Stucco (fine grain, a little weathering where alpha says) or Stone
+    (keystone: coarse, pitted, its blocks' faces each a little different)."""
+    name = "M_Landmark" + kind
+    material = lm_material(name)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    stone = 1 if kind == "Stone" else 0
+    code = (
+        "float2 uv = UV.xy;\n"
+        "float4 c = ConcreteC.Sample(ConcreteCSampler, uv / %(fresh)s);\n"
+        "float4 o = OldConcreteC.Sample(OldConcreteCSampler, uv / %(old)s);\n"
+        "float3 mc = ConcreteC.SampleLevel(ConcreteCSampler, 0.5, 12).rgb;\n"
+        "float3 mo = OldConcreteC.SampleLevel(OldConcreteCSampler, 0.5, 12).rgb;\n"
+        "float lc = dot(c.rgb / max(mc, 0.01), float3(0.2126, 0.7152, 0.0722));\n"
+        "float lo = dot(o.rgb / max(mo, 0.01), float3(0.2126, 0.7152, 0.0722));\n"
+        "// Painted stucco keeps a little of the render's grain; weathering (alpha) brings\n"
+        "// in the old concrete's stains, more low down.\n"
+        "float h = WorldPos.z / 100;\n"
+        "float stain = saturate(VA * lerp(1.0, 0.6, saturate((h - 2.5) / 12)));\n"
+        "float g = lerp(1, lerp(lc, lo, stain), %(grain)s + 0.25 * stain);\n"
+        "float3 colour = VC.rgb * g;\n"
+        "float2 n = lerp(ConcreteN.Sample(ConcreteNSampler, uv / %(fresh)s).rg, OldConcreteN.Sample(OldConcreteNSampler, uv / %(old)s).rg, stain) * 2 - 1;\n"
+        "N = normalize(float3(n * %(bump)s, 1));\n"
+        "Roughness = lerp(0.78, 0.92, stain);\n"
+        "return colour;\n") % {"fresh": "1.3" if not stone else "0.9", "old": "2.1" if not stone else "0.8",
+                               "grain": "0.16" if not stone else "0.45", "bump": "0.35" if not stone else "1.2"}
+    shade = custom(material, -450, 0, kind, code, lm_inputs(material), f3, [("N", f3), ("Roughness", f1)])
+    mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(shade, "N", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    return lm_finish(material, name)
+
+
+def lm_paint_material():
+    """Smooth paint and enamel (frames, rails, channel letters): the vertex colour, alpha the roughness."""
+    material = lm_material("M_LandmarkPaint")
+    colour = node(material, unreal.MaterialExpressionVertexColor, -500, 0)
+    spec = node(material, unreal.MaterialExpressionConstant, -300, 200, r=0.5)
+    mel.connect_material_property(colour, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(colour, "A", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    return lm_finish(material, "M_LandmarkPaint")
+
+
+def lm_glass_material():
+    """Window glass with a room behind it: by day venetian blinds, curtains or a
+    dark room behind a reflective pane (alpha picks which, per pane); at night
+    about half the rooms are lit, warm, through what hangs in them. Glow (0..1,
+    the game's night) lights them."""
+    material = lm_material("M_LandmarkGlass")
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs = [("VC", colour), ("VA", (colour, "A")),
+              ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120)),
+              ("Glow", param(material, "scalar", "Glow", 0.0, -900, 260)),
+              ("Lit", param(material, "scalar", "Lit", 0.55, -900, 340))]
+    code = (
+        "float r = VA;\n"
+        "float2 uv = UV.xy;\n"
+        "float3 behind; float open;\n"
+        "if (r < 0.42) {            // venetian blinds, tan, slats 4.5 cm\n"
+        "  float s = frac(uv.y / 0.045);\n"
+        "  behind = float3(0.42, 0.30, 0.19) * (0.65 + 0.35 * smoothstep(0.05, 0.5, s) * smoothstep(1.0, 0.6, s));\n"
+        "  open = 0.35;\n"
+        "} else if (r < 0.78) {     // curtains, cream, in folds\n"
+        "  float f = 0.5 + 0.5 * sin(uv.x * 38.0 + sin(uv.x * 7.0) * 2.0);\n"
+        "  behind = float3(0.78, 0.74, 0.64) * (0.7 + 0.3 * f);\n"
+        "  open = 0.6;\n"
+        "} else {                   // a dark room\n"
+        "  behind = float3(0.05, 0.05, 0.055);\n"
+        "  open = 1.0;\n"
+        "}\n"
+        "float lit = step(1.0 - Lit, frac(r * 7.31 + 0.17));\n"
+        "Emit = behind / max(max(behind.r, max(behind.g, behind.b)), 0.05) * float3(1.0, 0.72, 0.42) * lit * Glow * 2.2 * open;\n"
+        "Roughness = 0.06;\n"
+        "return lerp(VC.rgb * 0.12, behind, 0.55);\n")
+    shade = custom(material, -450, 0, "Window", code, inputs, f3, [("Emit", f3), ("Roughness", f1)])
+    spec = node(material, unreal.MaterialExpressionConstant, -300, 300, r=0.9)
+    mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(shade, "Emit", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    return lm_finish(material, "M_LandmarkGlass")
+
+
+def lm_neon_material():
+    """A neon tube or LED strip: pale tinted glass by day; lit (Glow 0..1) it
+    glows its vertex colour, white-hot down the middle of the tube as you see
+    it. Brightness is the lit tube's emissive strength (alpha 1 tubes, 0.5 the
+    LED strips at a third of it)."""
+    material = lm_material("M_LandmarkNeon")
+    f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs = [("VC", colour), ("VA", (colour, "A")),
+              ("NW", node(material, unreal.MaterialExpressionVertexNormalWS, -900, 120)),
+              ("V", node(material, unreal.MaterialExpressionCameraVectorWS, -900, 200)),
+              ("Glow", param(material, "scalar", "Glow", 0.0, -900, 280)),
+              ("Bright", param(material, "scalar", "Brightness", 60.0, -900, 360))]
+    code = (
+        "float core = pow(saturate(dot(normalize(NW), normalize(V))), 3.0);\n"
+        "float strip = VA < 0.75 ? 0.35 : 1.0;\n"
+        "float3 hot = lerp(VC.rgb, float3(1, 1, 1), 0.65 * core * (VA < 0.75 ? 0.3 : 1.0));\n"
+        "Emit = hot * Glow * Bright * strip * lerp(0.55, 1.0, core);\n"
+        "return lerp(float3(0.85, 0.88, 0.9), VC.rgb, 0.35) * (1 - 0.8 * Glow);\n")
+    shade = custom(material, -450, 0, "Neon", code, inputs, f3, [("Emit", f3)])
+    rough = node(material, unreal.MaterialExpressionConstant, -300, 300, r=0.15)
+    mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(shade, "Emit", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    return lm_finish(material, "M_LandmarkNeon")
+
+
+def lm_fabric_material():
+    material = lm_material("M_LandmarkFabric")
+    material.set_editor_property("two_sided", True)
+    colour = node(material, unreal.MaterialExpressionVertexColor, -500, 0)
+    rough = node(material, unreal.MaterialExpressionConstant, -300, 200, r=0.9)
+    mel.connect_material_property(colour, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    return lm_finish(material, "M_LandmarkFabric")
+
+
+def import_landmarks():
+    mats = {"Stucco": lm_wall_material("Stucco"), "Stone": lm_wall_material("Stone"), "Paint": lm_paint_material(),
+            "Glass": lm_glass_material(), "Neon": lm_neon_material(), "Fabric": lm_fabric_material()}
+    source = os.path.join(LANDMARKS, "models")
+    only = os.environ.get("SHIPSIM_LANDMARKS", "").split()
+    for file in sorted(os.listdir(source)):
+        if not file.endswith(".glb"):
+            continue
+        name = os.path.splitext(file)[0]
+        if only and name not in only:
+            continue
+        final = LM + "/" + name
+        mesh = nav_import(os.path.join(source, file), final, True)
+        if not mesh:
+            continue
+        slots = mesh.get_editor_property("static_materials")
+        for i, slot in enumerate(slots):
+            slot_name = str(slot.get_editor_property("material_slot_name"))
+            kind = next((k for k in LM_KINDS if k.lower() in slot_name.lower()), None)
+            if kind:
+                mesh.set_material(i, mats[kind])
+            else:
+                log("landmark %s: slot %s matches no kind" % (name, slot_name))
+        library.save_asset(final)
+        box = mesh.get_bounding_box()
+        log("landmark %s: %d triangles, X %.0f..%.0f Y %.0f..%.0f Z %.0f..%.0f cm, slots %s" % (
+            name, mesh.get_num_triangles(0), box.min.x, box.max.x, box.min.y, box.max.y, box.min.z, box.max.z,
+            ", ".join(str(s.get_editor_property("material_slot_name")) for s in slots)))
+
+
+# --- Props --------------------------------------------------------------------
+# The street, beach and dock props of Tools/props/assets.json (free Fab models
+# gathered by Tools/props/gather.py, made ready by Tools/props/prepare.py: packs
+# cut into their objects, each standing on its origin), and your own lifeguard
+# tower. Each object comes in as one mesh, /Game/Props/<slug>/SM_<name>, wearing
+# its own materials; Content/Data/props.json gets each one's role (where
+# Game/ShipProps puts it), the scale that makes it its real size (assets.json's
+# "fit": metres tall, or long with "axis": "long"; "shape": [long, across, up] m
+# to stretch it to; "own_material": the game's own material on every slot, for a
+# model Unreal's glTF import draws black; "picture": the picture (in the model's
+# folder) for one whose material comes in without it), where its foot is and which
+# way it reaches out from it (a lamp's arm).
+PROPS = os.path.join(PROJECT, "Tools", "props")
+ASSET_DIR = os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Fab", "Props")
+PIECES = os.path.join(PROJECT, "Saved", "Props", "pieces")
+# How far off each role is drawn (m); the rest 250.
+PROP_CULL = {"light_main": 900, "light_street": 700, "pole": 900, "signal": 700, "shelter": 500, "lifeguard": 1500,
+             "sign": 400, "flag": 600, "umbrella": 600, "sandfence": 500, "plant": 600, "vine": 300,
+             "decal": 120, "manhole": 150, "leaves": 150, "grass": 150, "towel": 200, "float": 200, "beachstuff": 150,
+             "driftwood": 200, "neon": 300, "buoy_red": 900, "buoy_green": 900}
+
+
+def glb_materials(source):
+    """A .glb's materials: [(name, alpha mode, the texture its colour comes in as, or None)]."""
+    import struct
+    with open(source, "rb") as f:
+        head = f.read(20)
+        if len(head) < 20 or head[:4] != b"glTF":
+            return []
+        size, kind = struct.unpack("<I4s", head[12:20])
+        doc = json.loads(f.read(size)) if kind == b"JSON" else {}
+    out = []
+    for m in doc.get("materials", []):
+        tex = m.get("pbrMetallicRoughness", {}).get("baseColorTexture")
+        image = doc["textures"][tex["index"]].get("source") if tex and tex["index"] < len(doc.get("textures", [])) else None
+        if image is not None:  # (Unreal names the texture after its image, or by its number)
+            image = doc["images"][image].get("name") or "%s_texture_%d" % (os.path.splitext(os.path.basename(source))[0], image)
+        out.append((m.get("name", ""), m.get("alphaMode", "OPAQUE"), image))
+    return out
+
+
+def cut_out(mesh, source, folder, sway, every=False):
+    """Unreal's glTF import leaves a cut-out (masked or blended) material plain grey,
+    and some double-sided ones black (every: all its slots): put the plants' masked
+    master on those slots instead, with the model's own colour."""
+    found = {name: image for name, mode, image in glb_materials(source) if every or mode != "OPAQUE"}
+    solid = {name for name, mode, image in glb_materials(source) if mode == "OPAQUE"}
+    if not found:
+        return
+    slots = mesh.get_editor_property("static_materials")
+    for i, slot in enumerate(slots):
+        name = str(slot.get_editor_property("material_slot_name"))
+        if name not in found:
+            continue
+        if found[name] is None:  # see-through with no picture of its own (glass): left out
+            mesh.set_material(i, library.load_asset("/Game/Materials/M_Clear"))
+            continue
+        mi = plant_instance(folder, "Cut_%d" % i, "M_PlantSolid" if name in solid else "M_PlantSway", None, None, None,
+                            unreal.LinearColor(1, 0, 0, 0), 0.0, sway=sway)
+        texture = folder + "/" + found[name]
+        if library.does_asset_exist(texture):
+            mel.set_material_instance_texture_parameter_value(mi, "Base", library.load_asset(texture))
+            library.save_asset(mi.get_path_name().split(".")[0])
+        else:
+            unreal.log_warning("SHIPSIM props: no colour for %s in %s" % (name, source))
+        mesh.set_material(i, mi)
+
+
+def plain_obj(mesh, folder):
+    """Unreal's .obj import gives a Phong material that draws the model plain grey:
+    put the plants' solid master on it instead, with the model's own colour."""
+    pictures = [library.load_asset(p) for p in library.list_assets(folder, recursive=True)]
+    pictures = [t for t in pictures if isinstance(t, unreal.Texture2D)]
+    slots = mesh.get_editor_property("static_materials")
+    if len(pictures) != 1 or len(slots) != 1:  # (the props' .obj files have one of each)
+        unreal.log_warning("SHIPSIM props: %d pictures for %d materials in %s, left as they are" % (len(pictures), len(slots), folder))
+        return
+    mesh.set_material(0, plant_instance(folder, "Obj", "M_PlantSolid", pictures[0], None, None,
+                                        unreal.LinearColor(1, 0, 0, 0), 0.0, sway=0.0))
+
+
+def cap_textures(folder):
+    """Small things want small textures (the streaming pool is shared with everything else)."""
+    for p in library.list_assets(folder, recursive=True):
+        texture = library.load_asset(p)
+        if isinstance(texture, unreal.Texture2D) and texture.get_editor_property("max_texture_size") != 1024:
+            texture.set_editor_property("max_texture_size", 1024)
+            library.save_asset(p.split(".")[0])
+
+
+def own_picture(mesh, folder, path):
+    """A model whose material comes in without its picture (an FBX on a palette):
+    the plants' solid master on every slot, with that picture."""
+    picture = plant_texture(path, folder, "C")
+    instance = plant_instance(folder, "Picture", "M_PlantSolid", picture, None, None, unreal.LinearColor(1, 0, 0, 0), 0.0, sway=0.0)
+    for i in range(len(mesh.get_editor_property("static_materials"))):
+        mesh.set_material(i, instance)
+
+
+def import_prop(source, folder, final, sway=0.0, every=False, picture=None):
+    """One model as one mesh at final (its folder emptied first)."""
+    if library.does_directory_exist(folder):
+        library.delete_directory(folder)
+    pipeline = unreal.InterchangeGenericAssetsPipeline()
+    pipeline.get_editor_property("mesh_pipeline").set_editor_property(
+        "combine_static_meshes_behavior", unreal.InterchangeCombineStaticMeshesBehavior.ALL)
+    stack = unreal.InterchangePipelineStackOverride()
+    stack.add_pipeline(pipeline)
+    task = unreal.AssetImportTask()
+    task.filename = source
+    task.destination_path = folder
+    task.automated = True
+    task.replace_existing = True
+    task.save = False
+    task.options = stack
+    assets.import_asset_tasks([task])
+    meshes = [library.load_asset(p) for p in library.list_assets(folder, recursive=True)]
+    meshes = [m for m in meshes if isinstance(m, unreal.StaticMesh)]
+    if not meshes:
+        unreal.log_error("SHIPSIM props: no mesh from %s" % source)
+        return None
+    if len(meshes) > 1:
+        unreal.log_warning("SHIPSIM props: %d meshes from %s, keeping the biggest" % (len(meshes), source))
+        meshes.sort(key=lambda m: -m.get_num_triangles(0))
+    library.rename_asset(meshes[0].get_path_name().split(".")[0], final)
+    mesh = library.load_asset(final)
+    if source.lower().endswith(".glb"):
+        cut_out(mesh, source, folder, sway, every)
+    elif source.lower().endswith(".obj"):
+        plain_obj(mesh, folder)
+    if picture:
+        own_picture(mesh, folder, picture)
+    cap_textures(folder)
+    for p in library.list_assets(folder, recursive=True):
+        library.save_asset(p)
+    return mesh
+
+
+def import_props():
+    table = json.load(open(os.path.join(PROPS, "assets.json")))
+    pieces_path = os.path.join(PIECES, "pieces.json")
+    if not os.path.exists(pieces_path):
+        log("props: run Tools/props/prepare.py first")
+        return
+    pieces = json.load(open(pieces_path))
+    only = os.environ.get("SHIPSIM_PROPS", "").split()
+    kinds, credits = [], []
+    for a in table["assets"]:
+        slug = a["slug"]
+        if a.get("skip") or not a.get("role"):
+            continue
+        if "uid" in a:
+            credits.append('"%s" by %s' % (a["title"], a["by"]))
+        found = []  # (name, mesh, standing on its origin, a pole's crossarm)
+        if a.get("existing"):
+            mesh = library.load_asset(a["existing"]) if library.does_asset_exist(a["existing"]) else None
+            if not mesh:
+                log("props: no %s (run the marinas step)" % a["existing"])
+                continue
+            found.append((slug, mesh, False, None))
+        else:
+            if slug not in pieces:
+                log("props: no %s (run Tools/props/gather.py and prepare.py)" % slug)
+                continue
+            for p in pieces[slug]:
+                folder = "/Game/Props/%s/%s" % (slug, p["name"]) if len(pieces[slug]) > 1 else "/Game/Props/" + slug
+                final = folder + "/SM_" + p["name"]
+                redo = slug in only if only else os.environ.get("SHIPSIM_REIMPORT")  # SHIPSIM_PROPS narrows a reimport
+                if library.does_asset_exist(final) and not redo:
+                    mesh = library.load_asset(final)
+                    cap_textures(folder)
+                else:
+                    picture = os.path.join(ASSET_DIR, a["category"], slug, a["picture"]) if a.get("picture") else None
+                    mesh = import_prop(p["file"], folder, final, 0.5 if a["role"] in ("plant", "grass", "vine") else 0.0,
+                                       a.get("own_material", False), picture)
+                if mesh:
+                    # Nanite for all of them: thousands of copies in view, some of them dense scans.
+                    settings = mesh.get_editor_property("nanite_settings")
+                    if not settings.get_editor_property("enabled"):
+                        settings.set_editor_property("enabled", True)
+                        mesh.set_editor_property("nanite_settings", settings)
+                        library.save_asset(final)
+                    found.append((p["name"], mesh, p["file"].lower().endswith(".glb") and "reach" in p, p.get("arm")))
+        for name, mesh, footed, arm in found:
+            box = mesh.get_bounding_box()
+            lo, hi = box.min, box.max
+            up = hi.z - lo.z
+            long = max(hi.x - lo.x, hi.y - lo.y)
+            fit = a.get("fit", 0)
+            extent = long if a.get("axis") == "long" else up
+            scale = fit * 100 / extent if fit and extent > 1e-3 else 1.0
+            # Where it stands (cm, the mesh's own axes): its origin if prepare.py put
+            # it there, else the middle of its underside.
+            pivot = [0.0, 0.0, lo.z] if footed else [(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z]
+            reach = [((lo.x + hi.x) / 2 - pivot[0]) * scale / 100, ((lo.y + hi.y) / 2 - pivot[1]) * scale / 100]
+            size = [(hi.x - lo.x) * scale / 100, (hi.y - lo.y) * scale / 100, up * scale / 100]
+            stretch = round(scale, 6)
+            if a.get("shape"):  # its real size, metres long, across and up (a scan too chunky for what it is)
+                along_x = hi.x - lo.x >= hi.y - lo.y
+                want = [a["shape"][0], a["shape"][1]] if along_x else [a["shape"][1], a["shape"][0]]
+                size = [want[0], want[1], a["shape"][2]]
+                stretch = [round(size[0] * 100 / max(hi.x - lo.x, 1e-3), 6), round(size[1] * 100 / max(hi.y - lo.y, 1e-3), 6),
+                           round(size[2] * 100 / max(up, 1e-3), 6)]
+            nanite = mesh.get_editor_property("nanite_settings").get_editor_property("enabled")
+            role = a.get("piece_roles", {}).get(name, a["role"])
+            kinds.append({"name": name, "role": role, "mesh": mesh.get_path_name(), "scale": stretch,
+                          "pivot": [round(v, 2) for v in pivot], "size": [round(v, 3) for v in size],
+                          "reach": [round(v, 3) for v in reach], "cull": PROP_CULL.get(role.split("_")[0] if role.startswith("sign") else role, 250)})
+            if arm:  # a pole's top crossarm (the way it runs in the mesh's x, y; its ends, height and the top, m)
+                kinds[-1]["arm"] = [round(arm[0], 4), round(arm[1], 4)] + [round(v * scale, 3) for v in arm[2:]]
+            log("prop %s (%s): %d triangles%s, %.2f x %.2f x %.2f m at scale %.4g, reach %.2f, %.2f m" % (
+                name, role, mesh.get_num_triangles(0), " (Nanite)" if nanite else "", size[0], size[1], size[2],
+                scale, reach[0], reach[1]))
+    doc = {"credit": table["credit"] + ": " + "; ".join(credits) + ".", "kinds": kinds}
+    path = os.path.join(PROJECT, "Content", "Data", "props.json")
+    with open(path, "w") as f:
+        f.write('{"credit": %s,\n"kinds": [\n' % json.dumps(doc["credit"]))
+        f.write(",\n".join(json.dumps(k) for k in kinds))
+        f.write("\n]}\n")
+    log("props: %d models in %s" % (len(kinds), path))
 
 
 # --- The level ---------------------------------------------------------------
@@ -1815,6 +2228,10 @@ if "navaids" in STEPS:
     import_navaids()
 if "marinas" in STEPS:
     import_marinas()
+if "props" in STEPS:
+    import_props()
+if "landmarks" in STEPS:
+    import_landmarks()
 if "walker" in STEPS:
     walker()
 if "jason" in STEPS:

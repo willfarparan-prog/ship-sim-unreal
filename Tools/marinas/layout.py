@@ -18,7 +18,9 @@ marinas.json:
    "items": [{"m" (model), "x", "z" (sim m, x east, z south), "y" (m: above
      still water, or with "ground", above the ground there), "a" (radians:
      the model's +X points along sim (cos a, sin a)), "s" (scale)}],
-   "sites": [{"name", "x", "z" (where its shore is), "out" (radians: toward the water), "theme"}],
+   "sites": [{"name", "x", "z" (where its shore is), "out" (radians: toward the water), "theme",
+              "dock": [from, length, width] (m off the coastline, straight out; absent if none),
+              "deck": its height above the water (absent if nothing can stand on it)}],
    "keepout": [[x, z, hw, hd, angle], ...] (the buildings, kept clear of plants)}
 """
 import json
@@ -38,7 +40,7 @@ import glb  # noqa: E402
 
 OUT = os.path.join(PROJECT, "Content", "Data", "marinas.json")
 BOUNDS = os.path.join(PROJECT, "Saved", "Marinas", "bounds.json")
-FAB = os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Fab")
+FAB = os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Fab", "Marinas")
 MAX_COPIES = 3
 SEEK = 500.0  # m: how far from the marina's middle its shore may be
 
@@ -118,6 +120,9 @@ CULL_BIG_PROPS = {"BeachProps": 1200}
 DRAFT = {"FishingBoat": 0.9, "SmallBoat": 0.2, "WoodenBoat": 0.25}
 # Docks on piles: how far below the water their piles' feet go (m).
 PILES = {"DockPier": 1.2, "SeaHouse": 1.2}
+# How high each dock's deck stands above the water (m), measured off the models, for the
+# props that go on it (Game/ShipProps: a ladder, a life ring). The sea house's deck is under its house.
+DECK = {"WoodenDeck": 0.2, "DockPier": 2.0}
 
 
 class Model:
@@ -266,7 +271,7 @@ def main():
         made = []
 
         # On the water: the dock or float straight out from the shore, boats alongside.
-        dock_w, dock_l = 0.0, 0.0
+        dock_w, dock_l, dock = 0.0, 0.0, None
         if kit["dock"] and kit["dock"] in index and used[kit["dock"]] < MAX_COPIES:
             m = models[index[kit["dock"]]]
             dock_l, dock_w = m.length, m.width
@@ -276,6 +281,9 @@ def main():
             if place(m.slug, x, z, y, m.angle_for(out), False):
                 taken.append((x, z, out, dock_l / 2, dock_w / 2))
                 made.append(m.slug)
+                dock = [round(start, 2), round(dock_l, 2), round(dock_w, 2)]
+            else:
+                dock_l = 0.0
         for i, slug in enumerate(kit["boats"]):
             if slug not in index:
                 continue
@@ -340,7 +348,12 @@ def main():
             if place(slug, x, z, 0.0, m.angle_for(along + (0.3 * side if m.kind == "prop" else 0)), True):
                 taken.append(me)
                 made.append(slug)
-        sites.append({"name": name, "x": round(px, 1), "z": round(pz, 1), "out": round(out, 4), "waterline": round(wl, 1), "theme": theme})
+        site = {"name": name, "x": round(px, 1), "z": round(pz, 1), "out": round(out, 4), "waterline": round(wl, 1), "theme": theme}
+        if dock:
+            site["dock"] = dock
+            if kit["dock"] in DECK:
+                site["deck"] = DECK[kit["dock"]]
+        sites.append(site)
         report.append("%s (%s%s): %s" % (name, theme, ", beach" if beach else "", ", ".join(made) if made else "nothing fitted"))
 
     over = [s for s, n in used.items() if n > MAX_COPIES]

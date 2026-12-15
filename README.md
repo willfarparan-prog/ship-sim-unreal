@@ -617,8 +617,10 @@ median of a divided road, and either side a kerb, a verge and a sidewalk
 a 1.5-2 m concrete walk on the streets, wide walks and no grass on the main
 roads; South Beach and downtown/Brickell get 3 m paver walks; the Bahamas
 rough verges and few sidewalks; bridges a narrow walk and parapets; causeways
-rough verges and rock embankments down to the water. The sidewalks are cut
-back at a junction so the corners meet, and the markings fade out across it.
+rough verges and rock embankments down to the water. The verge and sidewalk
+stand 15 cm up a concrete kerb from the road, falling 5 cm to their outside
+edge, which is closed down to the ground like their ends. They are cut back at a
+junction so the corners meet, and the markings fade out across it.
 
 **Fitting them to the game's coast** (`SimCore/Roads`). The coastline is
 coarser than OSM's, so each point is checked against the land: a road a little
@@ -878,7 +880,7 @@ its side on a patch of its scanned ground. To
 set them up, download each one from its Fab page (the `.glb` where there is
 one; the file each wants is in `assets.json`) and then:
 
-    python3 -I Tools/marinas/gather.py        # ~/Downloads -> $SHIPSIM_ASSETS/Fab/<slug>, with CREDIT.txt
+    python3 -I Tools/marinas/gather.py        # ~/Downloads -> $SHIPSIM_ASSETS/Fab/Marinas/<slug>, with CREDIT.txt
     SHIPSIM_STEPS=marinas "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
     Tools/roads/.venv/bin/python -I Tools/marinas/layout.py
 
@@ -910,6 +912,168 @@ The Void; Rusty and Oil Stained Oil Barrel by Sunbox Games; Pallet wooden 02v1
 by Simple Assets Store; Rustic Wooden Picnic Table by TDR Store; Bench
 Baltimore US by Kirler3; Deck Chair by Malovsky Store; Umbrella Open by
 Muhammad Furqan Tahir; Marine Lamp - Tappi by Francesco Coldesina.
+
+### Landmarks
+
+Real Miami buildings, modelled one at a time to match photographs and survey
+drawings, stand in for the city's boxes on their own lots. The first is the
+Colony Hotel, 736 Ocean Drive (1935, Henry Hohauser): its OpenStreetMap
+footprint (11.9 m front, 37.8 m deep, 16.1 m to the top of the fin), the
+front measured off the HABS elevation (FLA,13-MIAM,18-1) and Wikimedia
+Commons photographs.
+
+`Tools/landmarks/colony.py` builds the hotel from `kit.py` (boxes, extruded
+outlines, tubes) and `letters.py` (channel letters with neon tubes inside
+each stroke); `build.py` writes the glTF and `Content/Data/landmarks.json`
+(where it stands, its lot, its lights), and `--preview` draws it without the
+engine:
+
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py [--preview]
+    SHIPSIM_STEPS=landmarks "$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+The import makes `/Game/Landmarks/SM_<Name>` and six materials, chosen by the
+mesh's slot names; each vertex's alpha tells the material more. Stucco and
+stone are the ground scans' grain, stained low down by the alpha. Paint's
+alpha is its roughness. Glass shows a room behind each pane, chosen by the
+alpha: blinds, curtains or dark, lit warm at night. Neon is a tube
+(alpha 1) with a white-hot core or an LED strip (alpha 0.5).
+
+`Game/ShipLandmarks` places each one, gives its glass and neon their own
+material instances and turns them up with the dark (`Night`). Its lights come
+on with them: blue rect lights washing the walls from the LED strips, the
+signs' spill and the café's warm lamps, within 1.2 km of the camera and
+without shadows. The city's boxes, footprints (chart, plants) and the props'
+wall dressing give way to each lot. Testing: `-ShipLandmarks=0` hides them, and
+`Tools/landmarks/shots.sh` takes a picture from the game (`-ShipLookUp=<m>`
+aims the camera that high above `-ShipLookAt`):
+
+    Tools/landmarks/shots.sh colony-night -1418.4,-1625.3 0.66,0.75 1.25 21.5 -ShipLookUp=8
+
+### Street, beach and dock props
+
+`Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time
+(worked out on other threads; within about 1.1 km, cleared past 1.5 km), from
+the real roads and coast:
+
+- Where OpenStreetMap has them (`Content/Data/street.bin`, from
+  `Tools/props/street.py`): the street lights, moved to the kerbside of the
+  nearest road with the arm out over it; the wooden power poles along the power
+  lines, each crossarm square to its line, strung pole to pole with three wires
+  from the crossarm ends and the top and a cable lower down, sagging between
+  (the engine's cylinder, stretched); the bus shelters, open side to the road
+  (where a stop isn't mapped with or without one, on the bigger roads with room
+  on the sidewalk). Within 3 km of the coast that is about 2,500 lights, 8,150
+  poles with 6,800 spans of wire, 3,700 signals and 3,700 stops.
+- Along the roads: street lights where the map has none near (main roads both
+  sides, staggered, the arm over the road; streets one side; motorways every
+  60 m), fire hydrants at the kerb, electrical cabinets, manholes in the lanes and
+  patches and cracks on the asphalt, weeds along the kerb and dry leaves. Nothing
+  goes on a slip road or in another road's surface. The sidewalks and verges
+  stand up a 15 cm concrete kerb from the road (`kKerb` in `SimCore/Roads.h`),
+  their outside edge and ends closed down to the ground.
+- At the junctions: a traffic signal on each approach where the map has signals,
+  ONE WAY at the end of a one-way street (along it, facing the cross street, the
+  arrow the way the traffic goes, as US signs stand), now and then a NO U-TURN.
+  Signals step back from the junction until they are off the other roads (a
+  divided road is two).
+- In town, on the sidewalks: bins, newspaper boxes, bike racks, bollards,
+  planters, and by the shop fronts cafe tables and menu boards; dumpsters out the
+  back; a neon OPEN sign or a vine on a few walls. Barriers across a street's end
+  at the water; a wheel stop at the head of each space in the parking lots.
+- On the town beaches: a lifeguard tower every 380 m with a flag, umbrellas and
+  loungers, towels and coolers, boards and floats nearer the water, a canoe
+  pulled up now and then, bins at the back, sand fence along the dune with gaps
+  for paths, dune grass, driftwood and wrack at the tide line, tropical plants
+  behind. (Quiet beaches out of town get a towel or two.)
+- At the marinas: mooring posts along the water's edge either side of the dock, a
+  swim ladder off the end of the dock and a life ring on it (`"deck"` in
+  `marinas.json`, from `Tools/marinas/layout.py`), lobster traps stacked up, an
+  old anchor and a bin.
+
+`-ShipProps=0` leaves them out. Testing: `-ShipPropsSurvey=x0,z0,x1,z1` logs how
+many of each there are over that area and where a few went; `-ShipNoHud`
+takes pictures without the panels.
+
+The 63 models are free on Fab under Creative Commons Attribution (CC BY 4.0),
+listed with their role and real size in `Tools/props/assets.json` and credited
+below; they stay out of git (`Content/Props/`). To set them up, download each
+from its Fab page (the file each wants is in `assets.json`), then:
+
+    python3 -I Tools/props/gather.py           # ~/Downloads -> $SHIPSIM_ASSETS/Fab/Props/<Category>/<slug>/source, with CREDIT.txt
+    Tools/roads/.venv/bin/python -I Tools/props/prepare.py   # packs split into one .glb per thing, foot on the origin (Saved/Props/pieces)
+    Tools/roads/.venv/bin/python -I Tools/props/street.py    # the mapped lights, poles, lines, signals and stops (needs Tools/roads/fetch.sh's maps)
+    SHIPSIM_STEPS=props "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+The props step skips models already in `/Game/Props`: `SHIPSIM_PROPS="Slug
+..."` brings those in again, `SHIPSIM_REIMPORT=1` all of them. It scales each to its
+real size (`"fit"`; `"shape"` stretches one, such as the wheel stop, to its real
+proportions), puts the plants' masked material on see-through (masked or blended)
+slots (Unreal's glTF import leaves those plain grey; `"own_material"` on every
+slot, the solid one on the opaque ones, for the surfboards, road signs and the
+mast-arm signal, which it draws black or white), its solid one on an .obj's
+(which it leaves untextured) and on an FBX whose picture didn't come with it
+(`"picture"`, the signal on a palette), caps textures at 1024,
+turns Nanite on for all of them and writes `Content/Data/props.json`. Over Miami
+Beach they cost the GPU about 1 ms a frame, over the streets inland strung with
+power lines 1-2 ms (`Tools/perf/bench.sh`, alternating runs with and without
+`-ShipProps=0`).
+
+Left out (`"skip"` in `assets.json`): the 66-prop street pack and the old cafe
+furniture (each one merged mesh), a drain grate, conduit, an electricity meter,
+a wooden post, a seaweed-covered block and a weathered asphalt slab (scans that
+did not fit anywhere yet), the cherry neon sign (its FBX gives Unreal no mesh)
+and a coil of rope (only a Blender file downloads). Not found free on Fab:
+parking pay stations, speed bumps, road reflectors, crosswalk buttons, bike-share
+docks, beach showers, dune walkovers, jet skis, kayak racks, volleyball nets,
+cleats, shore-power pedestals, fish-cleaning tables, coconuts and palm fronds,
+sargassum, sea grape and bougainvillea, oil stains and road paint. An old tyre
+stands in for the fenders (hung along the sides of the piers), and the green
+channel buoy is also recoloured red (`"recolour"`), a pair of each marking the
+way into each marina.
+
+`prepare.py` also takes an .obj: `"colour"` names its picture when it came
+without its .mtl, `"recolour"` makes copies in another hue, `"upright"` stands
+it up (y up from z up), and `"strip"` drops material keys from a .glb (dotted
+for nested ones). For a pole it measures the top crossarm (`"arm"` in
+`props.json`: the way it runs, its ends, its height), which the wires hang
+from.
+
+Credits (all CC BY 4.0, from fab.com): Traffic Light by Rozcraft; Traffic
+lights by DemuriaGT; Urban Bus Stop Shelter by AshenCut; Bus Station Bench by
+dimension Dazzle; Concrete Block Photogrammetry by Incg5764; Road Street Light
+by Ngooi Wong; Street Lamp by Krayton Gaming; Street Lamp by dimension Dazzle;
+Urban Street Light by Full Barrel Productions; Vintage Industrial Electrical
+Cabinet - Distressed Mint Green by Tejay21; Electric Box 2 LOWPOLY by
+sixonetwo; Electric Box Scan 3 LOWPOLY by sixonetwo; Manhole Cover by
+PuerNoctis; Manhole Cover - RealityScan by ChewyPixels; Fire Hydrant by
+Haytham918; LA Hydrant Scan 1 MEDPOLY by sixonetwo; Fire Hydrant by
+lightyeager3d; Wood Utility Poles by Eleanie; CC0 - Bicycle Stand 4 by plaggy;
+Newspaper Box With Mat by Andrei Ghenoiu; Bollard scan No. 1 by 3Dystopia;
+Bollard scan No. 3 by 3Dystopia; Traffic Barriers and Bollards Pack by Zarrar
+Abbas; Dumpster by Helindu.Art; Welcome Sign Restaurant by Volume Art Studios;
+Bistrot table and chair by Romain Ferre; Modern Rough Stone Planter - Free
+Minimalist Concrete Garden Pot Low Poly by Robs Worthwhile; Australian &
+American Road Signs Asset Pack by Joshua Grech; CC0 - Neon Sign Open by plaggy;
+Neon Lamp - Open Sign by Mint Chips 3D; rustic beach fence by Punttulanbro;
+Outdoor Trash Can by Full Barrel Productions; 32 Gallon Trash Can by Full
+Barrel Productions; Trashbin by papaya795; Free Galvanized Steel Garbage Trash
+Bin by 3DLAKOUR; Fullman Cooler by Full Barrel Productions; Towel laying flat
+on the ground by marc sawyer; Bath Towel on Ground by marc sawyer; Towels I by
+SKRUNDA; Towels pile by Axonite; Game Ready | Free Surfboards by Saritasa;
+Canoe by nheitzman; Beach chair by Yacob; Game Ready | Free Inflatable Rings by
+Saritasa; 5 Different Flag Assets by Incg5764; Greenland Dock Mooring Post by
+artfletch; CC0 - Anchor by plaggy; Swimming Pool Floaty - Tubes by Unreal
+Designer; Inflatable Buoy by Apprentice Raccoon; CC0 - Pool Ladder 3 by plaggy;
+Box Cage by Dom Baker; West India Quay Green Buoy by artfletch; Used tire /
+tyre by Susan King; Driftwood 流木 by DIGITALCA; Dry Leaves Ground Scan by
+commonspence; Tropical Plants Pack M02P by MozzarellaARC; Vines & Climbing
+Plants — 25 Game-Ready 3D Props (FBX + GLB) by Qavex Studio; Snail Vine - Free
+Download by Unreality3D; Grass Vegitation Mix by UJJWAL CHAUHAN; Game ready
+grass by Charlie catling; Cracked Pavement Decal by Kirler3; Decal - Ground
+Cracks - Game Ready by Polytricity; Patch in asfalt road - free by
+matousekfoto. The lifeguard tower is your own model (Buildings/Miami
+Beach/lifeguard-tower); the beach umbrella and deck chair are the marinas'
+(above).
 
 ### Sound
 

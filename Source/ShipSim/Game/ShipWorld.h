@@ -36,6 +36,11 @@ public:
 	void SetLook(double DrawMetres, bool bBuildings);
 	/** The sand's material (M_Beach): the sea's clock, surf and sun go to it (AShipOcean::SetBeach). */
 	class UMaterialInstanceDynamic* BeachMaterial();
+	/** The roads and the paved ground, fitted to the coast (null if not there), for Game/ShipProps. */
+	std::shared_ptr<const ss::RoadSet> GetRoads() const { return Roads; }
+	std::shared_ptr<const ss::roads::Fitted> GetRoadFit() const { return RoadFit; }
+	std::shared_ptr<const ss::PavedSet> GetPaved() const { return Paved; }
+	std::shared_ptr<const ss::roads::Fitted> GetPavedFit() const { return PavedFit; }
 
 private:
 	void Build();

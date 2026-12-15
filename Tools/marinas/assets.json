@@ -1,6 +1,6 @@
 {
   "credit": "Marina models from Fab (fab.com), free, Creative Commons Attribution (CC BY 4.0); each model's author below",
-  "folder": "Fab",
+  "folder": "Fab/Marinas",
   "assets": [
     {"slug": "DockPier", "title": "Dock Pier", "by": "Pixol3d", "uid": "1c5a08b3-008e-4090-aa89-6902914ba895", "file": "dock_pier.glb", "kind": "dock", "size": ["long", 16]},
     {"slug": "SeaHouse", "title": "Sea House", "by": "a9908244", "uid": "d7fe57f9-afc6-4736-9129-8e1ed2273fcb", "file": "sea-house.zip", "kind": "dock", "size": ["long", 18]},

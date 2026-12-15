@@ -1,5 +1,7 @@
 #include "ShipWorld.h"
 
+#include "ShipLandmarks.h"
+
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Roads.h"
 #include "ShipData.h"
@@ -83,7 +85,7 @@ void AShipWorld::Build()
 	// licensed and may be missing: then the shore stays as it was.)
 	UMaterialInterface* WallMaterial = LoadObject<UTexture>(nullptr, TEXT("/Game/Textures/Ground/T_OldConcrete_C.T_OldConcrete_C"))
 		? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Seawall.M_Seawall")) : nullptr;
-	int32 Cleared = 0, Walled = 0, ShorePoints = 0;
+	int32 Cleared = 0, Landmarked = 0, Walled = 0, ShorePoints = 0;
 
 	TArray<uint8> Bytes;
 	if (!ShipData::LoadBytes(TEXT("land.bin"), Bytes)) return;
@@ -171,6 +173,12 @@ void AShipWorld::Build()
 					Cleared++;
 					continue;
 				}
+				// A real building modelled (Tools/landmarks) stands here instead.
+				if (ShipLandmarks::Covers(Origin[0] + (MinX + MaxX) / 2, Origin[1] + (MinZ + MaxZ) / 2))
+				{
+					Landmarked++;
+					continue;
+				}
 				if (Kept != Box)
 				{
 					FMemory::Memmove(&Pos[Kept * 72], &Pos[Box * 72], 72 * sizeof(float));
@@ -223,6 +231,7 @@ void AShipWorld::Build()
 		IsBuilding.Add(NumVerts > 0 && NumVerts % 24 == 0 && NumIndices == NumVerts / 24 * 36);
 	}
 	if (Cleared) UE_LOG(LogTemp, Display, TEXT("SHIPSIM roads: %d of the city's boxes stood on a road and are left out"), Cleared);
+	if (Landmarked) UE_LOG(LogTemp, Display, TEXT("SHIPSIM landmarks: %d of the city's boxes give way to them"), Landmarked);
 	if (Walled) UE_LOG(LogTemp, Display, TEXT("SHIPSIM shore: %d of %d edges of the coastline walled"), Walled, ShorePoints);
 	// Only the last run of box meshes is the city: a piece of land can't be mistaken for it.
 	bool bCity = true;
