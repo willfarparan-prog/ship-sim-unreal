@@ -842,6 +842,63 @@ pillar buoys stand in.
     Tools/roads/.venv/bin/python -I Tools/navaids/models.py
     SHIPSIM_STEPS=navaids "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
 
+### Marinas
+
+Nineteen real marinas round the coast (their places from OpenStreetMap), from
+Miami (Miami Outboard Club, Key Biscayne Yacht Club, Crandon, Grove Harbour)
+up to Riviera Beach, down the Keys to Flamingo, and across the Bahamas (Bimini,
+Berry Islands, New Providence, the Abacos), each with a small waterfront: a
+dock or float out over the water, a boat or two alongside, a building or two
+set back on the land and props along the edge (`Game/ShipMarinas`,
+`Content/Data/marinas.json`, 89 things). Each suits its place: a working
+harbour gets a warehouse, a container wall and crates; a resort a beach
+restaurant, umbrellas and deck chairs; a fishing camp a fisherman's house,
+barrels and crates. **No
+model is used more than three times in the whole world**, so it doesn't repeat
+(the layout asserts it and the game enforces it again). Plants keep clear of
+the buildings. `-ShipMarinas=0` leaves them out.
+
+The 33 models are free on Fab under Creative Commons Attribution (CC BY 4.0),
+credited in `Tools/marinas/assets.json` and below; they stay out of git. Two
+are left out (`"skip"` in `assets.json`): Rowboat Rescue is a whole scene
+(sea, shadows, light beams) round the boat, and the forklift RAWscan lies on
+its side on a patch of its scanned ground. To
+set them up, download each one from its Fab page (the `.glb` where there is
+one; the file each wants is in `assets.json`) and then:
+
+    python3 -I Tools/marinas/gather.py        # ~/Downloads -> $SHIPSIM_ASSETS/Fab/<slug>, with CREDIT.txt
+    SHIPSIM_STEPS=marinas "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+    Tools/roads/.venv/bin/python -I Tools/marinas/layout.py
+
+The import step makes one mesh per model in `/Game/Marinas` (Nanite for the
+dense ones) and writes their sizes to `Saved/Marinas/bounds.json`;
+`layout.py` scales each to its real size (in `assets.json`; `"trim"` sizes a
+model without its stray far-off vertices, `"sink"` puts a scan's own patch of
+ground under the sand), finds a straight stretch of shore with open water near
+each marina (a sheltered one before an open sandy beach), and lays the kit out
+along it: the dock and boats from where the water starts (about 6.5 m off the
+coastline, 27.6 m off a sandy beach, as `SimCore/Surf` draws the shore), the
+buildings set back on the land, clear of each other and of the game's own
+buildings. Testing: `-ShipFrom=dx,dz` puts the chase camera that way from the
+boat and `-ShipLookAt=x,z` aims it at a spot (with `-ShipSeaFilm` for pictures
+of a marina from the water).
+
+Credits (all CC BY 4.0, from fab.com): Dock Pier by Pixol3d; Sea House by
+a9908244; Wooden deck A by Quad studio; Beach restaurant by Andres Mora;
+Warehouse Building by Hephaestus Studio; Hut by Arshadarif; Wooden House by
+Helindu.Art; Free Small Old House, Backyard Utility Shed and Simple Old Shed by
+Jimbogies; Old Fisherman's House and Rusty ship bar by Arhidrona; Coastal Fog
+Signal Building and Lighthouse Keepers Quarters Row by Abhijit Dengale; Wooden
+Garden Shed by KenVeel; Container scan No. 8 by 3Dystopia; Fishing Boat by
+Charlie catling; small boat by Jean Christophe Perret; Rowboat Rescue by
+nheitzman; Wooden Boat 1 JFG by JamyzGenius; Old Beach props by ThunderPWN;
+Pallet+Boxes+Forklift RAWscan by Spogna; Big Crate by Polytricity; Pile Of
+Crates Basic and Rope & Chain Fence by Rosbergen Designs; Wooden Barrel by From
+The Void; Rusty and Oil Stained Oil Barrel by Sunbox Games; Pallet wooden 02v1
+by Simple Assets Store; Rustic Wooden Picnic Table by TDR Store; Bench
+Baltimore US by Kirler3; Deck Chair by Malovsky Store; Umbrella Open by
+Muhammad Furqan Tahir; Marine Lamp - Tappi by Francesco Coldesina.
+
 ### Sound
 
 All of it is synthesised as it plays, with no recordings (`SimCore/SoundSim`, the

@@ -3,7 +3,7 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, marinas, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
@@ -15,7 +15,9 @@ brings in the road scans packed by Tools/textures/ground.py and makes the
 roads' material, the land's grass (M_Ground), the seawalls' (M_Seawall) and the
 pier's concrete (M_Built); navaids brings in the channel marks, beacons, sea
 buoys and lighthouse made by Tools/navaids/models.py, and the PK25 buoy if
-its FBX is in Tools/navaids/pk25).
+its FBX is in Tools/navaids/pk25; marinas brings in the free Fab docks,
+buildings, boats and props gathered by Tools/marinas/gather.py, one mesh each
+in /Game/Marinas, SHIPSIM_MARINAS="Slug ..." for only some).
 """
 import json
 import os
@@ -1616,6 +1618,92 @@ def import_navaids():
         nav_log(mesh)
 
 
+# --- Marinas -------------------------------------------------------------------
+# The free Fab models of Tools/marinas/assets.json (docks, marina buildings,
+# moored boats, dockside props), gathered by Tools/marinas/gather.py into
+# $SHIPSIM_ASSETS/Fab/<slug>. Each comes in as one mesh, /Game/Marinas/<slug>/
+# SM_<slug>, wearing its own materials; its size goes to
+# Saved/Marinas/bounds.json for Tools/marinas/layout.py.
+MARINAS = os.path.join(PROJECT, "Tools", "marinas")
+FAB = os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Fab")
+
+
+def marina_source(slug):
+    """The model file of one gathered asset: a .glb, else .gltf, else .fbx, else .obj."""
+    folder = os.path.join(FAB, slug)
+    found = {}
+    for root, _, files in os.walk(folder):
+        for f in files:
+            ext = os.path.splitext(f)[1].lower()
+            if ext in (".glb", ".gltf", ".fbx", ".obj"):
+                found.setdefault(ext, os.path.join(root, f))
+    for ext in (".glb", ".gltf", ".fbx", ".obj"):
+        if ext in found:
+            return found[ext]
+    return None
+
+
+def import_marinas():
+    table = json.load(open(os.path.join(MARINAS, "assets.json")))
+    only = os.environ.get("SHIPSIM_MARINAS", "").split()
+    bounds_path = os.path.join(PROJECT, "Saved", "Marinas", "bounds.json")
+    os.makedirs(os.path.dirname(bounds_path), exist_ok=True)
+    bounds = json.load(open(bounds_path)) if os.path.exists(bounds_path) else {}
+    for a in table["assets"]:
+        slug = a["slug"]
+        if (only and slug not in only) or a.get("skip"):
+            continue
+        source = marina_source(slug)
+        if not source:
+            log("marinas: no %s: run Tools/marinas/gather.py" % slug)
+            continue
+        folder = "/Game/Marinas/" + slug
+        final = folder + "/SM_" + slug
+        if library.does_asset_exist(final) and not os.environ.get("SHIPSIM_REIMPORT"):
+            mesh = library.load_asset(final)
+        else:
+            if library.does_directory_exist(folder):
+                library.delete_directory(folder)
+            pipeline = unreal.InterchangeGenericAssetsPipeline()
+            pipeline.get_editor_property("mesh_pipeline").set_editor_property(
+                "combine_static_meshes_behavior", unreal.InterchangeCombineStaticMeshesBehavior.ALL)
+            stack = unreal.InterchangePipelineStackOverride()
+            stack.add_pipeline(pipeline)
+            task = unreal.AssetImportTask()
+            task.filename = source
+            task.destination_path = folder
+            task.automated = True
+            task.replace_existing = True
+            task.save = False
+            task.options = stack
+            assets.import_asset_tasks([task])
+            meshes = [library.load_asset(p) for p in library.list_assets(folder, recursive=True)]
+            meshes = [m for m in meshes if isinstance(m, unreal.StaticMesh)]
+            if len(meshes) != 1:
+                unreal.log_error("SHIPSIM marinas %s: %d meshes from %s" % (slug, len(meshes), source))
+                if not meshes:
+                    continue
+                meshes.sort(key=lambda m: -m.get_num_triangles(0))
+            library.rename_asset(meshes[0].get_path_name().split(".")[0], final)
+            mesh = library.load_asset(final)
+            # The dense ones (scans, high-poly models) as Nanite; the rest as they are.
+            settings = mesh.get_editor_property("nanite_settings")
+            settings.set_editor_property("enabled", mesh.get_num_triangles(0) > 60000)
+            mesh.set_editor_property("nanite_settings", settings)
+            for p in library.list_assets(folder, recursive=True):
+                library.save_asset(p)
+        box = mesh.get_bounding_box()
+        bounds[slug] = {"min": [box.min.x, box.min.y, box.min.z], "max": [box.max.x, box.max.y, box.max.z],
+                        "triangles": mesh.get_num_triangles(0),
+                        "nanite": mesh.get_editor_property("nanite_settings").get_editor_property("enabled"),
+                        "source": os.path.basename(source)}
+        log("marina %s: %d triangles%s, X %.0f..%.0f Y %.0f..%.0f Z %.0f..%.0f cm, from %s" % (
+            slug, bounds[slug]["triangles"], " (Nanite)" if bounds[slug]["nanite"] else "",
+            box.min.x, box.max.x, box.min.y, box.max.y, box.min.z, box.max.z, os.path.basename(source)))
+    json.dump(bounds, open(bounds_path, "w"), indent=1, sort_keys=True)
+    log("marinas: %d sizes in %s" % (len(bounds), bounds_path))
+
+
 # --- The level ---------------------------------------------------------------
 
 def level():
@@ -1725,6 +1813,8 @@ if "materials" in STEPS or "roads" in STEPS:
     built_material()
 if "navaids" in STEPS:
     import_navaids()
+if "marinas" in STEPS:
+    import_marinas()
 if "walker" in STEPS:
     walker()
 if "jason" in STEPS:

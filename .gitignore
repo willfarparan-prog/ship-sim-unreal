@@ -49,3 +49,7 @@ Content/Sound/Sea/
 # imported locally (Tools/navaids/models.py, setup.py "navaids").
 Tools/navaids/pk25/
 Content/Navaids/PK25/
+
+# Marinas: the free Fab models (CC BY, credited in Tools/marinas/assets.json and the README),
+# gathered into $SHIPSIM_ASSETS/Fab and imported locally (setup.py "marinas" step).
+Content/Marinas/

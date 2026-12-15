@@ -1,8 +1,13 @@
 #include "ShipPlants.h"
 
 #include "ShipData.h"
+#include "SimJson.h"
 #include "Surf.h"
 #include "World.h"
+
+#include "Misc/Paths.h"
+
+#include <string>
 
 #include "Async/Async.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
@@ -277,7 +282,15 @@ void AShipPlants::BeginPlay()
 		for (int32 X = A.X; X <= B.X; X++)
 			for (int32 Z = A.Y; Z <= B.Y; Z++) P.Shore.FindOrAdd(FIntPoint(X, Z)).Add(I);
 	}
-	for (const ss::Footprint& F : W.footprints)
+	// The buildings, and the marinas' sheds and houses (Content/Data/marinas.json "keepout": x, z, hw, hd, angle).
+	std::vector<ss::Footprint> Keep = W.footprints;
+	TArray<uint8> Bytes;
+	ss::Json Marinas;
+	if (FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Data/marinas.json")) && ShipData::LoadBytes(TEXT("marinas.json"), Bytes) &&
+		ss::Json::Parse(std::string(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num()), Marinas))
+		for (const ss::Json& F : Marinas["keepout"].items)
+			Keep.push_back({F.At(0).Num(), F.At(1).Num(), F.At(2).Num(), F.At(3).Num(), F.At(4).Num()});
+	for (const ss::Footprint& F : Keep)
 	{
 		const int32 Index = P.Blocks.Add({F.x, F.z, F.hw, F.hd, FMath::Cos(F.angle), FMath::Sin(F.angle)});
 		const double R = FMath::Sqrt(F.hw * F.hw + F.hd * F.hd) + 6;

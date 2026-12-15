@@ -10,6 +10,7 @@
 #include "ShipSaves.h"
 #include "ShipData.h"
 #include "ShipHUD.h"
+#include "ShipMarinas.h"
 #include "ShipOcean.h"
 #include "ShipPier.h"
 #include "ShipPlants.h"
@@ -148,6 +149,7 @@ void AShipGameMode::BeginPlay()
 	if (!TActorIterator<AShipWorld>(World)) World->SpawnActor<AShipWorld>();
 	for (TActorIterator<AShipWorld> It(World); It; ++It) Ocean->SetBeach(It->BeachMaterial());
 	PlantsActor = World->SpawnActor<AShipPlants>();
+	World->SpawnActor<AShipMarinas>();  // static: lays itself out once
 	SprayActor = World->SpawnActor<AShipSpray>();
 	WakesActor = World->SpawnActor<AShipWakes>();
 	UnderwaterActor = World->SpawnActor<AShipUnderwater>();
@@ -940,10 +942,23 @@ void AShipGameMode::PlaceCamera(float Dt)
 		ss::Vec3 F = ss::Vec3(0, 0, -1).Rotated(Q);
 		F.y = 0;
 		F = F.Normalized();
-		const double Yaw = FMath::Atan2(-F.x, -F.z) + OrbitYaw;
+		double Yaw = FMath::Atan2(-F.x, -F.z) + OrbitYaw;
+		// Testing: -ShipFrom=dx,dz puts the camera that way from her (sim axes), whatever her heading.
+		static FVector2D From = [] {
+			FString S, A, B;
+			return FParse::Value(FCommandLine::Get(), TEXT("ShipFrom="), S, false) && S.Split(TEXT(","), &A, &B)
+				? FVector2D(FCString::Atod(*A), FCString::Atod(*B)) : FVector2D::ZeroVector;
+		}();
+		if (!From.IsZero()) Yaw = FMath::Atan2(From.X, From.Y);
+		// Testing: -ShipLookAt=x,z looks at that spot (sim metres) rather than at her.
+		static FVector2D LookAt = [] {
+			FString S, A, B;
+			return FParse::Value(FCommandLine::Get(), TEXT("ShipLookAt="), S, false) && S.Split(TEXT(","), &A, &B)
+				? FVector2D(FCString::Atod(*A), FCString::Atod(*B)) : FVector2D(NAN, NAN);
+		}();
 		const double Dist = Def.chaseDist * Zoom;
 		const double Pitch = FMath::Clamp(OrbitPitch + Def.chaseHeight * 0.3, -0.05, 1.45);
-		const ss::Vec3 Target = Pos + ss::Vec3(0, Def.chaseTarget, 0);
+		const ss::Vec3 Target = FMath::IsNaN(LookAt.X) ? Pos + ss::Vec3(0, Def.chaseTarget, 0) : ss::Vec3(LookAt.X, 3, LookAt.Y);
 		ss::Vec3 Want = Target + ss::Vec3(FMath::Sin(Yaw) * FMath::Cos(Pitch), FMath::Sin(Pitch), FMath::Cos(Yaw) * FMath::Cos(Pitch)) * Dist;
 		Sea.shelter = CameraShelter;
 		Want.y = FMath::Max(Want.y, Sea.SampleHeight(Want.x, Want.z) + 1.5);
