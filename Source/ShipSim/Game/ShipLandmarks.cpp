@@ -47,19 +47,35 @@ FLandmarkFrame FrameOf(const ss::Json& L)
 	return F;
 }
 
+// Read once, thread-safely (the plants ask from their worker threads).
 const ss::Json& Doc()
 {
-	static ss::Json Data;
+	static const ss::Json Data = [] {
+		ss::Json Data;
+		TArray<uint8> Bytes;
+		if (FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Data/landmarks.json")) && ShipData::LoadBytes(TEXT("landmarks.json"), Bytes) &&
+			!ss::Json::Parse(std::string(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num()), Data))
+			UE_LOG(LogTemp, Error, TEXT("SHIPSIM landmarks: could not read landmarks.json"));
+		return Data;
+	}();
+	return Data;
+}
+
+/** One of the street props (Content/Data/props.json) by name, or null. */
+const ss::Json* PropKind(const std::string& Name)
+{
+	static ss::Json Props;
 	static bool bRead = false;
 	if (!bRead)
 	{
 		bRead = true;
 		TArray<uint8> Bytes;
-		if (FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Data/landmarks.json")) && ShipData::LoadBytes(TEXT("landmarks.json"), Bytes) &&
-			!ss::Json::Parse(std::string(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num()), Data))
-			UE_LOG(LogTemp, Error, TEXT("SHIPSIM landmarks: could not read landmarks.json"));
+		if (ShipData::LoadBytes(TEXT("props.json"), Bytes))
+			ss::Json::Parse(std::string(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num()), Props);
 	}
-	return Data;
+	for (const ss::Json& K : Props["kinds"].items)
+		if (K["name"].Str() == Name) return &K;
+	return nullptr;
 }
 
 /** A model-frame rectangle (x0, y0, x1, y1) as a lot in the sim's plane. */
@@ -88,17 +104,15 @@ bool ShipLandmarks::FLot::Covers(double PX, double PZ, double HX, double HZ) con
 
 const std::vector<ShipLandmarks::FLot>& ShipLandmarks::Lots()
 {
-	static std::vector<FLot> Out;
-	static bool bMade = false;
-	if (!bMade)
-	{
-		bMade = true;
+	static const std::vector<FLot> Out = [] {
+		std::vector<FLot> Lots;
 		for (const ss::Json& L : Doc()["landmarks"].items)
 		{
 			const ss::Json& R = L["lot"];
-			Out.push_back(LotOf(FrameOf(L), R.At(0).Num(), R.At(1).Num(), R.At(2).Num(), R.At(3).Num()));
+			Lots.push_back(LotOf(FrameOf(L), R.At(0).Num(), R.At(1).Num(), R.At(2).Num(), R.At(3).Num()));
 		}
-	}
+		return Lots;
+	}();
 	return Out;
 }
 
@@ -173,7 +187,7 @@ void AShipLandmarks::BeginPlay()
 			UMaterialInterface* Base = P.Mesh->GetMaterial(I);
 			if (!Base) continue;
 			const FString Name = Base->GetName();
-			if (Name.Contains(TEXT("Neon")) || Name.Contains(TEXT("Glass")))
+			if (Name.Contains(TEXT("Neon")) || Name.Contains(TEXT("Glass")) || Name.Contains(TEXT("Fabric")))
 			{
 				UMaterialInstanceDynamic* MID = P.Mesh->CreateDynamicMaterialInstance(I, Base);
 				if (Name.Contains(TEXT("Neon"))) MID->SetScalarParameterValue(TEXT("Brightness"), static_cast<float>(L["neon_brightness"].Num(9)));
@@ -223,21 +237,61 @@ void AShipLandmarks::BeginPlay()
 			Keep.Add(Light);
 			P.Lights.Add({Light, static_cast<float>(J["lumens"].Num(1000))});
 		}
-		UE_LOG(LogTemp, Display, TEXT("SHIPSIM landmark %s: %d glowing materials, %d lights"), *Path, P.Glowing.Num(), P.Lights.Num());
+		// The game's own props set out on it (a cafe's tables): Content/Data/props.json's
+		// kinds by name, placed as the street's are (the model's foot at its spot).
+		int32 Furnished = 0;
+		for (const ss::Json& J : L["props"].items)
+		{
+			// Either a street prop by name, or a mesh of its own (a palm: its foot at its origin).
+			const ss::Json* Kind = J["kind"].Str().empty() ? nullptr : PropKind(J["kind"].Str());
+			const std::string MeshPath = Kind ? (*Kind)["mesh"].Str() : J["mesh"].Str();
+			UStaticMesh* PropMesh = MeshPath.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(MeshPath.c_str()), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (!PropMesh) continue;
+			const ss::Json& At = J["at"];
+			FVector Scale(J["scale"].Num(1)), Pivot = FVector::ZeroVector;
+			if (Kind)
+			{
+				const ss::Json& Sc = (*Kind)["scale"];
+				Scale *= Sc.Size() == 3 ? FVector(Sc.At(0).Num(1), Sc.At(1).Num(1), Sc.At(2).Num(1)) : FVector(Sc.Num(1));
+				const ss::Json& Pv = (*Kind)["pivot"];
+				Pivot = FVector(Pv.At(0).Num(), Pv.At(1).Num(), Pv.At(2).Num());
+			}
+			const double A = FMath::DegreesToRadians(J["yaw"].Num());
+			const FVector Facing = ShipData::DirToUE(F.Dir(std::cos(A), std::sin(A), 0));
+			const FQuat Q(FVector::UpVector, std::atan2(Facing.Y, Facing.X));
+			UStaticMeshComponent* Prop = NewObject<UStaticMeshComponent>(this);
+			Prop->SetupAttachment(RootComponent);
+			Prop->SetStaticMesh(PropMesh);
+			Prop->SetWorldTransform(FTransform(Q, ShipData::ToUE(F.Point(At.At(0).Num(), At.At(1).Num(), At.At(2).Num())) - Q.RotateVector(Pivot * Scale), Scale));
+			Prop->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Prop->SetCachedMaxDrawDistance((Kind ? (*Kind)["cull"].Num(250) : J["cull"].Num(3000)) * 100);
+			Prop->RegisterComponent();
+			Keep.Add(Prop);
+			Furnished++;
+		}
+		UE_LOG(LogTemp, Display, TEXT("SHIPSIM landmark %s: %d glowing materials, %d lights, %d props"), *Path, P.Glowing.Num(), P.Lights.Num(), Furnished);
 	}
 }
 
-void AShipLandmarks::Show(double CameraX, double CameraZ, double Night)
+void AShipLandmarks::Show(double CameraX, double CameraZ, double Night, double Daylight)
 {
 	// The glow follows the dark; lights near the camera only (they wash walls a
 	// few metres off: past a kilometre the neon itself is what shows).
-	const bool bChanged = std::abs(Night - LastNight) > 0.002;
-	if (bChanged) LastNight = Night;
+	const bool bChanged = std::abs(Night - LastNight) > 0.002 || std::abs(Daylight - LastDay) > 0.002;
+	if (bChanged)
+	{
+		LastNight = Night;
+		LastDay = Daylight;
+	}
 	for (FPlaced& P : Placed)
 	{
 		if (bChanged)
 			for (UMaterialInstanceDynamic* MID : P.Glowing)
-				if (MID) MID->SetScalarParameterValue(TEXT("Glow"), static_cast<float>(Night));
+				if (MID)
+				{
+					MID->SetScalarParameterValue(TEXT("Glow"), static_cast<float>(Night));
+					MID->SetScalarParameterValue(TEXT("Day"), static_cast<float>(Daylight));  // the canvas's sun through it
+				}
 		const bool bLit = Night > 0.02 && std::hypot(CameraX - P.X, CameraZ - P.Z) < 1200;
 		if (bLit != P.bLit || (bLit && bChanged))
 		{

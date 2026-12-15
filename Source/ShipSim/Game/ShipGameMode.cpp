@@ -1057,7 +1057,7 @@ void AShipGameMode::PlaceCamera(float Dt)
 		UnderwaterActor->Show(Settings.bUnderwater, Camera, BoatActors, BoatsNear, Ocean);
 	}
 	if (NavAidsActor) NavAidsActor->Show(Sea, CameraPos, Session.Night, Session.Here.visibility, Dt);
-	if (LandmarksActor) LandmarksActor->Show(CameraPos.x, CameraPos.z, Session.Night);
+	if (LandmarksActor) LandmarksActor->Show(CameraPos.x, CameraPos.z, Session.Night, Session.Daylight);
 	if (LightsActor)
 		LightsActor->Show(Session, CameraPos, Camera, BoatActors, BuoyActors, bAtHelm,
 			WeatherActor ? WeatherActor->ExposureStops() : 0, Dt, NavAidsActor ? &NavAidsActor->Glows() : nullptr);

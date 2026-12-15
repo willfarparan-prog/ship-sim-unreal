@@ -44,8 +44,8 @@ class AShipLandmarks : public AActor
 public:
 	AShipLandmarks();
 	virtual void BeginPlay() override;
-	/** Once a frame: Night 0 day .. 1 night (FShipSession::Night). */
-	void Show(double CameraX, double CameraZ, double Night);
+	/** Once a frame: Night 0 day .. 1 night (FShipSession::Night), Daylight 0 .. 1 (FShipSession::Daylight). */
+	void Show(double CameraX, double CameraZ, double Night, double Daylight);
 
 private:
 	struct FLight
@@ -63,6 +63,7 @@ private:
 	};
 	TArray<FPlaced> Placed;
 	double LastNight = -1;
+	double LastDay = -1;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UObject>> Keep;  // the components and instances, for the GC

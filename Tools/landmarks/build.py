@@ -57,12 +57,13 @@ def main():
             # metres, its +x along the front (unit, game x-z), its +y into the lot.
             "origin": [sx, sz], "x": [ax / L, az / L], "y": [-az / L, ax / L] if _into(mod, sx, sz, ax / L, az / L) else [az / L, -ax / L],
             "scale_x": L / mod.W,
-            # The lot it clears of the city's boxes and plants: model-frame rectangle.
-            "lot": [-1.5, -5.5, mod.W + 1.5, mod.D + 1.0],
-            # Its own footprint (the building and its front terrace), for the chart and to keep plants off.
+            # The lot it clears of the city's boxes and trees (model frame), with the sidewalk in front.
+            "lot": [-1.5, -9.0, mod.W + 1.5, mod.D + 1.0],
+            # Its own footprint (the building and its front steps), for the chart and to keep plants off.
             "footprint": [0.0, -getattr(mod, "TERRACE_OUT", 0.0), mod.W, mod.D],
             "neon_brightness": getattr(mod, "NEON_BRIGHTNESS", 9.0),
             "lights": mesh.lights,
+            "props": mesh.props,
         }
         if preview:
             render_previews(name, mesh)

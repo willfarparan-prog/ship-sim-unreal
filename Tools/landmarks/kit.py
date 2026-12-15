@@ -19,7 +19,7 @@ import numpy as np
 #   Paint   smooth painted metal or wood: colour = paint; alpha = roughness
 #   Glass   window glass: colour = tint; alpha = which room light (0..1, a random per pane)
 #   Neon    a lit tube or lamp: colour = what it glows; alpha = 1 tube, 0.5 bulb/LED strip
-#   Fabric  awnings and umbrellas, two-sided: colour = cloth
+#   Fabric  awnings and umbrellas, both sides of the cloth: colour = cloth
 #   Stone   keystone (oolite) cladding: colour = paint over it; alpha = how weathered
 MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone"]
 
@@ -41,6 +41,7 @@ class Mesh:
     def __init__(self):
         self.parts = {m: ([], [], [], []) for m in MATERIALS}
         self.lights = []   # [{kind, at, ...}] for the game (Content/Data/landmarks.json)
+        self.props = []    # [{kind, at, yaw, scale}]: the game's own props (Content/Data/props.json) placed here
 
     # --- Triangles ---------------------------------------------------------------
     def tri(self, a, b, c, mat, colour, alpha=1.0, na=None, nb=None, nc=None, uv=None):
@@ -59,6 +60,14 @@ class Mesh:
             N.append(flat if n is None else unit(n))
             U.append(t)
             C.append(rgba)
+        if mat == "Fabric":
+            # Canvas is thin: its other side too, facing the other way (the material
+            # is one-sided, so each side is lit as itself).
+            for v, n, t in ((a, na, uv[0]), (c, nc, uv[2]), (b, nb, uv[1])):
+                P.append(v)
+                N.append(-flat if n is None else -unit(n))
+                U.append(t)
+                C.append(rgba)
 
     @staticmethod
     def _uv(v, n):
@@ -277,7 +286,7 @@ class Mesh:
                 "TEXCOORD_0": accessor(unique[:, 6:8].astype("<f4"), "VEC2", 5126, 34962),
                 "COLOR_0": accessor(unique[:, 8:12].astype("<f4"), "VEC4", 5126, 34962),
             }
-            mats.append({"name": "M_Landmark" + m, "doubleSided": m == "Fabric",
+            mats.append({"name": "M_Landmark" + m, "doubleSided": False,
                          "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.8}})
             prims.append({"attributes": attributes, "indices": accessor(index.astype("<u4"), "SCALAR", 5125, 34963),
                           "material": len(mats) - 1})

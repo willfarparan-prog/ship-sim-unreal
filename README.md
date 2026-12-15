@@ -919,8 +919,9 @@ Real Miami buildings, modelled one at a time to match photographs and survey
 drawings, stand in for the city's boxes on their own lots. The first is the
 Colony Hotel, 736 Ocean Drive (1935, Henry Hohauser): its OpenStreetMap
 footprint (11.9 m front, 37.8 m deep, 16.1 m to the top of the fin), the
-front measured off the HABS elevation (FLA,13-MIAM,18-1) and Wikimedia
-Commons photographs.
+front measured off recent straight-on photographs of the restored hotel
+(white, sky blue and cobalt; the fin 1.1 m wide), the sides off the HABS
+elevation (FLA,13-MIAM,18-1).
 
 `Tools/landmarks/colony.py` builds the hotel from `kit.py` (boxes, extruded
 outlines, tubes) and `letters.py` (channel letters with neon tubes inside
@@ -932,16 +933,33 @@ engine:
     SHIPSIM_STEPS=landmarks "$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
 
 The import makes `/Game/Landmarks/SM_<Name>` and six materials, chosen by the
-mesh's slot names; each vertex's alpha tells the material more. Stucco and
-stone are the ground scans' grain, stained low down by the alpha. Paint's
+mesh's slot names; each vertex's alpha tells the material more. Stucco is
+painted render (Poly Haven's White Stucco by Amal Kumar), stone the painted
+keystone's pitted grain (Rough Concrete by Dimitrios Savva) on upright faces
+and terrazzo (Terrazzo Tiles by Amal Kumar) on floors, all CC0, fetched by
+`Tools/textures/fetch.sh` and packed by `Tools/textures/ground.py`; the
+alpha stains them with the old concrete scan, more low down. Paint's
 alpha is its roughness. Glass shows a room behind each pane, chosen by the
 alpha: blinds, curtains or dark, lit warm at night. Neon is a tube
 (alpha 1) with a white-hot core or an LED strip (alpha 0.5).
 
-`Game/ShipLandmarks` places each one, gives its glass and neon their own
-material instances and turns them up with the dark (`Night`). Its lights come
-on with them: blue rect lights washing the walls from the LED strips, the
-signs' spill and the café's warm lamps, within 1.2 km of the camera and
+Canvas (awnings, umbrellas) is built with both its sides; the shadow map
+can't let sunlight through it, so the faces looking down glow a little with
+the daylight instead, and the tops a little. A landmark can also set out the game's own props
+(`"props"` in `landmarks.json`: a street prop from `props.json` by name, or
+any mesh, such as a palm): the Colony's café on the sidewalk has the bistro
+tables and chairs under four white umbrellas, potted palms by the steps and two
+coconut palms either side, and the city's own trees keep off its lot and the
+sidewalk in front.
+
+`Game/ShipLandmarks` places each one, gives its glass, neon and canvas their
+own material instances and turns them up with the dark (`Night`) and the day
+(`Daylight`). Its lights come
+on with them: violet-blue rect lights washing the walls from the LED strips,
+the signs' spill, the wall lamps by the door, the light under the canopy, the
+café's magenta strip along the canopy's edge, a violet or magenta lamp under
+each umbrella (the LED ring round its rim) and a green one in each planter,
+within 1.2 km of the camera and
 without shadows. The city's boxes, footprints (chart, plants) and the props'
 wall dressing give way to each lot. Testing: `-ShipLandmarks=0` hides them, and
 `Tools/landmarks/shots.sh` takes a picture from the game (`-ShipLookUp=<m>`

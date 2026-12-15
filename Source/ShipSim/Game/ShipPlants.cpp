@@ -1,6 +1,7 @@
 #include "ShipPlants.h"
 
 #include "ShipData.h"
+#include "ShipLandmarks.h"
 #include "SimJson.h"
 #include "Surf.h"
 #include "World.h"
@@ -147,7 +148,8 @@ TArray<AShipPlants::FPlant> AShipPlants::FPlace::Make(int32 TX, int32 TZ) const
 	// Inland of the coast, and nearer it than any other shore.
 	const auto Clear = [&](double X, double Z, double D) {
 		double Near, Wt;
-		return W.IsLand(X, Z) && !W.CoastInfo(X, Z, D * 0.7, Near, Wt) && !Built(X, Z, 4);
+		// (A real building modelled, Tools/landmarks, brings its own trees: its lot and the sidewalk in front stay clear.)
+		return W.IsLand(X, Z) && !W.CoastInfo(X, Z, D * 0.7, Near, Wt) && !Built(X, Z, 4) && !ShipLandmarks::Covers(X, Z, 1, 1);
 	};
 
 	if (const TArray<int32>* Segs = Shore.Find(FIntPoint(TX, TZ)))

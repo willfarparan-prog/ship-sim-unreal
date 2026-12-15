@@ -1251,10 +1251,10 @@ ROAD_SURFACES = ["AspMain", "AspStreet", "Walk", "Walk2", "Pavers", "Lawn", "Wil
 ROAD_SOURCE = os.path.join(PROJECT, "Tools", "textures", "ground")
 
 
-def road_textures():
+def road_textures(names=ROAD_SURFACES):
     """Bring in the road scans (Tools/textures/ground.py packs them) as
     /Game/Textures/Ground/T_<surface>_C (colour, roughness in alpha) and _N."""
-    for name in ROAD_SURFACES:
+    for name in names:
         for letter in "CN":
             target = "T_%s_%s" % (name, letter)
             source = os.path.join(ROAD_SOURCE, target + ".png")
@@ -1743,33 +1743,62 @@ def lm_inputs(material, scans=("Concrete", "OldConcrete")):
                 ("WorldPos", node(material, unreal.MaterialExpressionWorldPosition, -900, 200))]
 
 
+LM_SCANS = ["Stucco", "Keystone", "Terrazzo"]  # Poly Haven's, packed by Tools/textures/ground.py
+
+
 def lm_wall_material(kind):
-    """Stucco (fine grain, a little weathering where alpha says) or Stone
-    (keystone: coarse, pitted, its blocks' faces each a little different)."""
+    """Stucco: painted render (Poly Haven's white stucco, 2 m) with a little
+    weathering where alpha says, more low down. Stone: the painted keystone's
+    pitted grain on its upright faces, polished terrazzo on the floors (faces
+    looking up). Both take their colour from the vertex colour and only the
+    scans' variation about their mean."""
     name = "M_Landmark" + kind
     material = lm_material(name)
     f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
-    stone = 1 if kind == "Stone" else 0
-    code = (
+    common = (
         "float2 uv = UV.xy;\n"
-        "float4 c = ConcreteC.Sample(ConcreteCSampler, uv / %(fresh)s);\n"
-        "float4 o = OldConcreteC.Sample(OldConcreteCSampler, uv / %(old)s);\n"
-        "float3 mc = ConcreteC.SampleLevel(ConcreteCSampler, 0.5, 12).rgb;\n"
+        "float3 Y = float3(0.2126, 0.7152, 0.0722);\n"
+        "float4 o = OldConcreteC.Sample(OldConcreteCSampler, uv / 2.1);\n"
         "float3 mo = OldConcreteC.SampleLevel(OldConcreteCSampler, 0.5, 12).rgb;\n"
-        "float lc = dot(c.rgb / max(mc, 0.01), float3(0.2126, 0.7152, 0.0722));\n"
-        "float lo = dot(o.rgb / max(mo, 0.01), float3(0.2126, 0.7152, 0.0722));\n"
-        "// Painted stucco keeps a little of the render's grain; weathering (alpha) brings\n"
-        "// in the old concrete's stains, more low down.\n"
+        "float lo = dot(o.rgb / max(mo, 0.01), Y);\n"
         "float h = WorldPos.z / 100;\n"
         "float stain = saturate(VA * lerp(1.0, 0.6, saturate((h - 2.5) / 12)));\n"
-        "float g = lerp(1, lerp(lc, lo, stain), %(grain)s + 0.25 * stain);\n"
-        "float3 colour = VC.rgb * g;\n"
-        "float2 n = lerp(ConcreteN.Sample(ConcreteNSampler, uv / %(fresh)s).rg, OldConcreteN.Sample(OldConcreteNSampler, uv / %(old)s).rg, stain) * 2 - 1;\n"
-        "N = normalize(float3(n * %(bump)s, 1));\n"
-        "Roughness = lerp(0.78, 0.92, stain);\n"
-        "return colour;\n") % {"fresh": "1.3" if not stone else "0.9", "old": "2.1" if not stone else "0.8",
-                               "grain": "0.16" if not stone else "0.45", "bump": "0.35" if not stone else "1.2"}
-    shade = custom(material, -450, 0, kind, code, lm_inputs(material), f3, [("N", f3), ("Roughness", f1)])
+        "float2 no = OldConcreteN.Sample(OldConcreteNSampler, uv / 2.1).rg * 2 - 1;\n")
+    if kind == "Stone":
+        scans = ("Keystone", "Terrazzo", "OldConcrete")
+        code = common + (
+            "float up = saturate((normalize(NW).z - 0.6) / 0.3);\n"
+            "float4 k = KeystoneC.Sample(KeystoneCSampler, uv / 1.23);\n"
+            "float3 mk = KeystoneC.SampleLevel(KeystoneCSampler, 0.5, 12).rgb;\n"
+            "float4 t = TerrazzoC.Sample(TerrazzoCSampler, uv / 2.0);\n"
+            "float3 mt = TerrazzoC.SampleLevel(TerrazzoCSampler, 0.5, 12).rgb;\n"
+            "// Keystone: its pits and grain in grey; terrazzo: its chips in their own colours.\n"
+            "float3 vk = lerp(1, dot(k.rgb / max(mk, 0.01), Y), 0.5);\n"
+            "float3 vt = lerp(1, t.rgb / max(mt, 0.01), 0.7);\n"
+            "float3 v = lerp(vk, vt, up);\n"
+            "float3 colour = VC.rgb * lerp(v, lo, stain * 0.5);\n"
+            "float2 nk = KeystoneN.Sample(KeystoneNSampler, uv / 1.23).rg * 2 - 1;\n"
+            "float2 nt = TerrazzoN.Sample(TerrazzoNSampler, uv / 2.0).rg * 2 - 1;\n"
+            "float2 n = lerp(lerp(nk * 1.1, nt * 0.4, up), no, stain * 0.5);\n"
+            "N = normalize(float3(n, 1));\n"
+            "Roughness = lerp(lerp(0.86, 0.38, up), 0.92, stain);\n"
+            "return colour;\n")
+    else:
+        scans = ("Stucco", "OldConcrete")
+        code = common + (
+            "float4 c = StuccoC.Sample(StuccoCSampler, uv / 2.0);\n"
+            "float3 mc = StuccoC.SampleLevel(StuccoCSampler, 0.5, 12).rgb;\n"
+            "float lc = dot(c.rgb / max(mc, 0.01), Y);\n"
+            "// Paint over render keeps its texture but evens its tone; weathering (alpha)\n"
+            "// brings in the old concrete's stains.\n"
+            "float g = lerp(1, lerp(lc, lo, stain), 0.32 + 0.25 * stain);\n"
+            "float3 colour = VC.rgb * g;\n"
+            "float2 nc = StuccoN.Sample(StuccoNSampler, uv / 2.0).rg * 2 - 1;\n"
+            "N = normalize(float3(lerp(nc * 0.9, no, stain), 1));\n"
+            "Roughness = lerp(lerp(0.82, c.a, 0.4), 0.92, stain);\n"
+            "return colour;\n")
+    inputs = lm_inputs(material, scans) + [("NW", node(material, unreal.MaterialExpressionVertexNormalWS, -900, 280))]
+    shade = custom(material, -450, 0, kind, code, inputs, f3, [("N", f3), ("Roughness", f1)])
     mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(shade, "N", unreal.MaterialProperty.MP_NORMAL)
     mel.connect_material_property(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
@@ -1856,16 +1885,35 @@ def lm_neon_material():
 
 
 def lm_fabric_material():
+    """Canvas (awnings, umbrellas): the sun comes through it, so an umbrella's
+    underside glows (two-sided foliage shading: what passes through is tinted
+    by the subsurface colour). The mesh has both sides of the canvas."""
     material = lm_material("M_LandmarkFabric")
-    material.set_editor_property("two_sided", True)
+    material.set_editor_property("two_sided", False)  # each side is its own face (Tools/landmarks/kit.py)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
     colour = node(material, unreal.MaterialExpressionVertexColor, -500, 0)
     rough = node(material, unreal.MaterialExpressionConstant, -300, 200, r=0.9)
+    through = custom(material, -300, 100, "Through", "return VC.rgb * 0.95;", [("VC", colour)],
+                     unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    # The sun through the cloth, which the shadow map can't give (the canvas's top
+    # shades its own underside): the faces looking down glow with the daylight
+    # (Day, set by Game/ShipLandmarks); the tops a little too, since white canvas
+    # in the sun reads brighter than the shading gives it.
+    glow = custom(material, -300, 400, "Sun through",
+                  "return VC.rgb * Day * Bright * lerp(0.30, 1.0, saturate(-normalize(NW).z));",
+                  [("VC", colour), ("NW", node(material, unreal.MaterialExpressionVertexNormalWS, -600, 450)),
+                   ("Day", param(material, "scalar", "Day", 0.0, -600, 520)),
+                   ("Bright", param(material, "scalar", "Through", 1.7, -600, 600))],
+                  unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     mel.connect_material_property(colour, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(through, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    mel.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     return lm_finish(material, "M_LandmarkFabric")
 
 
 def import_landmarks():
+    road_textures(LM_SCANS)
     mats = {"Stucco": lm_wall_material("Stucco"), "Stone": lm_wall_material("Stone"), "Paint": lm_paint_material(),
             "Glass": lm_glass_material(), "Neon": lm_neon_material(), "Fabric": lm_fabric_material()}
     source = os.path.join(LANDMARKS, "models")
