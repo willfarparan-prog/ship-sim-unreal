@@ -981,6 +981,84 @@ snapshot pairs.
 - the go-fast's flight and drive;
 - the container ship's KG, if you agree.
 
+**M2, first part (14 December 2026, branch `m2/stability`).** The forces the
+game uses change; the browser's (`classicHydro`) do not.
+- **Columns are boxes.** Each column is now a box with its real footprint (the
+  hull's: as long as the station spacing; a house's: its share of its row),
+  and the water surface cuts it exactly at any attitude, upside down included
+  (`Vessel::Submerged`, six tetrahedra a box). Upright, nothing changes. Heeled,
+  the volume and its centre come out right, and each column's own breadth now
+  adds to the waterplane's inertia, so GM rises a little on every boat (the
+  stability report's GM from the hull's shape counts it too, and still agrees).
+- **An open deck ends at its bulwark.** An open column used to reach 30 m above
+  the deck, which, measured along a heeled column, held any boat up. It now
+  stops at the nearest gunwale (0 to 1.4 m above the deck); what comes over it
+  is `DeckWater`'s, as before.
+- **Deckhouses flood** from 50 to 80 degrees of heel (`Vessel::HouseTight`), as
+  the sea gets in at the doors and windows. Without that the yachts righted
+  themselves from upside down.
+- **A planing bottom's lift answers how fast it meets the water**: a column
+  coming down at w m/s meets it w/u steeper than her 4 degree running trim.
+  That damps a go-fast's pitching and landings at speed. Before, she came off
+  a crest, landed bow-high, buried her stern 3 m and filled her cockpit, and
+  went over backwards at 60 percent power.
+- **Engines stop on her beam ends**, so a capsized boat no longer drives on.
+- `handling.sh` adds **the rough run at half power and half helm**
+  (`rough_half_roll_deg`), which every boat must ride out, and the telemetry
+  has `prop_depth`.
+
+| Boat | Was | Now |
+|---|---|---|
+| Container ship | GM 0.69 m, roll 31.5 s, turn heel 12.9 deg | GM 1.30 m (KG 12.1 m), roll 22.9 s, turn heel 6.5 deg (textbook 3.2), vanishes at 65 deg |
+| Yacht | biggest arm at 145 deg, never vanishes | biggest arm 0.57 m at 51 deg, vanishes at 69 deg; turn heel 10.4 deg (textbook 8.2) |
+| Frickie's yacht | vanishes at 47 deg | biggest arm 1.05 m at 28 deg, vanishes at 73 deg |
+| Sport superyacht | GM 4.8 m, biggest arm at 21 deg | GM 4.3 m (KG 7.0 m), roll 7.4 s, biggest arm 1.22 m at 38 deg, vanishes at 66 deg |
+| Tug / tanker | vanish 98 / 91 deg | vanish 84 / 86 deg |
+| Go-fast | GM 0.74 m, vanishes at 86 deg; capsizes in most rough runs | GM 0.81 m, vanishes at 113 deg; rides out the rough run at half power and helm (worst roll 20 deg) |
+
+The go-fast in the rough run (2.5 m and 1.5 m seas), worst roll by throttle
+and helm, 180 a capsize:
+
+| power \ helm | 0.25 | 0.5 | 0.75 | 1.0 |
+|---|---|---|---|---|
+| 0.4 | 9 | 18 | 21 | 40 |
+| 0.5 | 14 | 20 | 35 | 180 |
+| 0.6 | 13 | 21 | 33 | 180 |
+| 0.7 | 16 | 180 | 41 | 180 |
+| 0.8 | 35 | 180 | 180 | 180 |
+| 0.9 | 28 | 37 | 180 | 180 |
+| 1.0 | 28 | 32 | 180 | 180 |
+
+(Before: she capsized in 17 of these 28 runs, now in 11; 0.7 power and half
+helm is the one that was a survival and is now a capsize, in the run's last
+part, full astern from 35 kt.)
+At full power hard over she still capsizes, two ways: off a crest her drive,
+still in the water, rolls her about 8 kN m with nothing to hold her (as a real
+go-fast hooks); or backing down at speed she floods her 5 t cockpit over the
+stern and it slides to the low side.
+
+**KG, as you agreed.**
+- **The container ship's KG is 12.1 m** (12.4 before), for the game's forces
+  only. The browser's figure stays in `boats.json` as `physics.KG` for its
+  forces and the checks against its recorded runs; the game's is
+  `physics.tuned.KG`, which `Tools/export/boats.mjs` writes from
+  `Tools/export/tuned.json`, so a fresh export keeps it.
+- **The sport superyacht's KG is 7.0 m** (5.95), from a GM of 4 m in
+  `Tools/superyacht/build.py` (`SUPERYACHT_GM`), which now counts each strip's
+  own breadth as the sim does. A yacht's usual 1 to 2 m is not to be had with
+  her 17.5 m beam and low main deck: at 3.5 m her righting arm is gone by 59
+  degrees, at 2 m by 38, and at 1.6 she rolls over in a hard turn at 30 kt. So
+  her GM stays listed as a known miss, on purpose.
+
+**Still to do in M2:**
+- your call on the abuse that should capsize the go-fast (now: full power and
+  more than half helm in a 2.5 m sea);
+- the yacht still leans 25 percent more in a turn than the textbook says;
+- the scenarios: parametric roll (container ship, head seas), broaching
+  (go-fast, following seas), beam-on swell (yacht), with limits you sign off;
+- the game sea's jerky wave push (or in M5);
+- a side-by-side video at the helm in rough seas.
+
 ### 3. What I need from you
 
 **Decisions**

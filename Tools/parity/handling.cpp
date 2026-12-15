@@ -200,7 +200,7 @@ Swing Oscillate(const BoatDef& boat, Axis axis)
 struct End { double x, z, heading, worstRoll, worstPitch; bool finite, sane; };
 
 // Hard turns, a head and a beam sea and a gale, stepped dt at a time.
-End Rough(const BoatDef& boat, double dt, double nudge = 0, std::ofstream* tape = nullptr)
+End Rough(const BoatDef& boat, double dt, double nudge = 0, std::ofstream* tape = nullptr, double power = 1, double helm = 1)
 {
 	TestSea sea;
 	sea.AddWave(2.5, 8, 180);
@@ -215,8 +215,8 @@ End Rough(const BoatDef& boat, double dt, double nudge = 0, std::ofstream* tape 
 	for (int i = 0; i < n; i++)
 	{
 		const double t = i * dt;
-		v.throttleCmd = t < 90 ? 1 : -1;
-		v.steerCmd = t < 30 ? 0 : (t < 60 ? 1 : -1);
+		v.throttleCmd = t < 90 ? power : -1;
+		v.steerCmd = t < 30 ? 0 : (t < 60 ? helm : -helm);
 		sea.time = t + dt;
 		v.Tick(dt);
 		if (tape) *tape << TelemetryRow(v, sea.time);
@@ -282,7 +282,7 @@ bool Tape(const BoatDef& boat, const std::string& scenario, const std::string& f
 using Metrics = std::map<std::string, double>;
 
 const char* const kOrder[] = {"top_kn", "advance_L", "tactical_L", "turn_heel_deg", "stop_L", "roll_s", "heave_s", "pitch_s", "GM_m",
-	"GZmax_deg", "vanish_deg", "area30", "area40", "area30_40", "GZ30_m", "rough_roll_deg"};
+	"GZmax_deg", "vanish_deg", "area30", "area40", "area30_40", "GZ30_m", "rough_roll_deg", "rough_half_roll_deg"};
 }
 
 int main(int argc, char** argv)
@@ -392,6 +392,10 @@ int main(int argc, char** argv)
 		// Long steps (new forces) must land where the short ones do.
 		const End base = Rough(boat, kTick);
 		m["rough_roll_deg"] = base.worstRoll;
+		// The same sea at half power and half helm: what a sensible skipper does.
+		const End half = Rough(boat, kTick, 0, nullptr, 0.5, 0.5);
+		m["rough_half_roll_deg"] = half.worstRoll;
+		std::printf("  rough at half power and helm: worst roll %.1f pitch %.1f deg\n", half.worstRoll, half.worstPitch);
 		// A boat tumbling in a capsize is chaotic: moved a thousandth of a
 		// millimetre at the start it ends somewhere else. Allow that much.
 		const End nudged = Rough(boat, kTick, 1e-6);
@@ -420,7 +424,7 @@ int main(int argc, char** argv)
 	const char* plain = colour ? "\033[0m" : "";
 	int missed = 0, known = 0, fixed = 0;
 	std::printf("\nTargets (%s)\n", targetsFile.c_str());
-	std::printf("%-12s %-15s %9s   %-17s %s\n", "boat", "metric", "value", "target", "");
+	std::printf("%-12s %-19s %9s   %-17s %s\n", "boat", "metric", "value", "target", "");
 	for (const auto& [id, m] : measured)
 	{
 		const Json& t = targets["boats"][id.c_str()];
@@ -452,7 +456,7 @@ int main(int argc, char** argv)
 			if (!range.IsNull() && !in && !isKnown) missed++;
 			if (!range.IsNull() && !in && isKnown) known++;
 			if (!range.IsNull() && in && isKnown) fixed++;
-			std::printf("%-12s %-15s %9.3g   %-17s %s%s%s", id.c_str(), key, x, want, tint, verdict, plain);
+			std::printf("%-12s %-19s %9.3g   %-17s %s%s%s", id.c_str(), key, x, want, tint, verdict, plain);
 			if (!in && isKnown) std::printf(" (%s)", t["known"][key].Str().c_str());
 			std::printf("\n");
 		}

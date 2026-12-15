@@ -25,6 +25,11 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Her metacentric height (m). A yacht's is about 1 to 2 m, but her beam and low
+# main deck need more: at 3.5 m her righting arm is gone by 59 degrees, at 2 m
+# by 38, and at 1.6 she rolls over in a hard turn at 30 knots. At 4 (KG 7.0 m)
+# she rolls in 7.4 s and keeps it to 66 degrees. (4.5 until M2.)
+GM = float(os.environ.get("SUPERYACHT_GM", "4.0"))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "frickie"))
 sys.path.append(site.getusersitepackages())
 
@@ -325,12 +330,14 @@ def figures(model):
                 y = h["base"] if h["base"] is not None else main_deck
                 pillars.append({"x": x, "y": y, "z": z, "area": dx * dz, "top": h["top"], "house": True, "capped": True})
 
-    # Weight and balance: the centre of gravity's height for a GM of 4.5 m. She
-    # turns hard at 30 knots: with Frickie's 2 m she rolls over.
+    # Weight and balance: the centre of gravity's height for a GM of GM metres
+    # (the waterplane's inertia counts each strip's own breadth, as the sim's
+    # columns do since M2).
     vol = sum(p["area"] * (T - p["y"]) for p in columns if p["y"] < T)
     kb = sum(p["area"] * (T - p["y"]) * (T + p["y"]) / 2 for p in columns if p["y"] < T) / vol
-    inertia = sum(p["area"] * p["x"] ** 2 for p in columns if p["y"] < T)
-    gm = 4.5
+    strip = L / nz
+    inertia = sum(p["area"] * (p["x"] ** 2 + (p["area"] / strip) ** 2 / 12) for p in columns if p["y"] < T)
+    gm = GM
     kg = round(kb + inertia / vol - gm, 2)
     lcb = sum(p["area"] * (T - p["y"]) * p["z"] for p in columns if p["y"] < T) / vol
 

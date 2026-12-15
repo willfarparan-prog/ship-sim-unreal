@@ -275,9 +275,16 @@ The hull and screw forces are in `SimCore/Hydro`:
 A planing hull also lifts her bow as she gets up (about 8 degrees at 20 kt,
 under 3 flat out).
 
-Buoyancy is a grid of vertical columns (`boats.json` pillars). Short waves push
+Buoyancy is a grid of columns standing up the hull (`boats.json` pillars). Each
+is a box with its own footprint, and the water surface cuts it exactly at any
+attitude (`Vessel::Submerged`), so the righting arm is right far over and
+upside down. An open deck's columns end at the bulwark; water over it is
+`DeckWater`. Deckhouses flood from 50 to 80 degrees of heel. Short waves push
 less the deeper the hull (each fades as exp(-k depth), taken per column at half
-its draft), so a loaded ship barely feels chop. A bottom coming down on the
+its draft), so a loaded ship barely feels chop. A planing bottom's lift grows
+with how fast it comes down onto the water (it meets it steeper than her
+running trim), which damps a go-fast's pitching and landings at speed; and a
+boat's engines stop once she lies on her beam ends. A bottom coming down on the
 water faster than 1.2 m/s is **slammed**: a jolt, and at the bow some way lost.
 The columns don't damp roll; that is `Hydro::RollDamping` alone, held to a share
 of critical so a boat swings a few times before settling (much more for the
@@ -307,6 +314,13 @@ against new, and fails if a long time step ends anywhere else than short ones.
   periods worked from her inertias.
 - **The steady heel in a hard turn**, beside the textbook figure for her GM and
   turn (tan heel = V^2 (KG - T/2) / (g R GM)).
+- **The rough run** (2.5 m and 1.5 m seas, 35 kt of wind; full ahead, hard
+  over each way, then full astern), and again at half power and half helm.
+
+The game's centre of gravity can differ from the browser's: `physics.tuned.KG`
+in `boats.json` (from `Tools/export/tuned.json`, which `boats.mjs` writes in)
+is the game's, `physics.KG` the browser's, which its forces and the checks
+against its recorded runs keep.
 - A **table of targets**: each number, its range and `ok`, `FAIL` (red in a
   terminal) or `KNOWN`. The ranges come from the IMO stability code and
   manoeuvring standards for the ships and typical values for the type; see the

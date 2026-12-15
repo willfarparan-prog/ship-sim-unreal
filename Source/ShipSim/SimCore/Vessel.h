@@ -56,7 +56,23 @@ struct ForceParts
 class Vessel
 {
 public:
-	struct Pillar { Vec3 r; double area, len, damp, water, vy; bool house; double draft, push, pushVy, fy = 0; };
+	/**
+	 * A column of the hull: a box standing on its foot r (body axes, from G),
+	 * dx wide and dz long, reaching len up her own vertical: to the deck, or to
+	 * the top of the bulwark round an open deck. lenClassic is the browser's
+	 * forces' reach (30 m over an open deck), which they measure straight down
+	 * from the foot.
+	 */
+	struct Pillar { Vec3 r; double area, len, lenClassic, dx, dz, damp, water, vy; bool house; double draft, push, pushVy, fy = 0; };
+	/**
+	 * How much of a column is under water, and where: the box cut by the level
+	 * water at height water, with her turned by q and G at height y. vol in m^3;
+	 * centre from G, world axes. A deckhouse's column counts only as much as
+	 * the house still keeps the sea out (HouseTight). False if dry.
+	 */
+	static bool Submerged(const Pillar& pl, const Quat& q, double y, double water, double& vol, Vec3& centre);
+	/** How much of her deckhouses still keeps the sea out, turned by q: 1 until she lies far over, 0 once they have flooded. */
+	static double HouseTight(const Quat& q);
 	/** The slamming force on the hull in the last substep (N). */
 	double slam = 0;
 	/** The forces by source over the last step (see ForceParts); each column's

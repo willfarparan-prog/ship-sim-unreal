@@ -16,6 +16,9 @@ const H = await load('sim/hull-shape.js');
 const { SPAWNS } = await load('world/places.js');
 const { fittings } = await load('sim/lines.js');
 
+// Figures the game uses in place of the browser's (see the file's about).
+const TUNED = JSON.parse(fs.readFileSync(path.join(PROJECT, 'Tools', 'export', 'tuned.json'), 'utf8'));
+
 const boats = FLEET.map((def) => {
   const hull = def.hull;
   const p = def.physics;
@@ -39,7 +42,7 @@ const boats = FLEET.map((def) => {
     B: hull.B,
     T: hull.T,
     deckBow: hull.deck(0.03),
-    physics: p,
+    physics: TUNED[def.id] ? { ...p, tuned: TUNED[def.id] } : p,
     profile,
     pillars,
     waterline: H.waterlinePoints(hull, Math.max(8, Math.round(hull.L / 12))),

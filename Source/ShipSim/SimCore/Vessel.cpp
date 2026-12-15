@@ -3,6 +3,8 @@
 #include "Lines.h"
 #include "Sky.h"  // SmoothStep
 
+#include <algorithm>
+
 namespace ss
 {
 static constexpr double kAboveDeck = 30;  // m, how far up an open column floats
@@ -18,6 +20,20 @@ static constexpr double kSlamStart = 1.2;
 // per cent a degree at a go-fast's lift coefficient). It is what holds a deep V
 // up in a hard turn at speed.
 static constexpr double kDeadriseLift = 0.05;
+// The trim (radians, about 4 degrees) a planing hull's lift is set for: her
+// lift grows with the angle her bottom meets the water at, so a column coming
+// down onto the water at w m/s meets it w/u steeper and is pushed back
+// harder (and one lifting away, less). At speed that damps her pitching and
+// her landings far more than the water's own resistance does.
+static constexpr double kPlaningTrim = 0.07;
+// How far her vertical still points up (the cosine of her heel) when her
+// engines run as usual; they die away from here to on her beam ends.
+static constexpr double kEnginesStop = 0.34;
+// A deckhouse keeps the sea out until she lies over far enough for it to come
+// in at the doors and windows: from this heel (degrees) it starts to flood...
+static constexpr double kHouseFloods = 50;
+// ...and by this one it is full, and pushes no more.
+static constexpr double kHouseFull = 80;
 
 const char* ForceParts::Name(int part)
 {
@@ -43,10 +59,10 @@ Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 	}
 	mass = kRho * vol;
 	const double lcb = mz / vol;
-	cg = Vec3(0, p.KG, lcb + p.trimAft);
+	cg = Vec3(0, classicHydro ? p.classicKG : p.KG, lcb + p.trimAft);
 
 	// Windage.
-	const double wl = d.T - p.KG;
+	const double wl = d.T - cg.y;
 	const double above = std::max(d.profileTop - d.T, 0.5);
 	windSide = d.L * above * 0.5 * p.windSide;
 	windFront = d.B * above * 0.7 * p.windFront;
@@ -60,13 +76,66 @@ Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 	for (const Vec3& pt : d.waterline) contactPoints.push_back(pt - cg);
 	radius = d.L / 2 + d.B;
 
+	// Each column's footprint. The hull's stand in rows across her, evenly
+	// spaced along, so each is as long as the spacing; a house's columns
+	// stand in rows across too, but not evenly along, so each is as wide as
+	// its share of its row.
+	std::vector<double> zs;
+	for (const PillarDef& pl : d.pillars)
+		if (!pl.house) zs.push_back(pl.z);
+	std::sort(zs.begin(), zs.end());
+	zs.erase(std::unique(zs.begin(), zs.end(), [](double a, double b) { return std::fabs(a - b) < 1e-6; }), zs.end());
+	const auto footprint = [&](const PillarDef& pl, double& dx, double& dz)
+	{
+		const double square = std::sqrt(pl.area);
+		if (!pl.house)
+		{
+			dz = square;
+			double gap = 1e30;
+			for (double z : zs)
+				if (std::fabs(z - pl.z) > 1e-6) gap = std::min(gap, std::fabs(z - pl.z));
+			if (gap < 1e30) dz = gap;
+			dx = pl.area / dz;
+			return;
+		}
+		double left = 1e30, right = 1e30;
+		for (const PillarDef& o : d.pillars)
+		{
+			if (!o.house || &o == &pl || std::fabs(o.z - pl.z) > 1e-6) continue;
+			if (o.x < pl.x) left = std::min(left, pl.x - o.x);
+			else right = std::min(right, o.x - pl.x);
+		}
+		if (left >= 1e30 && right >= 1e30) dx = square;
+		else dx = left >= 1e30 ? right : right >= 1e30 ? left : (left + right) / 2;
+		dx = Clamp(dx, 0.2 * square, 5 * square);
+		dz = pl.area / dx;
+	};
+
 	for (const PillarDef& pl : d.pillars)
 	{
 		const double mi = (m * pl.area) / area;
 		Pillar out;
+		footprint(pl, out.dx, out.dz);
 		out.r = Vec3(pl.x, pl.y, pl.z) - cg;
 		out.area = pl.area;
-		out.len = pl.capped ? pl.top - pl.y : pl.top - pl.y + kAboveDeck;
+		out.lenClassic = pl.capped ? pl.top - pl.y : pl.top - pl.y + kAboveDeck;
+		// An open deck holds the sea off as high as its bulwark (the water that
+		// comes over it is DeckWater's): the nearest stretch of gunwale.
+		double bulwark = 0;
+		if (!pl.capped)
+		{
+			double best = 1e30;
+			for (const EdgeDef& e : d.edges)
+			{
+				const double dist = std::hypot(e.x - pl.x, e.z - pl.z);
+				if (dist < best)
+				{
+					best = dist;
+					bulwark = Clamp(e.y - pl.top, 0, 3);
+				}
+			}
+		}
+		out.len = pl.top - pl.y + bulwark;
 		out.damp = 2 * p.heaveDamping * std::sqrt(kRho * kGrav * pl.area * mi);
 		out.water = 0;
 		out.vy = 0;
@@ -78,7 +147,7 @@ Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 
 	propR = p.prop - cg;
 	rudderR = p.rudder - cg;
-	clr = Vec3(0, p.clrY - p.KG, 0);
+	clr = Vec3(0, p.clrY - cg.y, 0);
 
 	vMax = p.topSpeedKts * kKnot;
 	T0 = p.bollardPull;
@@ -95,10 +164,107 @@ Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 	shallow.Init(*this);
 }
 
+namespace
+{
+	// The part of a tetrahedron under level water, added to vol and to mom (the
+	// volume times its centre). d is each corner's depth under the surface.
+	void AddTet(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& e, double sign, double& vol, Vec3& mom)
+	{
+		const double v = std::fabs((b - a).Dot((c - a).Cross(e - a))) / 6 * sign;
+		vol += v;
+		mom += (a + b + c + e) * (v / 4);
+	}
+
+	void ClipTet(const Vec3 (&p)[4], const double (&d)[4], double& vol, Vec3& mom)
+	{
+		int wet[4], dry[4], nw = 0, nd = 0;
+		for (int i = 0; i < 4; i++)
+		{
+			if (d[i] > 0) wet[nw++] = i;
+			else dry[nd++] = i;
+		}
+		// Where the surface crosses the edge from corner i to corner j.
+		const auto cut = [&](int i, int j) { return p[i] + (p[j] - p[i]) * (d[i] / (d[i] - d[j])); };
+		if (nw == 0) return;
+		if (nw == 4) AddTet(p[0], p[1], p[2], p[3], 1, vol, mom);
+		else if (nw == 1)
+		{
+			const int i = wet[0];
+			AddTet(p[i], cut(i, dry[0]), cut(i, dry[1]), cut(i, dry[2]), 1, vol, mom);
+		}
+		else if (nw == 3)
+		{
+			// All of it, less the dry tip.
+			const int k = dry[0];
+			AddTet(p[0], p[1], p[2], p[3], 1, vol, mom);
+			AddTet(p[k], cut(k, wet[0]), cut(k, wet[1]), cut(k, wet[2]), -1, vol, mom);
+		}
+		else
+		{
+			// A wedge: the triangles (i, ik, il) and (j, jk, jl), in three pieces.
+			const int i = wet[0], j = wet[1], k = dry[0], l = dry[1];
+			const Vec3 a0 = p[i], a1 = cut(i, k), a2 = cut(i, l);
+			const Vec3 b0 = p[j], b1 = cut(j, k), b2 = cut(j, l);
+			AddTet(a0, a1, a2, b0, 1, vol, mom);
+			AddTet(a1, a2, b0, b1, 1, vol, mom);
+			AddTet(a2, b0, b1, b2, 1, vol, mom);
+		}
+	}
+} // namespace
+
+bool Vessel::Submerged(const Pillar& pl, const Quat& q, double y, double water, double& vol, Vec3& centre)
+{
+	vol = 0;
+	centre = Vec3();
+	// The box's corners, from G (world axes); corner k is +x if bit 0, +y
+	// (up the column) if bit 1, +z if bit 2.
+	const Vec3 ex = Vec3(pl.dx, 0, 0).Rotated(q), ey = Vec3(0, pl.len, 0).Rotated(q), ez = Vec3(0, 0, pl.dz).Rotated(q);
+	const Vec3 base = pl.r.Rotated(q) - ex * 0.5 - ez * 0.5;
+	Vec3 c[8];
+	double d[8];
+	int under = 0;
+	for (int k = 0; k < 8; k++)
+	{
+		c[k] = base + (k & 1 ? ex : Vec3()) + (k & 2 ? ey : Vec3()) + (k & 4 ? ez : Vec3());
+		d[k] = water - (y + c[k].y);
+		if (d[k] > 0) under++;
+	}
+	if (under == 0) return false;
+	if (under == 8)
+	{
+		vol = pl.area * pl.len * (pl.house ? HouseTight(q) : 1);
+		centre = base + (ex + ey + ez) * 0.5;
+		return vol > 0;
+	}
+	// Six tetrahedra round the diagonal from corner 0 to corner 7.
+	static constexpr int kTets[6][4] = {{0, 1, 3, 7}, {0, 1, 5, 7}, {0, 2, 3, 7}, {0, 2, 6, 7}, {0, 4, 5, 7}, {0, 4, 6, 7}};
+	Vec3 mom;
+	for (const auto& t : kTets)
+	{
+		const Vec3 p[4] = {c[t[0]], c[t[1]], c[t[2]], c[t[3]]};
+		const double dd[4] = {d[t[0]], d[t[1]], d[t[2]], d[t[3]]};
+		ClipTet(p, dd, vol, mom);
+	}
+	if (vol <= 1e-12)
+	{
+		vol = 0;
+		return false;
+	}
+	centre = mom * (1 / vol);
+	if (pl.house) vol *= HouseTight(q);
+	return vol > 0;
+}
+
+double Vessel::HouseTight(const Quat& q)
+{
+	const double up = Vec3(0, 1, 0).Rotated(q).y;
+	return SmoothStep(up, std::cos(Deg2Rad(kHouseFull)), std::cos(Deg2Rad(kHouseFloods)));
+}
+
 void Vessel::Place(double x, double z, double headingDeg)
 {
 	const double h = sea->SampleHeight(x, z);
-	pos = Vec3(x, h - def->T + def->physics.KG, z);
+	pos = Vec3(x, h - def->T + cg.y, z);
 	q = Quat::AxisAngle(Vec3(0, 1, 0), -Deg2Rad(headingDeg));
 	// Start out drifting with the current.
 	double cx = 0, cz = 0;
@@ -335,11 +501,27 @@ void Vessel::Substep(double h)
 		Vec3 r = pl.r.Rotated(q);
 		pl.fy = 0;
 		const double wetDepth = pl.water - (pos.y + r.y);
-		if (wetDepth <= 0) continue;
-		// Deeper in, short waves push less (the surface itself still wets her).
-		const double depth = classicHydro ? wetDepth : std::max(0.0, wetDepth + (pl.push - pl.water) * std::min(wetDepth / pl.draft, 1.0));
-		const double d = std::min(depth, pl.len);
-		if (!pl.house) wetArea += pl.area;
+		// The part of the column under water, and the middle of it (the browser's
+		// forces: straight down from the foot, pushing up the column, which at a
+		// large heel is far from the hull).
+		double d = 0;
+		Vec3 at;
+		if (classicHydro)
+		{
+			if (wetDepth <= 0) continue;
+			d = std::min(wetDepth, pl.lenClassic);
+			at = Vec3(pl.r.x, pl.r.y + d * 0.5, pl.r.z).Rotated(q);
+		}
+		else
+		{
+			// Deeper in, short waves push less (the surface itself still wets her).
+			const double level = pl.water + (pl.push - pl.water) * Clamp(wetDepth / pl.draft, 0, 1);
+			double vol = 0;
+			if (!Submerged(pl, q, pos.y, level, vol, at)) continue;
+			d = vol / pl.area;
+		}
+		// (her wetted share counts the columns standing in the water)
+		if (!pl.house && wetDepth > 0) wetArea += pl.area;
 		wetVol += pl.area * d;
 		const double rising = vel.y + (omegaW.z * r.x - omegaW.x * r.z);
 		const double vy = rising - (rollW.z * r.x - rollW.x * r.z) - pl.pushVy;
@@ -348,13 +530,18 @@ void Vessel::Substep(double h)
 		if (p.planing != 0 && u > 0)
 		{
 			double lift = 0.5 * kRho * pl.area * p.planing * u * u * std::min(d / 0.25, 1.0);
-			if (!classicHydro && pl.r.x != 0) lift *= Clamp(1 - kDeadriseLift * heel * (pl.r.x > 0 ? 1 : -1), 0, 2);
+			if (!classicHydro)
+			{
+				// (she can't be sucked down: lifting away, the flow just leaves her)
+				lift = std::max(0.0, lift * (1 - vy / (u * kPlaningTrim)));
+				if (pl.r.x != 0) lift *= Clamp(1 - kDeadriseLift * heel * (pl.r.x > 0 ? 1 : -1), 0, 2);
+			}
 			fy += lift;
 		}
 		// Slamming: struck as the bottom comes down on the water, a V hull less
 		// than a flat one.
 		const double zone = std::max(0.15, 0.25 * pl.draft), closing = pl.vy - rising - kSlamStart;
-		if (!classicHydro && !pl.house && wetDepth < zone && closing > 0)
+		if (!classicHydro && !pl.house && wetDepth > 0 && wetDepth < zone && closing > 0)
 		{
 			const double hit = std::min(kRho * (p.planing != 0 ? 0.8 : 1.2) * pl.area * closing * closing * (1 - wetDepth / zone),
 				2 * kRho * kGrav * pl.area * pl.draft);
@@ -362,8 +549,8 @@ void Vessel::Substep(double h)
 			slamAll += hit;
 			if (pl.r.z < -0.2 * def->L) slamBow += hit;
 		}
-		// Push at the centre of the submerged part, up the hull's own vertical.
-		r = Vec3(pl.r.x, pl.r.y + d * 0.5, pl.r.z).Rotated(q);
+		// Push at the centre of the submerged part.
+		r = at;
 		B += r * (pl.area * d);
 		pl.fy = fy;
 		F.y += fy;
@@ -466,9 +653,11 @@ void Vessel::Substep(double h)
 	if (propWater > 0)
 	{
 		const double lvl = engine;
+		// (laid on her beam ends the engines starve and stop: none past 90 degrees,
+		// or a capsized boat drove on upside down)
 		const double thrust = classicHydro
 			? (lvl >= 0 ? lvl * T0 * (1 - 0.5 * std::max(u, 0.0) / vMax) : lvl * T0 * 0.6) * systems.Power()
-			: hydro.Thrust(lvl, u) * systems.Power();
+			: hydro.Thrust(lvl, u) * systems.Power() * SmoothStep(Vec3(0, 1, 0).Rotated(q).y, 0, kEnginesStop);
 		// Twin screws with one engine stopped push off the centreline.
 		TB.y += systems.ThrustX() * thrust;
 		if (p.vectorSteering)

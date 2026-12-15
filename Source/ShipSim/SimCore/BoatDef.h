@@ -16,7 +16,10 @@ struct EdgeDef { double x = 0, y = 0, z = 0, len = 0, sillY = 0, ports = 0; };
 
 struct PhysicsDef
 {
-	double KG = 0, kRoll = 0, kPitch = 0, kYaw = 0;
+	// KG is the centre of gravity's height the game uses: a tuned figure where
+	// boats.json has one (physics.tuned), else the browser's; classicKG is the
+	// browser's, for its forces (Vessel::classicHydro) and its recorded runs.
+	double KG = 0, classicKG = 0, kRoll = 0, kPitch = 0, kYaw = 0;
 	double topSpeedKts = 10, bollardPull = 0;
 	bool vectorSteering = false;
 	double maxSteer = 35, steerRate = 3, engineLag = 2, rudderArea = 0;

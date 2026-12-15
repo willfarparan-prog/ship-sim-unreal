@@ -15,7 +15,8 @@ BoatDef BoatDef::FromJson(const Json& j)
 
 	const Json& p = j["physics"];
 	PhysicsDef& f = d.physics;
-	f.KG = p["KG"].Num();
+	f.classicKG = p["KG"].Num();
+	f.KG = p["tuned"]["KG"].Num(f.classicKG);
 	f.kRoll = p["kRoll"].Num();
 	f.kPitch = p["kPitch"].Num();
 	f.kYaw = p["kYaw"].Num();
