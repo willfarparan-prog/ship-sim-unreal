@@ -82,9 +82,12 @@ CHANNELS = [
               (25.7980, -80.1780), (25.7880, -80.1840)]),  # medium: down the middle of north Biscayne Bay
     dict(name="Miami ICW (Brickell to Rickenbacker)", region="Miami", half=30, off=45, step=550,
          kind="beacon", first=1, lit="third",
-         pts=[(25.7880, -80.1840), (25.7800, -80.1860), (25.7720, -80.1840), (25.7640, -80.1850),
-              (25.7560, -80.1900), (25.7490, -80.1980), (25.7420, -80.2060)]),  # medium: past Bayfront Park,
-    # the Miami River mouth and Brickell Key, under the Powell (Rickenbacker) bridge
+         pts=[(25.7880, -80.1840), (25.7820, -80.1809), (25.7790, -80.1823), (25.7759, -80.1838),
+              (25.7718, -80.1836), (25.7700, -80.1815),
+              (25.7650, -80.1810), (25.7600, -80.1850), (25.7560, -80.1900), (25.7490, -80.1980),
+              (25.7420, -80.2060)]),  # medium: past Bayfront Park, the Miami River mouth and east of Brickell
+    # Key (OpenStreetMap's line to 25.7718 N; the game's shore here is the real one, Tools/coast), under the
+    # Powell (Rickenbacker) bridge
     dict(name="Biscayne Bay ICW (Rickenbacker to Featherbed Bank)", region="Miami", half=30, off=45, step=900,
          kind="beacon", first=1, lit="third",
          pts=[(25.7420, -80.2060), (25.7300, -80.2150), (25.7150, -80.2240), (25.6950, -80.2330),
@@ -94,7 +97,8 @@ CHANNELS = [
          pts=[(25.5600, -80.2600), (25.5300, -80.2640), (25.5000, -80.2720), (25.4700, -80.2830),
               (25.4400, -80.2960), (25.4150, -80.3100), (25.3950, -80.3250)]),  # medium-low south of 25.5N
     dict(name="Miami River", region="Miami", half=20, off=28, step=180, kind="beacon", first=1, lit="third",
-         pts=[(25.7672, -80.1800), (25.7682, -80.1830), (25.7693, -80.1855), (25.7705, -80.1885)]),  # high
+         pts=[(25.7725, -80.1800), (25.7718, -80.1836), (25.7705, -80.1873)]),  # high: from the ICW north of
+    # Brickell Key to the mouth (OpenStreetMap's line); upriver, as on the chart, no marks
     dict(name="Bear Cut", region="Miami", half=25, off=35, step=300, kind="buoy", first=1, lit="third",
          xz=[(-2200, 2950), (-3300, 2860), (-3950, 2920), (-4600, 2780), (-5200, 2600)]),  # the real cut
     # (25.725 N) is on the game's Key Biscayne, whose islands are smaller: laid through the game's gap between
