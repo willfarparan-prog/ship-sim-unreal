@@ -36,8 +36,16 @@ public:
 	void SetLook(double DrawMetres, bool bBuildings);
 	/** The sand's material (M_Beach): the sea's clock, surf and sun go to it (AShipOcean::SetBeach). */
 	class UMaterialInstanceDynamic* BeachMaterial();
+	/** The roads and the paved ground, fitted to the coast (null if not there), for Game/ShipProps. */
+	std::shared_ptr<const ss::RoadSet> GetRoads() const { return Roads; }
+	std::shared_ptr<const ss::roads::Fitted> GetRoadFit() const { return RoadFit; }
+	std::shared_ptr<const ss::PavedSet> GetPaved() const { return Paved; }
+	std::shared_ptr<const ss::roads::Fitted> GetPavedFit() const { return PavedFit; }
+	/** Which edges of each coast polygon (ss::World::coast) are seawalls. */
+	const TArray<TArray<uint8>>& GetWalls() const { return Walls; }
 
 private:
+	TArray<TArray<uint8>> Walls;
 	void Build();
 	/** Wall: for each edge of the coastline (point i to i + 1), a seawall along it (an
 	 *  ordinary shore in town), drawn in WallMaterial. */

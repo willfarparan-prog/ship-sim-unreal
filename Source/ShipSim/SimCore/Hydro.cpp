@@ -48,7 +48,7 @@ void Hydro::Init(const BoatDef& d, double mass, const Vec3& cg, const Vec3& iner
 		moment += pl.area * deep * (pl.y + deep / 2);
 		waterplane += pl.area * pl.x * pl.x;
 	}
-	const double GM = under > 0 ? (moment + waterplane) / under - d.physics.KG : 1;
+	const double GM = under > 0 ? (moment + waterplane) / under - cg.y : 1;
 	const double natural = std::sqrt(mass * kGrav * std::max(GM, 0.1) / rollInertia);
 	// A hull with bilge keels (the yacht) is made to stop rolling: far more.
 	rollRate = d.physics.hasBilge ? 2 * 0.35 * natural : std::min(d.physics.rollDamping, 2 * (planing ? 0.2 : 0.12) * natural);

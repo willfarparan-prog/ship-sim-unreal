@@ -2,6 +2,11 @@
 //   Content/Data/world.json   coast, channels, buoys, places and zones
 //   Content/Data/bathy.bin    sea-bed depth then murk, float32 grids
 //   Content/Data/land.bin     island meshes and buildings, ready to draw
+// with the real shore of downtown, Brickell and the Miami River spliced into the
+// browser's coastline, and the river's dredged channel (Tools/coast/build.py).
+// The browser game itself keeps its coarse coast. After a change to the coast,
+// rerun Tools/rocks/build.py (rocks.bin names coast edges by number) and
+// Tools/navaids/build.py (its marks must lie in the water).
 //
 //   node Tools/export/world.mjs
 import fs from 'node:fs';
@@ -33,6 +38,54 @@ fs.writeFileSync(tmp, src.replace("'./geo.js'", `'${pathToFileURL(path.join(SHIP
 const { ZONES } = await import(pathToFileURL(tmp).href);
 fs.rmSync(tmp);
 
+// The real shore of downtown Miami, Brickell and the Miami River, Brickell Key,
+// and PortMiami's real west end (Tools/coast/build.py, from OpenStreetMap),
+// spliced into the browser's coarse coastline before the land is built from it.
+// (Its module's array is shared with land.js, so changing it here changes what
+// Land reads.) New islands go last, so every other island keeps its number.
+const { COAST } = await load('world/coast-data.js');
+const MIAMI = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'coast', 'miami-river.json'), 'utf8'));
+const mainland = COAST.find((p) => p.region === 'florida' && vertexAt(p.pts, MIAMI.mainland.from) >= 0);
+const n0 = replaceBetween(mainland, MIAMI.mainland);
+for (const r of MIAMI.reshape) replaceBetween(COAST.find((p) => p.name === r.name), r);
+for (const isl of MIAMI.islands) {
+  const pts = isl.pts.flat();
+  COAST.push({ name: isl.name, region: 'florida', area: Math.round(Math.abs(shoelace(pts)) / 2), cut: [], pts });
+}
+console.log(`coast: ${n0} points of the mainland replaced by ${MIAMI.mainland.shore.length} (Tools/coast); ` +
+  `${MIAMI.reshape.length} island(s) reshaped, ${MIAMI.islands.length} added`);
+
+function vertexAt(pts, [x, z]) {
+  for (let i = 0; i < pts.length; i += 2) if (Math.abs(pts[i] - x) < 1 && Math.abs(pts[i + 1] - z) < 1) return i / 2;
+  return -1;
+}
+/** Replace an island's points strictly between two of its own ("from" on to "to") with r.shore or r.pts. */
+function replaceBetween(poly, r) {
+  const a = poly ? vertexAt(poly.pts, r.from) : -1;
+  const b = poly ? vertexAt(poly.pts, r.to) : -1;
+  if (a < 0 || b < 0) throw new Error(`coast splice: ${r.name ?? 'the mainland'}'s points are not in the coastline (has the browser rebuilt it?)`);
+  const n = poly.pts.length / 2;
+  const add = (r.shore ?? r.pts).flat();
+  const removed = (b - a - 1 + n) % n;
+  // Keep b..a (round the ring), then the new points; the ring now starts at b.
+  const kept = b > a ? [...poly.pts.slice(0, 2 * a + 2), ...add, ...poly.pts.slice(2 * b)]
+    : [...poly.pts.slice(2 * b, 2 * a + 2), ...add];
+  const inRun = (c) => (b > a ? c >= a && c < b : c >= a || c < b);
+  if (poly.cut.some(inRun)) throw new Error('coast splice: a map-edge cut in the stretch replaced');
+  poly.cut = poly.cut.map((c) => (b > a ? (c >= b ? c + add.length / 2 - removed : c) : c - b));
+  poly.pts = kept;
+  poly.area = Math.round(Math.abs(shoelace(poly.pts)) / 2);
+  return removed;
+}
+function shoelace(pts) {
+  let a = 0;
+  for (let i = 0; i < pts.length; i += 2) {
+    const j = (i + 2) % pts.length;
+    a += pts[i] * -pts[j + 1] - pts[j] * -pts[i + 1];
+  }
+  return a;
+}
+
 const scene = new THREE.Scene();
 const land = new Land(scene);
 const buildings = new Buildings(scene, land);
@@ -41,13 +94,44 @@ const round = (x) => Math.round(x * 100) / 100;
 write(path.join(DATA, 'world.json'), {
   coast: land.polys.map((p) => ({ name: p.name, region: p.region, area: p.area, cut: [...p.cut], pts: [...p.pts].map(round) })),
   footprints: buildings.footprints.map((f) => [round(f[0]), round(f[1]), round(f[2]), round(f[3]), f[4]]),
-  dredged: DREDGED.map((d) => ({ half: d.half, depth: d.depth, slope: d.slope, pts: d.pts.map((q) => [q.x, q.z]) })),
+  dredged: [
+    ...DREDGED.map((d) => ({ half: d.half, depth: d.depth, slope: d.slope, pts: d.pts.map((q) => [q.x, q.z]) })),
+    ...MIAMI.dredged.map((d) => ({ half: d.half, depth: d.depth, slope: d.slope, pts: d.pts })),
+  ],
   buoys: places.CHANNEL_BUOYS.map((b) => ({ x: b.x, z: b.z, type: b.type })),
   places: places.PLACES.map((q) => ({ name: q.name, kind: q.kind, x: q.x, z: q.z })),
   zones: ZONES.map((q) => ({ name: q.name, x: q.x, z: q.z, r: q.r })),
 });
 
 const bathy = await loadBathymetry();
+// The 400 m grid has nothing of the Miami River (its cells are land, 0 to 1 m,
+// which the water draws as sand flats): the cells inland of the bay within
+// 450 m of the river's channel (every cell it is bilinearly drawn from) take its depth.
+{
+  const pts = MIAMI.dredged.flatMap((d) => d.pts);
+  const depth = Math.max(...MIAMI.dredged.map((d) => d.depth));
+  const cell = bathy.sizeX / bathy.w;
+  let n = 0;
+  for (let j = 0; j < bathy.h; j++) {
+    for (let i = 0; i < bathy.w; i++) {
+      const x = bathy.minX + (i + 0.5) * cell;
+      const z = bathy.minZ + (j + 0.5) * cell;
+      if (x < -15000 || x > -6000 || z < -6000 || z > 0 || !land.isLand(x, z)) continue;
+      let near = Infinity;
+      for (let k = 0; k + 1 < pts.length; k++) near = Math.min(near, toSegment(x, z, pts[k], pts[k + 1]));
+      if (near > 450) continue;
+      bathy.depths[j * bathy.w + i] = Math.max(bathy.depths[j * bathy.w + i], depth);
+      n++;
+    }
+  }
+  console.log(`sea bed: ${n} cells along the Miami River given its ${depth} m`);
+}
+function toSegment(x, z, [ax, az], [bx, bz]) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(ax + dx * t - x, az + dz * t - z);
+}
 const grids = new Float32Array(bathy.w * bathy.h * 2);
 grids.set(bathy.depths, 0);
 grids.set(bathy.murk, bathy.w * bathy.h);

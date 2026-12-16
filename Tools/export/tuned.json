@@ -1,0 +1,8 @@
+{
+  "about": [
+    "Figures the game uses in place of the browser sim's, written into boats.json as each boat's physics.tuned by boats.mjs.",
+    "The browser's own (physics.KG and the rest) stay, for its forces and the parity checks against its recorded runs (Tools/parity/run.sh).",
+    "container KG: 12.4 gave GM 1.0 m and a 26 s roll; 12.1 gives about 1.3 m and 23 s, as a loaded container ship (M2, 14 December 2026)."
+  ],
+  "container": { "KG": 12.1 }
+}

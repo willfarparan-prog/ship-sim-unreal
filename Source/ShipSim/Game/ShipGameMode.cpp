@@ -10,9 +10,13 @@
 #include "ShipSaves.h"
 #include "ShipData.h"
 #include "ShipHUD.h"
+#include "ShipLandmarks.h"
+#include "ShipMarinas.h"
 #include "ShipOcean.h"
 #include "ShipPier.h"
 #include "ShipPlants.h"
+#include "ShipProps.h"
+#include "ShipRocks.h"
 #include "ShipProfile.h"
 #include "ShipSound.h"
 #include "ShipSpray.h"
@@ -148,6 +152,10 @@ void AShipGameMode::BeginPlay()
 	if (!TActorIterator<AShipWorld>(World)) World->SpawnActor<AShipWorld>();
 	for (TActorIterator<AShipWorld> It(World); It; ++It) Ocean->SetBeach(It->BeachMaterial());
 	PlantsActor = World->SpawnActor<AShipPlants>();
+	World->SpawnActor<AShipMarinas>();  // static: lays itself out once
+	PropsActor = World->SpawnActor<AShipProps>();
+	RocksActor = World->SpawnActor<AShipRocks>();
+	LandmarksActor = World->SpawnActor<AShipLandmarks>();
 	SprayActor = World->SpawnActor<AShipSpray>();
 	WakesActor = World->SpawnActor<AShipWakes>();
 	UnderwaterActor = World->SpawnActor<AShipUnderwater>();
@@ -940,10 +948,25 @@ void AShipGameMode::PlaceCamera(float Dt)
 		ss::Vec3 F = ss::Vec3(0, 0, -1).Rotated(Q);
 		F.y = 0;
 		F = F.Normalized();
-		const double Yaw = FMath::Atan2(-F.x, -F.z) + OrbitYaw;
+		double Yaw = FMath::Atan2(-F.x, -F.z) + OrbitYaw;
+		// Testing: -ShipFrom=dx,dz puts the camera that way from her (sim axes), whatever her heading.
+		static FVector2D From = [] {
+			FString S, A, B;
+			return FParse::Value(FCommandLine::Get(), TEXT("ShipFrom="), S, false) && S.Split(TEXT(","), &A, &B)
+				? FVector2D(FCString::Atod(*A), FCString::Atod(*B)) : FVector2D::ZeroVector;
+		}();
+		if (!From.IsZero()) Yaw = FMath::Atan2(From.X, From.Y);
+		// Testing: -ShipLookAt=x,z looks at that spot (sim metres) rather than at her.
+		static FVector2D LookAt = [] {
+			FString S, A, B;
+			return FParse::Value(FCommandLine::Get(), TEXT("ShipLookAt="), S, false) && S.Split(TEXT(","), &A, &B)
+				? FVector2D(FCString::Atod(*A), FCString::Atod(*B)) : FVector2D(NAN, NAN);
+		}();
 		const double Dist = Def.chaseDist * Zoom;
 		const double Pitch = FMath::Clamp(OrbitPitch + Def.chaseHeight * 0.3, -0.05, 1.45);
-		const ss::Vec3 Target = Pos + ss::Vec3(0, Def.chaseTarget, 0);
+		// -ShipLookUp=<m>: how high that spot is (3 m unless given; a building's middle, say).
+		static double LookUp = [] { double Up = 3; FParse::Value(FCommandLine::Get(), TEXT("ShipLookUp="), Up); return Up; }();
+		const ss::Vec3 Target = FMath::IsNaN(LookAt.X) ? Pos + ss::Vec3(0, Def.chaseTarget, 0) : ss::Vec3(LookAt.X, LookUp, LookAt.Y);
 		ss::Vec3 Want = Target + ss::Vec3(FMath::Sin(Yaw) * FMath::Cos(Pitch), FMath::Sin(Pitch), FMath::Cos(Yaw) * FMath::Cos(Pitch)) * Dist;
 		Sea.shelter = CameraShelter;
 		Want.y = FMath::Max(Want.y, Sea.SampleHeight(Want.x, Want.z) + 1.5);
@@ -1005,6 +1028,16 @@ void AShipGameMode::PlaceCamera(float Dt)
 		SHIP_SCOPE(Plants);
 		PlantsActor->Show(CameraPos.x, CameraPos.z);
 	}
+	if (PropsActor)
+	{
+		SHIP_SCOPE(Props);
+		PropsActor->Show(CameraPos.x, CameraPos.z);
+	}
+	if (RocksActor)
+	{
+		SHIP_SCOPE(Rocks);
+		RocksActor->Show(CameraPos.x, CameraPos.z);
+	}
 	if (SprayActor)
 	{
 		SHIP_SCOPE(SprayDraw);
@@ -1028,9 +1061,11 @@ void AShipGameMode::PlaceCamera(float Dt)
 		TArray<bool> BoatsNear;
 		for (const FSimBoat& Each : Session.Boats)
 			BoatsNear.Add(std::hypot(Each.Vessel->pos.x - CameraPos.x, Each.Vessel->pos.z - CameraPos.z) < 1500 + Each.Vessel->def->L);
-		UnderwaterActor->Show(Settings.bUnderwater, Camera, BoatActors, BoatsNear, Ocean);
+		static const TArray<UPrimitiveComponent*> NoRocks;
+		UnderwaterActor->Show(Settings.bUnderwater, Camera, BoatActors, BoatsNear, Ocean, RocksActor ? RocksActor->InTheWater() : NoRocks);
 	}
 	if (NavAidsActor) NavAidsActor->Show(Sea, CameraPos, Session.Night, Session.Here.visibility, Dt);
+	if (LandmarksActor) LandmarksActor->Show(CameraPos.x, CameraPos.z, Session.Night, Session.Daylight);
 	if (LightsActor)
 		LightsActor->Show(Session, CameraPos, Camera, BoatActors, BuoyActors, bAtHelm,
 			WeatherActor ? WeatherActor->ExposureStops() : 0, Dt, NavAidsActor ? &NavAidsActor->Glows() : nullptr);

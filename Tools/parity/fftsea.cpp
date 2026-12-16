@@ -184,6 +184,27 @@ int main()
 		double dummy = 0;
 		(void)dummy;
 		Check(std::isfinite(ox + oz) && std::hypot(ox, oz) < 6, "orbital velocity is finite and sane", std::hypot(ox, oz), 6);
+		// The velocity changes a little every tick, not in a step at each
+		// snapshot (1/20 s apart) with nothing between: the boats take the
+		// waves' push from how it changes.
+		{
+			int still = 0, n = 0;
+			double px = 0, pz = 0;
+			for (int i = 0; i <= 180; i++)
+			{
+				sea.time = 10.0 + i / 60.0;
+				sea.Orbital(100, 200, 1, ox, oz);
+				if (i > 0)
+				{
+					n++;
+					if (std::hypot(ox - px, oz - pz) < 1e-9) still++;
+				}
+				px = ox;
+				pz = oz;
+			}
+			std::printf("  orbital velocity unchanged on %d of %d ticks\n", still, n);
+			Check(still * 10 < n, "the water's velocity changes every tick", still, n);
+		}
 		// The sea moves on: later is not the same.
 		sea.time = 10.0;
 		const double a = sea.SampleHeight(50, 60);

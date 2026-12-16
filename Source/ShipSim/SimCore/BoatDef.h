@@ -6,17 +6,25 @@
 #include "SimMath.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ss
 {
 struct PillarDef { double x = 0, y = 0, z = 0, area = 0, top = 0; bool house = false, capped = false; };
 struct CellDef { double x = 0, z = 0, floor = 0, area = 0, tau = 6; };
+/** The hull's flare at one station of the columns: the section from the
+ *  waterline breadth out to the deck edge (x, y pairs, starboard, model
+ *  coordinates), dz long. */
+struct FlareDef { double z = 0, dz = 0; std::vector<std::pair<double, double>> pts; };
 struct EdgeDef { double x = 0, y = 0, z = 0, len = 0, sillY = 0, ports = 0; };
 
 struct PhysicsDef
 {
-	double KG = 0, kRoll = 0, kPitch = 0, kYaw = 0;
+	// KG is the centre of gravity's height the game uses: a tuned figure where
+	// boats.json has one (physics.tuned), else the browser's; classicKG is the
+	// browser's, for its forces (Vessel::classicHydro) and its recorded runs.
+	double KG = 0, classicKG = 0, kRoll = 0, kPitch = 0, kYaw = 0;
 	double topSpeedKts = 10, bollardPull = 0;
 	bool vectorSteering = false;
 	double maxSteer = 35, steerRate = 3, engineLag = 2, rudderArea = 0;
@@ -55,6 +63,7 @@ struct BoatDef
 	PhysicsDef physics;
 	double profileTop = 0, profileMinZ = 0, profileMaxZ = 0;
 	std::vector<PillarDef> pillars;  // hull columns, then deckhouse columns
+	std::vector<FlareDef> flare;     // above the waterline, outside the columns (not the browser's forces)
 	std::vector<Vec3> waterline;     // model coordinates
 	std::vector<Vec3> fenderPoints;  // the waterline again, about a metre apart
 	double fenderStep = 1;           // and how far apart that is

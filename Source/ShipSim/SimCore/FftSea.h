@@ -129,6 +129,10 @@ struct SeaPair
 	std::shared_ptr<const SeaSnapshot> a, b;
 	double f = 0;      // how far from a to b
 	double invDt = 0;  // 1 / seconds between them
+	// The ones before a and after b, if kept: with them the water's velocity
+	// is a centred difference at a and at b, blended between, so it changes
+	// smoothly rather than in a step at each snapshot.
+	std::shared_ptr<const SeaSnapshot> before, after;
 };
 
 /**

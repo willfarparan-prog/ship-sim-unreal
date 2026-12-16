@@ -626,9 +626,9 @@ std::vector<RoadMesh> Build(const RoadSet& set, const Fitted& fitted, const std:
 			}
 
 			// The carriageway: two vertices a sample (again where the UV wraps), mitred
-			// at the bends; then the verge and sidewalk either side, a little lower, so
-			// any road's asphalt is drawn over them where roads overlap. Main roads sit
-			// a few millimetres over streets, so the through road wins at a junction.
+			// at the bends; then the verge and sidewalk either side, up a kerb (they stop
+			// at the kerb of any road they meet). Main roads sit a few millimetres over
+			// streets, so the through road wins at a junction.
 			const double lift = 0.003 * (7 - road.kind);
 			const double surface = road.kind == RoadSet::Street ? 1 : 0;
 			const double half = road.half;
@@ -661,8 +661,53 @@ std::vector<RoadMesh> Build(const RoadSet& set, const Fitted& fitted, const std:
 				const double kx = q.x + sign * sideX[i] * half, kz = q.z + sign * sideZ[i] * half;
 				const double ox = q.x + sign * sideX[i] * (half + w), oz = q.z + sign * sideZ[i] * (half + w);
 				const double look = ((road.look & (side ? RoadSet::RoughRight : RoadSet::RoughLeft)) ? 1 : 0) + ((road.look & RoadSet::Pavers) ? 2 : 0) + (side ? 0 : 4);
-				out[0] = sink.Vertex(kx, q.y - 0.02, kz, nx, 1, nz, full - w, q.s - v0, road.verge[side], road.walk[side], look, 4, sign * rx, sign * rz);
-				out[1] = sink.Vertex(ox, q.y - 0.08, oz, nx, 1, nz, full, q.s - v0, road.verge[side], road.walk[side], look, 4, sign * rx, sign * rz);
+				out[0] = sink.Vertex(kx, q.y + kKerb, kz, nx, 1, nz, full - w, q.s - v0, road.verge[side], road.walk[side], look, 4, sign * rx, sign * rz);
+				out[1] = sink.Vertex(ox, q.y + kKerb - kKerbFall, oz, nx, 1, nz, full, q.s - v0, road.verge[side], road.walk[side], look, 4, sign * rx, sign * rz);
+			};
+			// A side's concrete faces from sample i to j: the kerb, down to just under the
+			// asphalt; its outside edge, down to the land (on the ground only); and, at
+			// a road's end, the end of it.
+			const auto sideFaces = [&](int i, int j, int side, bool ground) {
+				const Sample& A = samples[i];
+				const Sample& B = samples[j];
+				const double sign = side ? 1 : -1;
+				const double kax = A.x + sign * sideX[i] * half, kaz = A.z + sign * sideZ[i] * half;
+				const double kbx = B.x + sign * sideX[j] * half, kbz = B.z + sign * sideZ[j] * half;
+				const double oax = A.x + sign * sideX[i] * (half + A.side[side]), oaz = A.z + sign * sideZ[i] * (half + A.side[side]);
+				const double obx = B.x + sign * sideX[j] * (half + B.side[side]), obz = B.z + sign * sideZ[j] * (half + B.side[side]);
+				const double lx = (kbx - kax), lz = (kbz - kaz), ll = std::max(std::hypot(lx, lz), 1e-9);
+				const double inx = -lz / ll * sign, inz = lx / ll * sign;  // towards the road's middle
+				const double kerb[4][3] = {{kax, A.y + kKerb, kaz}, {kbx, B.y + kKerb, kbz}, {kbx, B.y - 0.03, kbz}, {kax, A.y - 0.03, kaz}};
+				sink.Face(kerb, -inx, 0, -inz, 3);
+				if (!ground) return;
+				const double full = road.Side(side);
+				if (A.side[side] >= full - 0.01 && B.side[side] >= full - 0.01)
+				{
+					// Behind the sidewalk the lawn slopes down to the land, as yards are graded to it.
+					const double look = ((road.look & (side ? RoadSet::RoughRight : RoadSet::RoughLeft)) ? 1 : 0) + (side ? 0 : 4);
+					const double ux = -inx, uz = -inz, nx = ux * 0.2, nz = uz * 0.2;  // outwards
+					const double low = kLand - 0.03;
+					const int v[4] = {
+						sink.Vertex(oax, A.y + kKerb - kKerbFall, oaz, nx, 1, nz, 1, A.s - v0, 100, 0, look, 4, ux, uz),
+						sink.Vertex(obx, B.y + kKerb - kKerbFall, obz, nx, 1, nz, 1, B.s - v0, 100, 0, look, 4, ux, uz),
+						sink.Vertex(obx + ux * kBerm, low, obz + uz * kBerm, nx, 1, nz, 1 + kBerm, B.s - v0, 100, 0, look, 4, ux, uz),
+						sink.Vertex(oax + ux * kBerm, low, oaz + uz * kBerm, nx, 1, nz, 1 + kBerm, A.s - v0, 100, 0, look, 4, ux, uz)};
+					sink.Quad(v[0], v[1], v[2], v[3]);
+					return;
+				}
+				// (cut back at a junction: straight down)
+				const double low = kLand - 0.05;
+				const double edge[4][3] = {{oax, A.y + kKerb - kKerbFall, oaz}, {obx, B.y + kKerb - kKerbFall, obz}, {obx, low, obz}, {oax, low, oaz}};
+				sink.Face(edge, inx, 0, inz, 3);
+			};
+			const auto sideEnd = [&](int i, int side, double away) {
+				const Sample& q = samples[i];
+				if (q.side[side] <= 0.01 || q.water) return;
+				const double sign = side ? 1 : -1;
+				const double kx = q.x + sign * sideX[i] * half, kz = q.z + sign * sideZ[i] * half;
+				const double ox = q.x + sign * sideX[i] * (half + q.side[side]), oz = q.z + sign * sideZ[i] * (half + q.side[side]);
+				const double end[4][3] = {{kx, q.y + kKerb, kz}, {ox, q.y + kKerb - kKerbFall, oz}, {ox, kLand - 0.05, oz}, {kx, kLand - 0.05, kz}};
+				sink.Face(end, sideZ[i] * away, 0, -sideX[i] * away, 3);
 			};
 			for (int i = 0; i + 1 < ns; i++)
 			{
@@ -702,7 +747,11 @@ std::vector<RoadMesh> Build(const RoadSet& set, const Fitted& fitted, const std:
 					{
 						if (side) sink.Quad(sideV[side][0], next[0], next[1], sideV[side][1]);
 						else sink.Quad(sideV[side][1], next[1], next[0], sideV[side][0]);
+						const double high = std::max(A.y, B.y) - kLand - kLift;
+						sideFaces(i, i + 1, side, !(A.water && B.water) && high < 0.6);
 					}
+					if (i == 0 && !bridge) sideEnd(0, side, -1);
+					if (i + 2 == ns && !bridge) sideEnd(ns - 1, side, 1);
 					sideV[side][0] = next[0];
 					sideV[side][1] = next[1];
 				}
@@ -745,8 +794,9 @@ std::vector<RoadMesh> Build(const RoadSet& set, const Fitted& fitted, const std:
 				{
 					// A causeway's embankment of rock, down into the water either side.
 					constexpr double out = 3.5, toe = -1.0;
-					const double faceL[4][3] = {{ax0, A.y - 0.08, az0}, {bx0, B.y - 0.08, bz0}, {bx0 - rx * out, toe, bz0 - rz * out}, {ax0 - rx * out, toe, az0 - rz * out}};
-					const double faceR[4][3] = {{ax1, A.y - 0.08, az1}, {bx1, B.y - 0.08, bz1}, {bx1 + rx * out, toe, bz1 + rz * out}, {ax1 + rx * out, toe, az1 + rz * out}};
+					const double top = kKerb - kKerbFall;
+					const double faceL[4][3] = {{ax0, A.y + top, az0}, {bx0, B.y + top, bz0}, {bx0 - rx * out, toe, bz0 - rz * out}, {ax0 - rx * out, toe, az0 - rz * out}};
+					const double faceR[4][3] = {{ax1, A.y + top, az1}, {bx1, B.y + top, bz1}, {bx1 + rx * out, toe, bz1 + rz * out}, {ax1 + rx * out, toe, az1 + rz * out}};
 					sink.Face(faceL, -rx, 0.9, -rz, 2);
 					sink.Face(faceR, rx, 0.9, rz, 2);
 				}

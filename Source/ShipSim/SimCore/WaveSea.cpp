@@ -202,6 +202,8 @@ bool WaveSea::Pick(double t, SeaPair& out)
 	const auto& B = snaps[std::min<size_t>(i + 1, snaps.size() - 1)];
 	out.a = A;
 	out.b = B;
+	out.before = i > 0 ? snaps[i - 1] : nullptr;
+	out.after = static_cast<size_t>(i) + 2 < snaps.size() ? snaps[i + 2] : nullptr;
 	const double span = B->t - A->t;
 	out.f = span > 0 ? Clamp((t - A->t) / span, 0, 1) : 0;
 	out.invDt = span > 0 ? 1 / span : 0;

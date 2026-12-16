@@ -1,6 +1,7 @@
 // How each boat handles, in numbers: speeds for the telegraph, the turning
 // circle, the crash stop, her stability (GZ curve, GM) and natural periods, and
-// whether long time steps give the same answer. "old" is the browser sim's
+// whether long time steps give the same answer, and three sea-state scenarios
+// (parametric roll, broaching, a beam sea). "old" is the browser sim's
 // forces, "new" Hydro.h. Then a table of the new numbers against each boat's
 // targets in Tools/parity/handling-targets.json.
 //
@@ -10,7 +11,7 @@
 // Build and run with Tools/parity/handling.sh [options]:
 //   --only <boat id>           one boat
 //   --targets <file>           other targets
-//   --telemetry <boat id> <turn|stop|rough|zigzag> <file.csv>
+//   --telemetry <boat id> <turn|stop|rough|zigzag|param|broach|beam> <file.csv>
 //                              write one scenario's telemetry and stop
 #include "BoatDef.h"
 #include "Sea.h"
@@ -200,7 +201,7 @@ Swing Oscillate(const BoatDef& boat, Axis axis)
 struct End { double x, z, heading, worstRoll, worstPitch; bool finite, sane; };
 
 // Hard turns, a head and a beam sea and a gale, stepped dt at a time.
-End Rough(const BoatDef& boat, double dt, double nudge = 0, std::ofstream* tape = nullptr)
+End Rough(const BoatDef& boat, double dt, double nudge = 0, std::ofstream* tape = nullptr, double power = 1, double helm = 1)
 {
 	TestSea sea;
 	sea.AddWave(2.5, 8, 180);
@@ -215,8 +216,8 @@ End Rough(const BoatDef& boat, double dt, double nudge = 0, std::ofstream* tape 
 	for (int i = 0; i < n; i++)
 	{
 		const double t = i * dt;
-		v.throttleCmd = t < 90 ? 1 : -1;
-		v.steerCmd = t < 30 ? 0 : (t < 60 ? 1 : -1);
+		v.throttleCmd = t < 90 ? power : -1;
+		v.steerCmd = t < 30 ? 0 : (t < 60 ? helm : -helm);
 		sea.time = t + dt;
 		v.Tick(dt);
 		if (tape) *tape << TelemetryRow(v, sea.time);
@@ -238,6 +239,46 @@ End Rough(const BoatDef& boat, double dt, double nudge = 0, std::ofstream* tape 
 	out.heading = v.Heading();
 	return out;
 }
+// The sea-state scenarios (A5): one boat on a steady heading (north) in a
+// regular sea, its height, period and the way it runs (degrees, toward),
+// at a steady throttle, the helm amidships or a helmsman holding the course.
+struct Seaway { const char* boat; double height, period, toward, throttle, seconds, seedRoll; bool helmsman; };
+// Parametric roll: the container ship slow ahead into a head sea as long as
+// she is (8 m high, 11.9 s, about half her 23 s roll), rolled 2 degrees to
+// start it. Broaching: the go-fast at dead slow (about 20 kt, twice the
+// waves' speed) in a short steep sea 45 degrees off her stern, her helmsman
+// holding the course (full helm 15 degrees off). Beam sea: the yacht stopped,
+// a 3 m swell on her beam at her own roll period.
+const std::map<std::string, Seaway> kSeaways = {
+	{"param", {"container", 8, 11.9, 180, 0.12, 900, 2, true}},
+	{"broach", {"speedboat", 1.5, 3, 45, 0.12, 180, 0, true}},
+	{"beam", {"yacht", 3, 6.5, 90, 0, 300, 0, false}},
+};
+struct SeawayEnd { double worstRoll = 0, worstYaw = 0; };
+SeawayEnd RunSeaway(const BoatDef& boat, const Seaway& s, std::ofstream* tape = nullptr)
+{
+	TestSea sea;
+	sea.AddWave(s.height, s.period, s.toward);
+	Vessel v(boat, sea);
+	v.Place(0, 0, 0);
+	if (s.seedRoll != 0) v.q = v.q * Quat::AxisAngle(Vec3(0, 0, 1), Deg2Rad(s.seedRoll));
+	SeawayEnd out;
+	const int n = static_cast<int>(JsRound(s.seconds / kTick));
+	for (int i = 0; i < n; i++)
+	{
+		v.throttleCmd = s.throttle;
+		v.steerCmd = s.helmsman ? Clamp(-Wrap180(v.Heading()) / 15, -1.0, 1.0) : 0;
+		sea.time = (i + 1) * kTick;
+		v.Tick(kTick);
+		if (tape) *tape << TelemetryRow(v, sea.time);
+		double pitch = 0, roll = 0;
+		v.Attitude(pitch, roll);
+		out.worstRoll = std::max(out.worstRoll, std::fabs(roll));
+		out.worstYaw = std::max(out.worstYaw, std::fabs(Wrap180(v.Heading())));
+	}
+	return out;
+}
+
 // One scenario run for its telemetry, a row a tick.
 bool Tape(const BoatDef& boat, const std::string& scenario, const std::string& file)
 {
@@ -247,6 +288,11 @@ bool Tape(const BoatDef& boat, const std::string& scenario, const std::string& f
 	if (scenario == "rough")
 	{
 		Rough(boat, kTick, 0, &out);
+		return true;
+	}
+	if (kSeaways.count(scenario))
+	{
+		RunSeaway(boat, kSeaways.at(scenario), &out);
 		return true;
 	}
 	TestSea sea;
@@ -282,7 +328,7 @@ bool Tape(const BoatDef& boat, const std::string& scenario, const std::string& f
 using Metrics = std::map<std::string, double>;
 
 const char* const kOrder[] = {"top_kn", "advance_L", "tactical_L", "turn_heel_deg", "stop_L", "roll_s", "heave_s", "pitch_s", "GM_m",
-	"GZmax_deg", "vanish_deg", "area30", "area40", "area30_40", "GZ30_m", "rough_roll_deg"};
+	"GZmax_deg", "vanish_deg", "area30", "area40", "area30_40", "GZ30_m", "rough_roll_deg", "rough_half_roll_deg", "param_roll_deg", "broach_yaw_deg", "broach_roll_deg", "beam_roll_deg", "beam_yaw_deg"};
 }
 
 int main(int argc, char** argv)
@@ -312,7 +358,7 @@ int main(int argc, char** argv)
 			{
 				if (!Tape(boat, tapeScenario, tapeFile))
 				{
-					std::fprintf(stderr, "could not write %s, or no scenario '%s' (turn, stop, rough, zigzag)\n", tapeFile.c_str(), tapeScenario.c_str());
+					std::fprintf(stderr, "could not write %s, or no scenario '%s' (turn, stop, rough, zigzag, param, broach, beam)\n", tapeFile.c_str(), tapeScenario.c_str());
 					return 2;
 				}
 				std::printf("%s: %s telemetry in %s\n", boat.id.c_str(), tapeScenario.c_str(), tapeFile.c_str());
@@ -392,6 +438,10 @@ int main(int argc, char** argv)
 		// Long steps (new forces) must land where the short ones do.
 		const End base = Rough(boat, kTick);
 		m["rough_roll_deg"] = base.worstRoll;
+		// The same sea at half power and half helm: what a sensible skipper does.
+		const End half = Rough(boat, kTick, 0, nullptr, 0.5, 0.5);
+		m["rough_half_roll_deg"] = half.worstRoll;
+		std::printf("  rough at half power and helm: worst roll %.1f pitch %.1f deg\n", half.worstRoll, half.worstPitch);
 		// A boat tumbling in a capsize is chaotic: moved a thousandth of a
 		// millimetre at the start it ends somewhere else. Allow that much.
 		const End nudged = Rough(boat, kTick, 1e-6);
@@ -407,6 +457,16 @@ int main(int argc, char** argv)
 			std::printf("  step %5.3f s: %s, worst roll %4.1f pitch %4.1f deg, ends %.1f m from the 1/60 run\n",
 				dt, ok ? "ok" : "FAIL", e.worstRoll, e.worstPitch, off);
 		}
+		// The sea-state scenarios this boat stars in.
+		for (const auto& [name, s] : kSeaways)
+		{
+			if (boat.id != s.boat) continue;
+			const SeawayEnd e = RunSeaway(boat, s);
+			std::printf("  %s: %.1f m %.1f s sea toward %.0f deg, throttle %.2f: worst roll %.1f deg, %.1f deg off her course\n",
+				name.c_str(), s.height, s.period, s.toward, s.throttle, e.worstRoll, e.worstYaw);
+			m[name + "_roll_deg"] = e.worstRoll;
+			if (name != "param") m[name + "_yaw_deg"] = e.worstYaw;
+		}
 		measured.emplace_back(boat.id, m);
 	}
 	std::printf(failed ? "\n%d FAILED to stay stable\n" : "\nall stable\n", failed);
@@ -420,7 +480,7 @@ int main(int argc, char** argv)
 	const char* plain = colour ? "\033[0m" : "";
 	int missed = 0, known = 0, fixed = 0;
 	std::printf("\nTargets (%s)\n", targetsFile.c_str());
-	std::printf("%-12s %-15s %9s   %-17s %s\n", "boat", "metric", "value", "target", "");
+	std::printf("%-12s %-19s %9s   %-17s %s\n", "boat", "metric", "value", "target", "");
 	for (const auto& [id, m] : measured)
 	{
 		const Json& t = targets["boats"][id.c_str()];
@@ -452,7 +512,7 @@ int main(int argc, char** argv)
 			if (!range.IsNull() && !in && !isKnown) missed++;
 			if (!range.IsNull() && !in && isKnown) known++;
 			if (!range.IsNull() && in && isKnown) fixed++;
-			std::printf("%-12s %-15s %9.3g   %-17s %s%s%s", id.c_str(), key, x, want, tint, verdict, plain);
+			std::printf("%-12s %-19s %9.3g   %-17s %s%s%s", id.c_str(), key, x, want, tint, verdict, plain);
 			if (!in && isKnown) std::printf(" (%s)", t["known"][key].Str().c_str());
 			std::printf("\n");
 		}

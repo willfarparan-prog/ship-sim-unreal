@@ -1,4 +1,7 @@
 #include "ShipHUD.h"
+
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "ShipProfile.h"
 
 #include "ShipMenu.h"
@@ -128,6 +131,9 @@ void AShipHUD::DrawHUD()
 	Super::DrawHUD();
 	AShipGameMode* Game = GetWorld()->GetAuthGameMode<AShipGameMode>();
 	if (!Canvas || !Game || !Game->bReady) return;
+	// Testing: -ShipNoHud, pictures of the world alone.
+	static const bool bNoHud = FParse::Param(FCommandLine::Get(), TEXT("ShipNoHud"));
+	if (bNoHud) return;
 	Scale = Canvas->SizeY / 900.f;
 	if (Game->bMenuOpen && Menu)
 	{

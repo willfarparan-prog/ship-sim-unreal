@@ -551,6 +551,13 @@ void SampleFft(const FftSpectrum& sp, const SeaPair& pair, double x0, double z0,
 	out[0] = out[1] = out[2] = 0;
 	if (!pair.a || !pair.b) return;
 	const double f = pair.f;
+	// The water's velocity: at a from the snapshots either side of it, at b
+	// likewise, blended (without them, from a to b alone).
+	const SeaSnapshot* pre = pair.before && pair.before->t < pair.a->t ? pair.before.get() : pair.a.get();
+	const SeaSnapshot* post = pair.after && pair.after->t > pair.b->t ? pair.after.get() : pair.b.get();
+	const double spanA = pair.b->t - pre->t, spanB = post->t - pair.a->t;
+	const double wa = vel && spanA > 0 ? (1 - f) / spanA : 0, wb = vel && spanB > 0 ? f / spanB : 0;
+	const bool centred = vel && pair.invDt > 0 && wa + wb > 0;
 	for (int c = 0; c < kFftCascades; c++)
 	{
 		double sc = c == 0 ? s0 : c == 1 ? s1 : s2;
@@ -561,7 +568,7 @@ void SampleFft(const FftSpectrum& sp, const SeaPair& pair, double x0, double z0,
 		double sh = sc;
 		if (vel)
 		{
-			sc *= pair.invDt * std::exp(-sp.kc[c] * depth);
+			sc *= (centred ? 1 : pair.invDt) * std::exp(-sp.kc[c] * depth);
 			sh = sp.chop[c] > 1e-3 ? sc / sp.chop[c] : 0;
 		}
 		if (sc == 0) continue;
@@ -584,6 +591,21 @@ void SampleFft(const FftSpectrum& sp, const SeaPair& pair, double x0, double z0,
 		{
 			a[k] = A[p00 + k] * w00 + A[p10 + k] * w10 + A[p01 + k] * w01 + A[p11 + k] * w11;
 			b[k] = B[p00 + k] * w00 + B[p10 + k] * w10 + B[p01 + k] * w01 + B[p11 + k] * w11;
+		}
+		if (centred)
+		{
+			// (b - pre) / spanA at a, (post - a) / spanB at b, so a and b here
+			// become the blend of those differences.
+			const float* P = pre->cpu[c].data();
+			const float* Q = post->cpu[c].data();
+			for (int k = 0; k < 3; k++)
+			{
+				const double p = P[p00 + k] * w00 + P[p10 + k] * w10 + P[p01 + k] * w01 + P[p11 + k] * w11;
+				const double q = Q[p00 + k] * w00 + Q[p10 + k] * w10 + Q[p01 + k] * w01 + Q[p11 + k] * w11;
+				const double d = (b[k] - p) * wa + (q - a[k]) * wb;
+				a[k] = 0;
+				b[k] = d;
+			}
 		}
 		// k: 0 = Dx, 1 = Dz, 2 = h
 		if (vel)

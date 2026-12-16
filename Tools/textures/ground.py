@@ -8,6 +8,8 @@ they stay out of git), by default from $SHIPSIM_ASSETS/Textures. Each surface be
 two 1024 x 1024 PNGs:
     T_<name>_C  colour (the scan's base colour, with half its AO) and roughness in alpha
     T_<name>_N  normal, DirectX (the scans are OpenGL: green flipped)
+Then the landmarks' Poly Haven surfaces (PH_SURFACES: CC0, Tools/textures/fetch.sh
+downloads them), the same way.
 Needs Pillow and NumPy (Tools/roads/fetch.sh puts them in Tools/roads/.venv).
 """
 import glob
@@ -34,6 +36,38 @@ SURFACES = {
     "Concrete": ("concrete_floor_tk4lcgjcw", "bridge parapets, decks' edges, undersides", 2),
     "OldConcrete": ("old_concrete_rm5kiwp0", "weathered concrete: bridge piers", 0.42),
 }
+
+
+# Poly Haven surfaces (CC0, Tools/textures/fetch.sh puts them in polyhaven/): name:
+# (the files' prefix, what it is in the game). Their normals are DirectX already,
+# roughness the arm map's green.
+POLYHAVEN = os.path.join(HERE, "polyhaven")
+PH_SURFACES = {
+    "Stucco": ("white_stucco", "painted stucco: the landmarks' walls (Tools/landmarks)"),
+    "Keystone": ("rough_concrete", "a fine pitted grain: the landmarks' painted keystone"),
+    "Terrazzo": ("terrazzo_tiles", "speckled terrazzo: the landmarks' floors"),
+}
+
+
+def load_file(path, mode):
+    image = Image.open(path)
+    image.draft(mode, (SIZE, SIZE))
+    return image.convert(mode).resize((SIZE, SIZE), Image.LANCZOS)
+
+
+def polyhaven():
+    for name, (prefix, what) in PH_SURFACES.items():
+        files = {m: os.path.join(POLYHAVEN, "%s_%s_2k.jpg" % (prefix, m)) for m in ("diff", "nor_dx", "arm")}
+        if not all(os.path.exists(f) for f in files.values()):
+            print("missing %s (%s): run Tools/textures/fetch.sh" % (name, what))
+            continue
+        colour = np.asarray(load_file(files["diff"], "RGB"), dtype=np.float32) / 255
+        arm = np.asarray(load_file(files["arm"], "RGB"), dtype=np.float32) / 255
+        colour *= (0.5 + 0.5 * arm[..., 0])[..., None]
+        rgba = np.dstack([colour, arm[..., 1]])
+        Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "T_%s_C.png" % name))
+        load_file(files["nor_dx"], "RGB").save(os.path.join(OUT, "T_%s_N.png" % name))
+        print("%-12s %-40s <- %s" % (name, what, prefix))
 
 
 def load(folder, part, mode):
@@ -66,6 +100,7 @@ def main():
         normal[..., 1] = 255 - normal[..., 1]
         Image.fromarray(normal, "RGB").save(os.path.join(OUT, "T_%s_N.png" % name))
         print("%-12s %-40s %s m  <- %s" % (name, what, metres, os.path.basename(folder)))
+    polyhaven()
 
 
 if __name__ == "__main__":

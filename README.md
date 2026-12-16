@@ -275,9 +275,20 @@ The hull and screw forces are in `SimCore/Hydro`:
 A planing hull also lifts her bow as she gets up (about 8 degrees at 20 kt,
 under 3 flat out).
 
-Buoyancy is a grid of vertical columns (`boats.json` pillars). Short waves push
+Buoyancy is a grid of columns standing up the hull (`boats.json` pillars). Each
+is a box with its own footprint, and the water surface cuts it exactly at any
+attitude (`Vessel::Submerged`), so the righting arm is right far over and
+upside down. Above the waterline the hull is often wider than the columns (a
+flared bow or stern): each station has a flare panel each side, from the
+columns' side out to the hull's (`boats.json` `flare`, `Vessel::Flare`), cut the
+same way. An open deck's columns end at the bulwark; water over it is
+`DeckWater`. Passing waves push each stretch of hull by the water's
+acceleration there (five points along her), the added mass with it. Deckhouses flood from 50 to 80 degrees of heel. Short waves push
 less the deeper the hull (each fades as exp(-k depth), taken per column at half
-its draft), so a loaded ship barely feels chop. A bottom coming down on the
+its draft), so a loaded ship barely feels chop. A planing bottom's lift grows
+with how fast it comes down onto the water (it meets it steeper than her
+running trim), which damps a go-fast's pitching and landings at speed; and a
+boat's engines stop once she lies on her beam ends. A bottom coming down on the
 water faster than 1.2 m/s is **slammed**: a jolt, and at the bow some way lost.
 The columns don't damp roll; that is `Hydro::RollDamping` alone, held to a share
 of critical so a boat swings a few times before settling (much more for the
@@ -307,6 +318,14 @@ against new, and fails if a long time step ends anywhere else than short ones.
   periods worked from her inertias.
 - **The steady heel in a hard turn**, beside the textbook figure for her GM and
   turn (tan heel = V^2 (KG - T/2) / (g R GM)).
+- **The rough run** (2.5 m and 1.5 m seas, 35 kt of wind; full ahead, hard
+  over each way, then full astern), and again at half power and half helm.
+
+- **Three sea-state scenarios** (`kSeaways` in `handling.cpp`): the container
+  ship slow ahead into an 8 m head sea as long as she is (parametric roll); the
+  go-fast at dead slow in a short steep sea 45 degrees off her stern, a helmsman
+  holding the course (broaching); the yacht stopped beam-on to a 3 m swell at
+  her roll period.
 - A **table of targets**: each number, its range and `ok`, `FAIL` (red in a
   terminal) or `KNOWN`. The ranges come from the IMO stability code and
   manoeuvring standards for the ships and typical values for the type; see the
@@ -314,8 +333,13 @@ against new, and fails if a long time step ends anywhere else than short ones.
   with the milestone that is to fix it, so it prints `KNOWN` and doesn't fail
   the run; one that starts passing says to take it off. Any other miss fails.
 
+The game's centre of gravity can differ from the browser's: `physics.tuned.KG`
+in `boats.json` (from `Tools/export/tuned.json`, which `boats.mjs` writes in)
+is the game's, `physics.KG` the browser's, which its forces and the checks
+against its recorded runs keep.
+
 Options: `--only <boat id>`; `--targets <file>`;
-`--telemetry <boat id> <turn|stop|zigzag|rough> <file.csv>` writes one
+`--telemetry <boat id> <turn|stop|zigzag|rough|param|broach|beam> <file.csv>` writes one
 scenario's telemetry (see below) and stops.
 
 Every `Vessel` keeps what each source of force did over its last step
@@ -371,7 +395,9 @@ where the surface folds over and where it breaks (`SimCore/FftSea`, `WaveSea`).
 The surface is made on a worker thread twenty times a second (about 11% of one
 core) and the **boats float on those very numbers**: the water material draws
 the same snapshots, blended in time, so a hull and the wave under it agree
-(`Tools/parity/fftsea.sh` checks it). The textures are uploaded in half floats.
+(`Tools/parity/fftsea.sh` checks it). The water's velocity is a centred
+difference at each snapshot, blended between, so the waves' push on a hull
+changes every tick rather than in a step twenty times a second. The textures are uploaded in half floats.
 
 **Shelter is fetch, not a smaller ocean** (`FftSpectrum::shelterCurve`). The
 shelter number at a spot stands for how much open water the wind has upwind of
@@ -591,8 +617,10 @@ median of a divided road, and either side a kerb, a verge and a sidewalk
 a 1.5-2 m concrete walk on the streets, wide walks and no grass on the main
 roads; South Beach and downtown/Brickell get 3 m paver walks; the Bahamas
 rough verges and few sidewalks; bridges a narrow walk and parapets; causeways
-rough verges and rock embankments down to the water. The sidewalks are cut
-back at a junction so the corners meet, and the markings fade out across it.
+rough verges and rock embankments down to the water. The verge and sidewalk
+stand 15 cm up a concrete kerb from the road, falling 5 cm to their outside
+edge, which is closed down to the ground like their ends. They are cut back at a
+junction so the corners meet, and the markings fade out across it.
 
 **Fitting them to the game's coast** (`SimCore/Roads`). The coastline is
 coarser than OSM's, so each point is checked against the land: a road a little
@@ -827,6 +855,339 @@ pillar buoys stand in.
 
     Tools/roads/.venv/bin/python -I Tools/navaids/models.py
     SHIPSIM_STEPS=navaids "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+### Marinas
+
+Nineteen real marinas round the coast (their places from OpenStreetMap), from
+Miami (Miami Outboard Club, Key Biscayne Yacht Club, Crandon, Grove Harbour)
+up to Riviera Beach, down the Keys to Flamingo, and across the Bahamas (Bimini,
+Berry Islands, New Providence, the Abacos), each with a small waterfront: a
+dock or float out over the water, a boat or two alongside, a building or two
+set back on the land and props along the edge (`Game/ShipMarinas`,
+`Content/Data/marinas.json`, 89 things). Each suits its place: a working
+harbour gets a warehouse, a container wall and crates; a resort a beach
+restaurant, umbrellas and deck chairs; a fishing camp a fisherman's house,
+barrels and crates. **No
+model is used more than three times in the whole world**, so it doesn't repeat
+(the layout asserts it and the game enforces it again). Plants keep clear of
+the buildings. `-ShipMarinas=0` leaves them out.
+
+The 33 models are free on Fab under Creative Commons Attribution (CC BY 4.0),
+credited in `Tools/marinas/assets.json` and below; they stay out of git. Two
+are left out (`"skip"` in `assets.json`): Rowboat Rescue is a whole scene
+(sea, shadows, light beams) round the boat, and the forklift RAWscan lies on
+its side on a patch of its scanned ground. To
+set them up, download each one from its Fab page (the `.glb` where there is
+one; the file each wants is in `assets.json`) and then:
+
+    python3 -I Tools/marinas/gather.py        # ~/Downloads -> $SHIPSIM_ASSETS/Fab/Marinas/<slug>, with CREDIT.txt
+    SHIPSIM_STEPS=marinas "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+    Tools/roads/.venv/bin/python -I Tools/marinas/layout.py
+
+The import step makes one mesh per model in `/Game/Marinas` (Nanite for the
+dense ones) and writes their sizes to `Saved/Marinas/bounds.json`;
+`layout.py` scales each to its real size (in `assets.json`; `"trim"` sizes a
+model without its stray far-off vertices, `"sink"` puts a scan's own patch of
+ground under the sand), finds a straight stretch of shore with open water near
+each marina (a sheltered one before an open sandy beach), and lays the kit out
+along it: the dock and boats from where the water starts (about 6.5 m off the
+coastline, 27.6 m off a sandy beach, as `SimCore/Surf` draws the shore), the
+buildings set back on the land, clear of each other and of the game's own
+buildings. Testing: `-ShipFrom=dx,dz` puts the chase camera that way from the
+boat and `-ShipLookAt=x,z` aims it at a spot (with `-ShipSeaFilm` for pictures
+of a marina from the water).
+
+Credits (all CC BY 4.0, from fab.com): Dock Pier by Pixol3d; Sea House by
+a9908244; Wooden deck A by Quad studio; Beach restaurant by Andres Mora;
+Warehouse Building by Hephaestus Studio; Hut by Arshadarif; Wooden House by
+Helindu.Art; Free Small Old House, Backyard Utility Shed and Simple Old Shed by
+Jimbogies; Old Fisherman's House and Rusty ship bar by Arhidrona; Coastal Fog
+Signal Building and Lighthouse Keepers Quarters Row by Abhijit Dengale; Wooden
+Garden Shed by KenVeel; Container scan No. 8 by 3Dystopia; Fishing Boat by
+Charlie catling; small boat by Jean Christophe Perret; Rowboat Rescue by
+nheitzman; Wooden Boat 1 JFG by JamyzGenius; Old Beach props by ThunderPWN;
+Pallet+Boxes+Forklift RAWscan by Spogna; Big Crate by Polytricity; Pile Of
+Crates Basic and Rope & Chain Fence by Rosbergen Designs; Wooden Barrel by From
+The Void; Rusty and Oil Stained Oil Barrel by Sunbox Games; Pallet wooden 02v1
+by Simple Assets Store; Rustic Wooden Picnic Table by TDR Store; Bench
+Baltimore US by Kirler3; Deck Chair by Malovsky Store; Umbrella Open by
+Muhammad Furqan Tahir; Marine Lamp - Tappi by Francesco Coldesina.
+
+### Landmarks
+
+Real Miami buildings, modelled one at a time to match photographs and survey
+drawings, stand in for the city's boxes on their own lots. The first is the
+Colony Hotel, 736 Ocean Drive (1935, Henry Hohauser): its OpenStreetMap
+footprint (11.9 m front, 37.8 m deep, 16.1 m to the top of the fin), the
+front measured off recent straight-on photographs of the restored hotel
+(white, sky blue and cobalt; the fin 1.1 m wide), the sides off the HABS
+elevation (FLA,13-MIAM,18-1).
+
+The second is the Carlyle, 1250 Ocean Drive (1941, Kiehnel & Elliott):
+- **Footprint:** OpenStreetMap way 380861944. A 21.0 m front block on Ocean
+  Drive, a light court in its south side, and a wider back block to 40.4 m along
+  13th Street.
+- **Front:** measured off a straight-on Commons photograph (2016), scaled from the
+  frontage; storeys come out at 3.15 m.
+- **What's on it:** three fluted pylons with half-round hoods, stepped tops and
+  flagpoles, pierced grilles, wrap-around corner windows under rounded eyebrows,
+  and the ring-motif porch railing.
+- **Night:** after a 2018 photograph. White floodlights at each pylon's foot, the
+  red-pink neon "The CARLYLE" on its teal strip, and a café under lavender
+  umbrellas.
+- **Estimates:** the ground floor's height and how far things stand out from the
+  front.
+
+Next door to the Colony stands the Beacon Hotel, 720 Ocean Drive (1936, Harry O. Nelson):
+- **Footprint:** OpenStreetMap way 380861901 (five storeys). Its outline also takes
+  in the low building to the north; the hotel's tower is the south 12.3 m, and
+  the neighbour stands beside it as a plain two-storey block.
+- **Front:** widths of the middle from the straight-on HABS photograph
+  (FLA,13-MIAM,12-1); the wings and heights from a 2023 Commons photograph. It is
+  18 m to the parapet.
+- **What's on it:** the recessed middle bay with its five-arched crown, chevron
+  capitals on the pylons, strips of circles and diamonds, speed lines under the
+  windows, half-round bowls on the wings, fountain panels, and "BEACON HOTEL" in
+  aluminium letters.
+- **Night:** after "Beacon Hotel at Night". White neon up the pilasters, blue on
+  the bay's edges and round the crown with a blue wash, cyan rims on the bowls,
+  the letters lit white. Under the canvas canopy, cobalt café umbrellas and a
+  string of bulbs along the porch.
+
+Downtown, across Biscayne Boulevard from Bayfront Park, rises the Waldorf
+Astoria Hotel & Residences, 300 Biscayne Boulevard (Sieger Suarez Architects
+with Carlos Ott; opening 2028). It is modelled finished, as the renders and its
+glazed lower cubes show. In December 2026 the top is still being clad.
+- **Site:** OpenStreetMap way 1459955388, the one-acre lot between NE 3rd Street
+  and the Holiday Inn (45 m on Biscayne, 90 m deep). The tower is square with
+  the street grid at the lot's north end, as the satellite view shows, while
+  Biscayne runs 10 degrees off north in front of it.
+- **Tower:** nine cubes of eleven storeys, 35.2 m each, to the 317 m roof
+  (Wikipedia, Dezeen, CTBUH). Each cube sits 1-3 m out of line with the one
+  below, and the top one 4.5 m. A recessed amenity storey separates the cubes,
+  with warm soffits under the overhangs. A column of recessed balconies with
+  glass rails runs down one corner of each cube. The WA monogram is near the
+  top of the east and west faces, and red aircraft lights mark the roof
+  corners.
+- **Glass:** a new curtain-wall material, `M_LandmarkCurtainGlass` (`Curtain`
+  in `kit.py`). It is dark blue coated glass between mullions, with a slab line
+  at each 3.2 m storey. By day it reflects the sky and the city below, worked
+  out in the shader from the view and the Fresnel term, since the game has no
+  reflections to borrow. Each pane is tipped a hair, so the reflection breaks
+  up pane by pane as on a real tower. At night rooms are lit by chance: about
+  a quarter of the residences and half of the amenity floors, brighter toward
+  each storey's ceiling, some warm, some cooler white. An alpha under 0.04
+  makes opaque coloured glass instead: the podium's pale blue-grey panels,
+  with teal ones in clusters, as in the 2026 photographs.
+- **Podium and street:** parking floors behind the coloured glass, a glazed
+  lobby, a bronze canopy on Biscayne with warm lights under it, a pool deck
+  with palms on the roof, and coconut palms along the sidewalk.
+- **Sources:** the Commons photographs "Waldorf astoria 1/2/3.jpg" (July to
+  October 2026) and "Waldorf Astoria Hotel and Residences Construction Downtown
+  Miami*.jpg", the Dezeen renders (13 May 2022), and satellite imagery.
+- **Estimates:** no drawings are public. The cube's plan, 33 x 33 m, comes from
+  the photographs (width against a cube's height) and the floor area. Each
+  cube's offset comes from the renders. The podium is 31 m high and 62 m
+  deep. The lobby, the canopy and the pool are placed, not surveyed, and so
+  are which corners carry the balconies and which faces the monogram.
+
+Two doors south of the Beacon stands the Celino, 640 Ocean Drive: Henry
+Hohauser's Park Central Hotel (1937), renamed in 2021:
+- **Footprint:** OpenStreetMap way 255394411 ("Park Central Hotel"). A 15.2 m
+  front on Ocean Drive and 36.4 m deep.
+- **Front:** widths measured off a recent straight-on photograph of the hotel
+  (wings, cobalt pylons and the middle as fractions of the frontage). Storeys
+  and details come from the Commons photographs "Park Central Hotel (Miami
+  Beach).jpg" and "Miami Beach - Park Central Hotel (2011).jpg". Seven storeys,
+  24 m to the wings' parapet.
+- **What's on it:** today's colours. White wings with a pair of windows a floor
+  between ledges. A lavender-grey middle with white chevron fins between cobalt
+  pylons, and an oval and flagpole on top. A cobalt band with three portholes
+  and "PARK CENTRAL HOTEL", and ribbon windows on the wings. "PARK CENTRAL"
+  runs down the south side. The terrace café has white umbrellas.
+- **Night:** after a recent night photograph. Blue floodlights up the pylons, a
+  blue oval, warm portholes and cyan-white letters, and magenta and cyan under
+  the ground floor.
+- **Estimates:** the ground floor's height, how far the middle and pylons stand
+  out, and the sides and back.
+
+`Tools/landmarks/<name>.py` builds each one from `kit.py` (boxes, extruded
+outlines, tubes), `letters.py` (channel letters with neon tubes inside
+each stroke) and `parts.py` (windows set in a wall, café umbrellas); `build.py` writes the glTF and `Content/Data/landmarks.json`
+(where it stands, its lot, its lights), and `--preview` draws it without the
+engine:
+
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py [--preview]
+    SHIPSIM_STEPS=landmarks "$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+The import makes `/Game/Landmarks/SM_<Name>` and eight materials, chosen by the
+mesh's slot names; each vertex's alpha tells the material more. Ground (parks,
+plazas) uses the game's own ground scans, picked by alpha: lawn, pavers,
+concrete slabs, coral flagstone (keystone grain in Voronoi stones with mortar
+joints), rough oolite, and mulch. Stucco is
+painted render (Poly Haven's White Stucco by Amal Kumar), stone the painted
+keystone's pitted grain (Rough Concrete by Dimitrios Savva) on upright faces
+and terrazzo (Terrazzo Tiles by Amal Kumar) on floors, all CC0, fetched by
+`Tools/textures/fetch.sh` and packed by `Tools/textures/ground.py`; the
+alpha stains them with the old concrete scan, more low down. Paint's
+alpha is its roughness. Glass shows a room behind each pane, chosen by the
+alpha: blinds, curtains or dark, lit warm at night. Neon is a tube
+(alpha 1) with a white-hot core or an LED strip (alpha 0.5). Curtain is a tower's curtain wall
+(see the Waldorf Astoria above).
+
+Canvas (awnings, umbrellas) is built with both its sides; the shadow map
+can't let sunlight through it, so the faces looking down glow a little with
+the daylight instead, and the tops a little. A landmark can also set out the game's own props
+(`"props"` in `landmarks.json`: a street prop from `props.json` by name, or
+any mesh, such as a palm): the Colony's café on the sidewalk has the bistro
+tables and chairs under four white umbrellas, potted palms by the steps and two
+coconut palms either side, and the city's own trees keep off its lot and the
+sidewalk in front.
+
+`Game/ShipLandmarks` places each one, gives its glass, neon and canvas their
+own material instances and turns them up with the dark (`Night`) and the day
+(`Daylight`). Its lights come
+on with them: violet-blue rect lights washing the walls from the LED strips,
+the signs' spill, the wall lamps by the door, the light under the canopy, the
+café's magenta strip along the canopy's edge, a violet or magenta lamp under
+each umbrella (the LED ring round its rim) and a green one in each planter,
+within 1.2 km of the camera and
+without shadows. The city's boxes, footprints (chart, plants) and the props'
+wall dressing give way to each lot. Testing: `-ShipLandmarks=0` hides them, and
+`Tools/landmarks/shots.sh` takes a picture from the game (`-ShipLookUp=<m>`
+aims the camera that high above `-ShipLookAt`):
+
+    Tools/landmarks/shots.sh colony-night -1418.4,-1625.3 0.66,0.75 1.25 21.5 -ShipLookUp=8
+    Tools/landmarks/shots.sh carlyle-night -1274.72,-2327.91 0.99,0.143 1.9 21.0 -ShipLookUp=7
+    Tools/landmarks/shots.sh beacon-night -1425.12,-1586.42 0.976,0.218 1.45 21.0 -ShipLookUp=8
+    Tools/landmarks/shots.sh celino-night -1444.88,-1503.56 0.975,0.222 2.0 21.0 -ShipLookUp=11
+    Tools/landmarks/shots.sh waldorf-night -7154.9,-1720.2 0.94,0.34 18 21.5 -ShipLookUp=160
+
+### Street, beach and dock props
+
+`Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time
+(worked out on other threads; within about 1.1 km, cleared past 1.5 km), from
+the real roads and coast:
+
+- Where OpenStreetMap has them (`Content/Data/street.bin`, from
+  `Tools/props/street.py`): the street lights, moved to the kerbside of the
+  nearest road with the arm out over it; the wooden power poles along the power
+  lines, each crossarm square to its line, strung pole to pole with three wires
+  from the crossarm ends and the top and a cable lower down, sagging between
+  (the engine's cylinder, stretched); the bus shelters, open side to the road
+  (where a stop isn't mapped with or without one, on the bigger roads with room
+  on the sidewalk). Within 3 km of the coast that is about 2,500 lights, 8,150
+  poles with 6,800 spans of wire, 3,700 signals and 3,700 stops.
+- Along the roads: street lights where the map has none near (main roads both
+  sides, staggered, the arm over the road; streets one side; motorways every
+  60 m), fire hydrants at the kerb, electrical cabinets, manholes in the lanes and
+  patches and cracks on the asphalt, weeds along the kerb and dry leaves. Nothing
+  goes on a slip road or in another road's surface. The sidewalks and verges
+  stand up a 15 cm concrete kerb from the road (`kKerb` in `SimCore/Roads.h`),
+  their outside edge and ends closed down to the ground.
+- At the junctions: a traffic signal on each approach where the map has signals,
+  ONE WAY at the end of a one-way street (along it, facing the cross street, the
+  arrow the way the traffic goes, as US signs stand), now and then a NO U-TURN.
+  Signals step back from the junction until they are off the other roads (a
+  divided road is two).
+- In town, on the sidewalks: bins, newspaper boxes, bike racks, bollards,
+  planters, and by the shop fronts cafe tables and menu boards; dumpsters out the
+  back; a neon OPEN sign or a vine on a few walls. Barriers across a street's end
+  at the water; a wheel stop at the head of each space in the parking lots.
+- On the town beaches: a lifeguard tower every 380 m with a flag, umbrellas and
+  loungers, towels and coolers, boards and floats nearer the water, a canoe
+  pulled up now and then, bins at the back, sand fence along the dune with gaps
+  for paths, dune grass, driftwood and wrack at the tide line, tropical plants
+  behind. (Quiet beaches out of town get a towel or two.)
+- At the marinas: mooring posts along the water's edge either side of the dock, a
+  swim ladder off the end of the dock and a life ring on it (`"deck"` in
+  `marinas.json`, from `Tools/marinas/layout.py`), lobster traps stacked up, an
+  old anchor and a bin.
+
+`-ShipProps=0` leaves them out. Testing: `-ShipPropsSurvey=x0,z0,x1,z1` logs how
+many of each there are over that area and where a few went; `-ShipNoHud`
+takes pictures without the panels.
+
+The 63 models are free on Fab under Creative Commons Attribution (CC BY 4.0),
+listed with their role and real size in `Tools/props/assets.json` and credited
+below; they stay out of git (`Content/Props/`). To set them up, download each
+from its Fab page (the file each wants is in `assets.json`), then:
+
+    python3 -I Tools/props/gather.py           # ~/Downloads -> $SHIPSIM_ASSETS/Fab/Props/<Category>/<slug>/source, with CREDIT.txt
+    Tools/roads/.venv/bin/python -I Tools/props/prepare.py   # packs split into one .glb per thing, foot on the origin (Saved/Props/pieces)
+    Tools/roads/.venv/bin/python -I Tools/props/street.py    # the mapped lights, poles, lines, signals and stops (needs Tools/roads/fetch.sh's maps)
+    SHIPSIM_STEPS=props "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+The props step skips models already in `/Game/Props`: `SHIPSIM_PROPS="Slug
+..."` brings those in again, `SHIPSIM_REIMPORT=1` all of them. It scales each to its
+real size (`"fit"`; `"shape"` stretches one, such as the wheel stop, to its real
+proportions), puts the plants' masked material on see-through (masked or blended)
+slots (Unreal's glTF import leaves those plain grey; `"own_material"` on every
+slot, the solid one on the opaque ones, for the surfboards, road signs and the
+mast-arm signal, which it draws black or white), its solid one on an .obj's
+(which it leaves untextured) and on an FBX whose picture didn't come with it
+(`"picture"`, the signal on a palette), caps textures at 1024,
+turns Nanite on for all of them and writes `Content/Data/props.json`. Over Miami
+Beach they cost the GPU about 1 ms a frame, over the streets inland strung with
+power lines 1-2 ms (`Tools/perf/bench.sh`, alternating runs with and without
+`-ShipProps=0`).
+
+Left out (`"skip"` in `assets.json`): the 66-prop street pack and the old cafe
+furniture (each one merged mesh), a drain grate, conduit, an electricity meter,
+a wooden post, a seaweed-covered block and a weathered asphalt slab (scans that
+did not fit anywhere yet), the cherry neon sign (its FBX gives Unreal no mesh)
+and a coil of rope (only a Blender file downloads). Not found free on Fab:
+parking pay stations, speed bumps, road reflectors, crosswalk buttons, bike-share
+docks, beach showers, dune walkovers, jet skis, kayak racks, volleyball nets,
+cleats, shore-power pedestals, fish-cleaning tables, coconuts and palm fronds,
+sargassum, sea grape and bougainvillea, oil stains and road paint. An old tyre
+stands in for the fenders (hung along the sides of the piers), and the green
+channel buoy is also recoloured red (`"recolour"`), a pair of each marking the
+way into each marina.
+
+`prepare.py` also takes an .obj: `"colour"` names its picture when it came
+without its .mtl, `"recolour"` makes copies in another hue, `"upright"` stands
+it up (y up from z up), and `"strip"` drops material keys from a .glb (dotted
+for nested ones). For a pole it measures the top crossarm (`"arm"` in
+`props.json`: the way it runs, its ends, its height), which the wires hang
+from.
+
+Credits (all CC BY 4.0, from fab.com): Traffic Light by Rozcraft; Traffic
+lights by DemuriaGT; Urban Bus Stop Shelter by AshenCut; Bus Station Bench by
+dimension Dazzle; Concrete Block Photogrammetry by Incg5764; Road Street Light
+by Ngooi Wong; Street Lamp by Krayton Gaming; Street Lamp by dimension Dazzle;
+Urban Street Light by Full Barrel Productions; Vintage Industrial Electrical
+Cabinet - Distressed Mint Green by Tejay21; Electric Box 2 LOWPOLY by
+sixonetwo; Electric Box Scan 3 LOWPOLY by sixonetwo; Manhole Cover by
+PuerNoctis; Manhole Cover - RealityScan by ChewyPixels; Fire Hydrant by
+Haytham918; LA Hydrant Scan 1 MEDPOLY by sixonetwo; Fire Hydrant by
+lightyeager3d; Wood Utility Poles by Eleanie; CC0 - Bicycle Stand 4 by plaggy;
+Newspaper Box With Mat by Andrei Ghenoiu; Bollard scan No. 1 by 3Dystopia;
+Bollard scan No. 3 by 3Dystopia; Traffic Barriers and Bollards Pack by Zarrar
+Abbas; Dumpster by Helindu.Art; Welcome Sign Restaurant by Volume Art Studios;
+Bistrot table and chair by Romain Ferre; Modern Rough Stone Planter - Free
+Minimalist Concrete Garden Pot Low Poly by Robs Worthwhile; Australian &
+American Road Signs Asset Pack by Joshua Grech; CC0 - Neon Sign Open by plaggy;
+Neon Lamp - Open Sign by Mint Chips 3D; rustic beach fence by Punttulanbro;
+Outdoor Trash Can by Full Barrel Productions; 32 Gallon Trash Can by Full
+Barrel Productions; Trashbin by papaya795; Free Galvanized Steel Garbage Trash
+Bin by 3DLAKOUR; Fullman Cooler by Full Barrel Productions; Towel laying flat
+on the ground by marc sawyer; Bath Towel on Ground by marc sawyer; Towels I by
+SKRUNDA; Towels pile by Axonite; Game Ready | Free Surfboards by Saritasa;
+Canoe by nheitzman; Beach chair by Yacob; Game Ready | Free Inflatable Rings by
+Saritasa; 5 Different Flag Assets by Incg5764; Greenland Dock Mooring Post by
+artfletch; CC0 - Anchor by plaggy; Swimming Pool Floaty - Tubes by Unreal
+Designer; Inflatable Buoy by Apprentice Raccoon; CC0 - Pool Ladder 3 by plaggy;
+Box Cage by Dom Baker; West India Quay Green Buoy by artfletch; Used tire /
+tyre by Susan King; Driftwood 流木 by DIGITALCA; Dry Leaves Ground Scan by
+commonspence; Tropical Plants Pack M02P by MozzarellaARC; Vines & Climbing
+Plants — 25 Game-Ready 3D Props (FBX + GLB) by Qavex Studio; Snail Vine - Free
+Download by Unreality3D; Grass Vegitation Mix by UJJWAL CHAUHAN; Game ready
+grass by Charlie catling; Cracked Pavement Decal by Kirler3; Decal - Ground
+Cracks - Game Ready by Polytricity; Patch in asfalt road - free by
+matousekfoto. The lifeguard tower is your own model (Buildings/Miami
+Beach/lifeguard-tower); the beach umbrella and deck chair are the marinas'
+(above).
 
 ### Sound
 
