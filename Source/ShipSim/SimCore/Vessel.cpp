@@ -38,16 +38,37 @@ static constexpr double kHouseFull = 80;
 const char* ForceParts::Name(int part)
 {
 	static const char* const names[Count] = {"weight", "buoyancy", "slam", "deckwater", "waves", "resistance",
-		"hull", "damping", "stabilisers", "wind", "thrust", "rudder", "other"};
+		"hull", "damping", "stabilisers", "wind", "thrust", "rudder", "other", "flood"};
 	return part >= 0 && part < Count ? names[part] : "?";
 }
 
 Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 {
+	Build(1);
+}
+
+void Vessel::SetLoad(double InLoad)
+{
+	const double x = pos.x, z = pos.z, hdg = Heading();
+	Build(InLoad);
+	Place(x, z, hdg);
+}
+
+void Vessel::Build(double InLoad)
+{
 	const BoatDef& d = *def;
 	const PhysicsDef& p = d.physics;
+	pillars.clear();
+	flares.clear();
+	flowPoints.clear();
+	contactPoints.clear();
+	pillarFlow.clear();
+	flowWas.clear();
+	flowVel.clear();
+	flowAcc.clear();
+	orbOk = false;
 
-	// Mass properties from the hull itself.
+	// Mass properties from the hull itself, at her design draught.
 	double vol = 0, mz = 0, area = 0;
 	for (const PillarDef& pl : d.pillars)
 	{
@@ -57,17 +78,58 @@ Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 		mz += pl.area * depth * pl.z;
 		area += pl.area;
 	}
-	mass = kRho * vol;
+	fullMass = kRho * vol;
 	const double lcb = mz / vol;
-	cg = Vec3(0, classicHydro ? p.classicKG : p.KG, lcb + p.trimAft);
+	fullCg = Vec3(0, classicHydro ? p.classicKG : p.KG, lcb + p.trimAft);
 
-	// Windage.
-	const double wl = d.T - cg.y;
-	const double above = std::max(d.profileTop - d.T, 0.5);
+	// How she is loaded (the browser's forces know only her design load).
+	load = classicHydro ? 1.0 : Clamp(InLoad, 0.0, 1.0);
+	if (load >= 1)
+	{
+		mass = fullMass;
+		cg = fullCg;
+		draft = d.T;
+	}
+	else
+	{
+		// Her lightship is what is left of her full-load weight and G without the cargo.
+		const LoadDef& ld = p.load;
+		const double cargoFull = ld.deadweight * fullMass, light = fullMass - cargoFull;
+		const Vec3 cargoAtFull(0, ld.cargoKG, fullCg.z + ld.cargoLCG);
+		const Vec3 lightG = (fullCg * fullMass - cargoAtFull * cargoFull) * (1 / light);
+		// Part-laden, the cargo's centre is lower (holds and tanks fill from the bottom).
+		const double cargo = cargoFull * load;
+		const Vec3 cargoG(0, ld.cargoFloor + load * (ld.cargoKG - ld.cargoFloor), cargoAtFull.z);
+		// With little cargo she takes ballast water to stay down and upright.
+		const double water = ld.ballast * fullMass * std::max(0.0, 1 - 2 * load);
+		const Vec3 waterG(0, ld.ballastKG, fullCg.z + ld.ballastLCG);
+		mass = light + cargo + water;
+		cg = (lightG * light + cargoG * cargo + waterG * water) * (1 / mass);
+		// Slack tanks part-way through: their free surfaces act as if G were higher.
+		cg.y += ld.slackFSM * (fullMass / mass) * 4 * load * (1 - load);
+		// Her draught, level: where the hull displaces her weight.
+		const double want = mass / kRho;
+		double lo = 0, hi = d.T * 1.5;
+		for (int it = 0; it < 40; it++)
+		{
+			const double t = (lo + hi) / 2;
+			double v = 0;
+			for (const PillarDef& pl : d.pillars)
+				if (!pl.house) v += pl.area * Clamp(t - pl.y, 0, pl.top - pl.y);
+			(v < want ? lo : hi) = t;
+		}
+		draft = (lo + hi) / 2;
+	}
+	fullness = Clamp(mass / (kRho * d.L * d.B * std::max(draft, 0.1)), 0.3, 0.9);
+	windCoef = WindCoefficients{p.windCdt, p.windCdl, p.windDelta};
+
+	// Windage: more of her stands out of the water the lighter she floats.
+	const double wl = draft - cg.y;
+	const double above = std::max(d.profileTop - draft, 0.5);
 	windSide = d.L * above * 0.5 * p.windSide;
 	windFront = d.B * above * 0.7 * p.windFront;
 	windCE = Vec3(0, wl + above * 0.35, ((d.profileMinZ + d.profileMaxZ) / 2 - cg.z) * 0.6 + p.windCEz);
-	for (double sf : {0.12, 0.31, 0.5, 0.69, 0.88}) flowPoints.emplace_back(0, wl - d.T * 0.5, -d.L / 2 + sf * d.L - cg.z);
+	for (double sf : {0.12, 0.31, 0.5, 0.69, 0.88}) flowPoints.emplace_back(0, wl - draft * 0.5, -d.L / 2 + sf * d.L - cg.z);
 
 	const double m = mass;
 	I = Vec3(m * std::pow(p.kPitch * d.L, 2), m * std::pow(p.kYaw * d.L, 2), m * std::pow(p.kRoll * d.B, 2));
@@ -140,7 +202,7 @@ Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 		out.water = 0;
 		out.vy = 0;
 		out.house = pl.house;
-		out.draft = std::max(d.T - pl.y, 0.1);
+		out.draft = std::max(draft - pl.y, 0.1);
 		out.push = out.pushVy = 0;
 		pillars.push_back(out);
 	}
@@ -196,11 +258,22 @@ Vessel::Vessel(const BoatDef& InDef, Sea& InSea) : def(&InDef), sea(&InSea)
 	cR = 0.017 * kRho * d.T * std::pow(d.L, 3) * p.yawDamping;
 	kR2 = (kRho * d.T * std::pow(d.L, 4)) / 64;
 	rudderArea = p.rudderArea;
-	hydro.Init(d, mass, cg, I, T0, vMax);
+	if (load >= 1) hydro.Init(d, mass, cg, I, T0, vMax);
+	else
+	{
+		// Calibrated at her design load, then fitted to this one.
+		const Vec3 Ifull(fullMass * std::pow(p.kPitch * d.L, 2), fullMass * std::pow(p.kYaw * d.L, 2), fullMass * std::pow(p.kRoll * d.B, 2));
+		hydro.Init(d, fullMass, fullCg, Ifull, T0, vMax);
+		hydro.Fit(d, mass, draft, cg, I, fullMass);
+	}
 
 	stabilisers.Init(*this);
-	systems.Init(*this);
+	// (her engines, fuel and the like are kept when she is loaded again)
+	if (systems.engines.empty()) systems.Init(*this);
+	else systems.Refit(*this);
 	shallow.Init(*this);
+	flooding.Init(*this, load);
+	drift.Reset();
 }
 
 namespace
@@ -343,7 +416,7 @@ double Vessel::HouseTight(const Quat& q)
 void Vessel::Place(double x, double z, double headingDeg)
 {
 	const double h = sea->SampleHeight(x, z);
-	pos = Vec3(x, h - def->T + cg.y, z);
+	pos = Vec3(x, h - draft + cg.y, z);
 	q = Quat::AxisAngle(Vec3(0, 1, 0), -Deg2Rad(headingDeg));
 	// Start out drifting with the current.
 	double cx = 0, cz = 0;
@@ -359,6 +432,8 @@ void Vessel::Place(double x, double z, double headingDeg)
 	while (!lines.empty()) lines.back()->Release();
 	fender = Berthing();
 	shallow.Reset();
+	flooding.Reset();
+	drift.Reset();
 	SampleWater(0);
 	wetFrac0 = WettedFraction();
 }
@@ -469,8 +544,10 @@ void Vessel::Step(double dt)
 
 	SampleWater(dt);
 	SampleFlow(dt);
+	if (!classicHydro) drift.Update(*this, *sea);
 	shallow.Update(*this, dt);
 	deckWater.Update(*this, dt);
+	flooding.Update(*this, dt);
 	stabilisers.Update(*this, dt);
 	// Winches on the lines (each line once: by the boat at its first end).
 	for (Line* ln : lines)
@@ -483,6 +560,19 @@ void Vessel::Step(double dt)
 	{
 		forces.force[i] = partSum.force[i] * (1.0 / n);
 		forces.moment[i] = partSum.moment[i] * (1.0 / n);
+	}
+
+	// Sunk: she settles under the surface and lies there (in deep water she
+	// would go on to the bottom, far out of sight).
+	if (flooding.sunk)
+	{
+		const double below = sea->SampleHeight(pos.x, pos.z) - 12 - pos.y;
+		if (below > 0)
+		{
+			vel = Vec3();
+			omega = Vec3();
+			pos.y += below;
+		}
 	}
 
 	const Vec3 rel = (vel - waterVel).Rotated(q.Inverse());
@@ -581,6 +671,10 @@ void Vessel::Substep(double h)
 	std::vector<double> segVol(flowPoints.size(), 0.0);
 	std::vector<Vec3> segB(flowPoints.size());
 	double slamAll = 0, slamBow = 0;
+	// The power her own heaving and pitching radiates as waves (W): the
+	// columns' damping on the hull's own vertical speed (the waves passing a
+	// hull that doesn't move are the reflection's part, WaveDrift's).
+	double radiated = 0;
 	// The columns don't damp the roll (hydro.RollDamping does that): through
 	// them it was damped many times over, and she never swung.
 	const Vec3 rollW = classicHydro ? Vec3() : Vec3(0, 0, omega.z).Rotated(q);
@@ -616,7 +710,10 @@ void Vessel::Substep(double h)
 		const double rising = vel.y + (omegaW.z * r.x - omegaW.x * r.z);
 		const double vy = rising - (rollW.z * r.x - rollW.x * r.z) - pl.pushVy;
 		const double damp = classicHydro ? pl.damp : pl.damp * hydro.heaveScale;
-		double fy = kRho * kGrav * pl.area * d - damp * vy * std::min(d / def->T, 1.0);
+		const double dampF = damp * vy * std::min(d / def->T, 1.0);
+		double fy = kRho * kGrav * pl.area * d - dampF;
+		const double own = rising - (rollW.z * r.x - rollW.x * r.z);
+		radiated += damp * std::min(d / def->T, 1.0) * own * own;
 		if (p.planing != 0 && u > 0)
 		{
 			double lift = 0.5 * kRho * pl.area * p.planing * u * u * std::min(d / 0.25, 1.0);
@@ -684,6 +781,16 @@ void Vessel::Substep(double h)
 		Tq.z += r.x * fy;
 	}
 	mark(ForceParts::DeckWater);
+	// Water in her compartments weighs her down where it lies.
+	if (flooding.volume > 0)
+	{
+		const double fy = -kRho * kGrav * flooding.volume;
+		const Vec3& r = flooding.centre;
+		F.y += fy;
+		Tq.x += -r.z * fy;
+		Tq.z += r.x * fy;
+	}
+	mark(ForceParts::Flood);
 	// Froude-Krylov: passing waves push the hull.
 	if (wetVol > 0)
 	{
@@ -760,6 +867,12 @@ void Vessel::Substep(double h)
 			FB.z += fz;
 			TB.y += flowPoints[i].z * fx - flowPoints[i].x * fz;
 		}
+		// The waves' steady drift, and the added resistance her pitching and
+		// heaving brings in a head sea (Environment.h).
+		FB.x += drift.force.x * wet;
+		FB.z += drift.force.z * wet;
+		TB.y += drift.yaw * wet;
+		FB.z += Clamp(drift.motionK * radiated, -0.05 * m * kGrav, 0.05 * m * kGrav);
 		mark(ForceParts::Waves);
 	}
 	mark(ForceParts::Damping);
@@ -770,13 +883,17 @@ void Vessel::Substep(double h)
 	const double wa = Deg2Rad(sea->windFrom);
 	const double U = sea->windSpeed * gust;
 	windRel = Vec3(-U * std::sin(wa) - vel.x, 0, U * std::cos(wa) - vel.z).Rotated(qInv);
-	const double fwx = 0.5 * kRhoAir * 0.9 * windSide * windRel.x * std::fabs(windRel.x);
-	const double fwz = 0.5 * kRhoAir * 0.7 * windFront * windRel.z * std::fabs(windRel.z);
-	FB.x += fwx;
-	FB.z += fwz;
-	TB.y += windCE.z * fwx;
-	TB.z += -windCE.y * fwx;
-	TB.x += windCE.y * fwz;
+	if (classicHydro)
+	{
+		const double fwx = 0.5 * kRhoAir * 0.9 * windSide * windRel.x * std::fabs(windRel.x);
+		const double fwz = 0.5 * kRhoAir * 0.7 * windFront * windRel.z * std::fabs(windRel.z);
+		FB.x += fwx;
+		FB.z += fwz;
+		TB.y += windCE.z * fwx;
+		TB.z += -windCE.y * fwx;
+		TB.x += windCE.y * fwz;
+	}
+	else WindLoad(*this, windCoef, windRel, FB, TB);
 	mark(ForceParts::Wind);
 
 	// Propulsion.
@@ -787,7 +904,7 @@ void Vessel::Substep(double h)
 		// or a capsized boat drove on upside down)
 		const double thrust = classicHydro
 			? (lvl >= 0 ? lvl * T0 * (1 - 0.5 * std::max(u, 0.0) / vMax) : lvl * T0 * 0.6) * systems.Power()
-			: hydro.Thrust(lvl, u) * systems.Power() * SmoothStep(Vec3(0, 1, 0).Rotated(q).y, 0, kEnginesStop);
+			: hydro.Thrust(lvl, u) * systems.Power() * SmoothStep(Vec3(0, 1, 0).Rotated(q).y, 0, kEnginesStop) * flooding.engines;
 		// Twin screws with one engine stopped push off the centreline.
 		TB.y += systems.ThrustX() * thrust;
 		if (p.vectorSteering)
@@ -851,9 +968,11 @@ void Vessel::Substep(double h)
 	// Semi-implicit Euler, with added mass per body axis.
 	Vec3 Fb = F.Rotated(qInv);
 	const Vec3 added = classicHydro ? Vec3(m * 0.6, 0, m * 0.08) : hydro.addedMass;
-	Fb.x /= m + added.x;
-	Fb.y /= m + added.y;
-	Fb.z /= m + added.z;
+	// (floodwater moves with her: it is weight she carries)
+	const double mw = m + kRho * flooding.volume;
+	Fb.x /= mw + added.x;
+	Fb.y /= mw + added.y;
+	Fb.z /= mw + added.z;
 	vel += Fb.Rotated(q) * h;
 	pos += vel * h;
 

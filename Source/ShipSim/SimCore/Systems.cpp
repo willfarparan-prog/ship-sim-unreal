@@ -26,10 +26,15 @@ void Systems::Init(const Vessel& v)
 		engines.push_back(e);
 	}
 	fuel = cfg->fuelLitres;
+	Refit(v);
+}
+
+void Systems::Refit(const Vessel& v)
+{
 	if (cfg->hasThruster)
 	{
 		thrusterZ = -v.def->L / 2 + cfg->thrusterAt * v.def->L - v.cg.z;
-		thrusterY = v.def->T * 0.4 - v.cg.y;
+		thrusterY = v.draft * 0.4 - v.cg.y;
 	}
 	bow = Vec3(0, v.def->deckBow - 0.5, -v.def->L / 2 + 0.03 * v.def->L) - v.cg;
 }
@@ -244,7 +249,7 @@ void Systems::Update(Vessel& v, double dt, const Waypoint* waypoint)
 	hasLastHdg = true;
 
 	depth = v.shallow.depth;
-	underKeel = depth - v.def->T - v.shallow.squat;
+	underKeel = depth - v.draft - v.shallow.squat;
 
 	// Autopilot.
 	if (ap.mode == ApMode::Nav)

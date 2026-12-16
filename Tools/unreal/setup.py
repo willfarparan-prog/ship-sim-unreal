@@ -3,7 +3,7 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, marinas, props, rocks, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, marinas, props, rocks, rockmats, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
@@ -21,7 +21,8 @@ in /Game/Marinas, SHIPSIM_MARINAS="Slug ..." for only some; props brings in the
 street, beach and dock props made ready by Tools/props/prepare.py, in
 /Game/Props, and writes Content/Data/props.json, SHIPSIM_PROPS="Slug ..." to
 bring only some in again; rocks the same for the limestone, riprap and concrete
-armour of Tools/rocks, in /Game/Rocks, writing Content/Data/rocks.json).
+armour of Tools/rocks, in /Game/Rocks, writing Content/Data/rocks.json; rockmats
+only puts their models on the tintable rock material again).
 """
 import json
 import os
@@ -2321,6 +2322,127 @@ def import_rocks():
     import_table(os.path.join(PROJECT, "Tools", "rocks", "assets.json"),
                  os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Fab", "Rocks"),
                  "/Game/Rocks", "rocks.json", "SHIPSIM_ROCKS", ROCK_CULL)
+    rock_materials()
+
+
+def rock_material():
+    """The rocks' master: the scan's colour times Tint (the game turns a limestone shore's
+    rock paler and the rock under the water olive with algae; the scans' own materials
+    have nothing to set), its normal map, roughness from a mask's channel."""
+    material = new_material("M_RockScan")
+    material.set_editor_property("used_with_instanced_static_meshes", True)
+    material.set_editor_property("used_with_nanite", True)
+    white = library.load_asset("/Engine/EngineResources/WhiteSquareTexture")
+    mask = linear_white()
+    flat = unreal.load_asset("/Engine/EngineMaterials/DefaultNormal")
+    base = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -900, -200, parameter_name="Base", texture=white,
+                sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    normal = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -900, 100, parameter_name="Normal", texture=flat,
+                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    rough = node(material, unreal.MaterialExpressionTextureSampleParameter2D, -900, 400, parameter_name="Rough", texture=mask,
+                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    tint = node(material, unreal.MaterialExpressionVectorParameter, -900, -400, parameter_name="Tint",
+                default_value=unreal.LinearColor(1, 1, 1, 1))
+    # (RoughChannel: which channel of Rough is the roughness, RoughBias added: no map, 0.85.)
+    channel = node(material, unreal.MaterialExpressionVectorParameter, -900, 650, parameter_name="RoughChannel",
+                   default_value=unreal.LinearColor(0, 0, 0, 0))
+    bias = node(material, unreal.MaterialExpressionScalarParameter, -900, 800, parameter_name="RoughBias", default_value=0.85)
+    f1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    shade = custom(material, -450, 0, "Rock",
+                   "Rough = saturate(dot(R.rgb, RC.rgb) + RB);\n"
+                   "return saturate(B.rgb * T.rgb);",
+                   [("B", base), ("R", rough), ("T", tint), ("RC", channel), ("RB", bias)], f3, [("Rough", f1)])
+    mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(shade, "Rough", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(normal, "RGB", unreal.MaterialProperty.MP_NORMAL)
+    mel.recompile_material(material)
+    library.save_asset("/Game/Materials/M_RockScan")
+
+
+def rock_source_material(folder, slot):
+    """The material a rock model's slot came in with (once on M_RockScan, found again
+    by the slot's name in the model's folder)."""
+    current = slot.material_interface
+    if current and current.get_base_material() and current.get_base_material().get_name() != "M_RockScan":
+        return current
+    if library.does_asset_exist(folder + "/MI_Picture"):  # (own_picture's: the model came without its picture)
+        return library.load_asset(folder + "/MI_Picture")
+    for name in (str(slot.get_editor_property("material_slot_name")), str(slot.get_editor_property("imported_material_slot_name"))):
+        if name and name != "None" and library.does_asset_exist(folder + "/" + name):
+            found = library.load_asset(folder + "/" + name)
+            if isinstance(found, unreal.MaterialInterface):
+                return found
+    return None
+
+
+def rock_textures(material):
+    """The project's textures a material uses (by the asset registry's references)."""
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    options = unreal.AssetRegistryDependencyOptions(include_soft_package_references=False, include_hard_package_references=True,
+                                                     include_searchable_names=False, include_soft_management_references=False,
+                                                     include_hard_management_references=False)
+    out = []
+    for package in registry.get_dependencies(material.get_outermost().get_name(), options) or []:
+        package = str(package)
+        if not package.startswith("/Game/"):
+            continue
+        for asset in registry.get_assets_by_package_name(package):
+            if str(asset.asset_class_path.asset_name) == "Texture2D":
+                out.append(asset.get_asset())
+    return out
+
+
+def rock_materials():
+    """Every rock model's slots on M_RockScan, with the textures its own material used:
+    the colour (sRGB), the normal map, and a mask for the roughness (glTF's
+    metallic-roughness map: roughness in green). Run alone as the "rockmats" step."""
+    rock_material()
+    kinds = json.load(open(os.path.join(PROJECT, "Content", "Data", "rocks.json")))["kinds"]
+    done = 0
+    for kind in kinds:
+        path = kind["mesh"].split(".")[0]
+        mesh = library.load_asset(path)
+        if not mesh:
+            continue
+        folder = path.rsplit("/", 1)[0]
+        changed = False
+        for i, slot in enumerate(mesh.get_editor_property("static_materials")):
+            material = rock_source_material(folder, slot)
+            if not material:
+                log("rock material %s slot %d: none found" % (path, i))
+                continue
+            base = normal = rough = None
+            for texture in rock_textures(material):
+                settings = texture.get_editor_property("compression_settings")
+                if settings == unreal.TextureCompressionSettings.TC_NORMALMAP:
+                    normal = normal or texture
+                elif texture.get_editor_property("srgb"):
+                    base = base or texture
+                else:
+                    rough = rough or texture
+            name = "MI_Rock_%d" % i
+            if library.does_asset_exist(folder + "/" + name):
+                library.delete_asset(folder + "/" + name)
+            mi = assets.create_asset(name, folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+            mel.set_material_instance_parent(mi, library.load_asset("/Game/Materials/M_RockScan"))
+            if base:
+                mel.set_material_instance_texture_parameter_value(mi, "Base", base)
+            if normal:
+                mel.set_material_instance_texture_parameter_value(mi, "Normal", normal)
+            if rough:
+                mel.set_material_instance_texture_parameter_value(mi, "Rough", rough)
+                mel.set_material_instance_vector_parameter_value(mi, "RoughChannel", unreal.LinearColor(0, 1, 0, 0))
+                mel.set_material_instance_scalar_parameter_value(mi, "RoughBias", 0.0)
+            library.save_asset(folder + "/" + name)
+            mesh.set_material(i, mi)
+            changed = True
+            log("rock material %s slot %d: colour %s, normal %s, roughness %s" % (
+                path, i, base.get_name() if base else "-", normal.get_name() if normal else "-", rough.get_name() if rough else "-"))
+        if changed:
+            library.save_asset(path)
+            done += 1
+    log("rock materials: %d models on M_RockScan" % done)
 
 
 # --- The level ---------------------------------------------------------------
@@ -2438,6 +2560,8 @@ if "props" in STEPS:
     import_props()
 if "rocks" in STEPS:
     import_rocks()
+if "rockmats" in STEPS and "rocks" not in STEPS:
+    rock_materials()
 if "landmarks" in STEPS:
     import_landmarks()
 if "walker" in STEPS:

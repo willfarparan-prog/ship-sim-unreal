@@ -473,6 +473,18 @@ void UShipMenu::DrawWeather(AShipGameMode& Game, float X, float Y, float W)
 			Game.WeatherPrefs.StartHour = Starts[I];
 			Game.WeatherPrefs.Save();
 		});
+	// How your boat is loaded: cargo, fuel and stores (ballast water with none).
+	// Her draught, G, windage and how she rolls follow.
+	const ss::Vessel& Own = Session.Current();
+	static const double Loads[] = {1, 0.5, 0};
+	int32 Loaded = -1;
+	for (int32 I = 0; I < 3; I++)
+		if (FMath::IsNearlyEqual(Loads[I], Own.load)) Loaded = I;
+	Y = Row(X, Y, W, TEXT("Loading"), FString::Printf(TEXT("Draught %.1f m, %.0f t. She is loaded where she lies, and stops"), Own.draft, Own.mass / 1000),
+		{TEXT("Full"), TEXT("Half"), TEXT("Ballast")}, Loaded,
+		[&Game](int32 I) {
+			if (!Game.Session.SetLoad(Loads[I])) Game.Say(TEXT("Not during a job"));
+		});
 
 	// The stories.
 	Y += 16 * S;

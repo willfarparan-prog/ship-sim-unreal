@@ -449,8 +449,18 @@ void AShipHUD::Instruments(AShipGameMode& Game)
 		Row(TEXT("Anchor"), Anchor, Sys.anchor.state == ss::AnchorState::Up ? kDim : kAmber);
 		Rule();
 
-		const bool bShallow = Sys.underKeel < V.def->T * 0.3 + 0.5;
+		const bool bShallow = Sys.underKeel < V.draft * 0.3 + 0.5;
 		Row(TEXT("Under keel"), FString::Printf(TEXT("%.1f m   depth %.1f"), Sys.underKeel, Sys.depth), bShallow ? kRed : kInk);
+		Row(TEXT("Draught"), FString::Printf(TEXT("%.1f m   %s"), V.draft, V.load >= 1 ? TEXT("full load") : V.load <= 0 ? TEXT("in ballast") : TEXT("part laden")));
+		const ss::Flooding& Flood = V.flooding;
+		if (Flood.sunk) Row(TEXT("Flooding"), TEXT("SUNK   R to raise her"), kRed);
+		else if (Flood.Holed() || Flood.volume > 1)
+		{
+			// Tonnes in, and how fast it is coming in less what the pumps take (per minute).
+			const double Net = (Flood.inflow - Flood.pumping) * 60 * ss::kRho / 1000;
+			Row(TEXT("Flooding"), FString::Printf(TEXT("%.0f t  %+.0f t/min%s"), Flood.Tonnes(), Net, Flood.engines < 0.5 ? TEXT("  ENGINE ROOM") : TEXT("")),
+				Net > 0 || Flood.engines < 0.5 ? kRed : kAmber);
+		}
 		double CX = 0, CZ = 0;
 		World.CurrentAt(V.pos.x, V.pos.z, CX, CZ);
 		const double Drift = std::hypot(CX, CZ);

@@ -298,6 +298,23 @@ double WaveSea::DepthAt(double x, double z)
 	return world ? world->ChartedDepth(x, z, &basins) : 1000;
 }
 
+void WaveSea::Trains(double x, double z, std::vector<WaveTrain>& out)
+{
+	(void)x;
+	(void)z;
+	out.clear();
+	const std::shared_ptr<const FftSpectrum> sp = Spectrum();
+	if (!sp) return;
+	// The spectrum's height is the wind sea and the swell together. A
+	// sheltered spot has a younger wind sea (shorter, from the fetch laws: the
+	// peak period goes as fetch^0.33, and shelter is sqrt(fetch)) and less swell.
+	const double swell = swellHeight * sp->ShelterScale(0, shelter);
+	const double wind = std::sqrt(std::max(sp->sigHeight * sp->sigHeight - swellHeight * swellHeight, 0.0)) * sp->ShelterScale(1, shelter);
+	const double period = sp->peakPeriod * Clamp(std::pow(Clamp(shelter, 0.0, 1.0), 0.66), 0.3, 1.0);
+	if (wind > 0.01) out.push_back({wind * wind / 8, period, Wrap360(windFrom + 180)});
+	if (swell > 0.01) out.push_back({swell * swell / 8, swellPeriod, Wrap360(swellFrom + 180)});
+}
+
 double WaveSea::ShelterAt(double x, double z) const
 {
 	if (!world) return 1;

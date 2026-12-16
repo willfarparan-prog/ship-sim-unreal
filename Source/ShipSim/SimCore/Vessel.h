@@ -5,7 +5,9 @@
 
 #include "BoatDef.h"
 #include "DeckWater.h"
+#include "Environment.h"
 #include "Fenders.h"
+#include "Flooding.h"
 #include "Hydro.h"
 #include "Sea.h"
 #include "Shallow.h"
@@ -47,6 +49,7 @@ struct ForceParts
 		Thrust,       // the screws or drives, prop walk
 		Rudder,       // lift and drag, and a single screw's prop walk
 		Other,        // bow thruster, anchor, lines, fenders, the bottom
+		Flood,        // water in her compartments (Flooding)
 		Count
 	};
 	Vec3 force[Count], moment[Count];
@@ -94,8 +97,11 @@ public:
 	const BoatDef* def;
 	Sea* sea;
 
-	// From the hull.
+	// From the hull, as she is loaded.
 	double mass = 0;
+	/** How full of cargo she is (0 in ballast, 1 her design load), her mean
+	 *  draught there (m), her block coefficient and her full-load displacement (kg). */
+	double load = 1, draft = 0, fullness = 0.6, fullMass = 0;
 	Vec3 cg, windCE, I;
 	double windSide = 0, windFront = 0, totalArea = 0, radius = 0;
 	std::vector<Vec3> flowPoints, contactPoints;
@@ -117,6 +123,12 @@ public:
 	Vec3 waterVel, current, waterAcc, windRel;
 
 	DeckWater deckWater;
+	/** Blendermann's wind coefficients for her (the game's forces). */
+	WindCoefficients windCoef;
+	/** The waves' steady drift and added resistance (the game's forces). */
+	WaveDrift drift;
+	/** Her compartments, any holes, and the water in them (the game's forces). */
+	Flooding flooding;
 	Stabilisers stabilisers;
 	Systems systems;
 	Shallow shallow;
@@ -130,6 +142,13 @@ public:
 	Vessel(const BoatDef& InDef, Sea& InSea);
 
 	void Place(double x, double z, double headingDeg);
+	/**
+	 * Load her (0 in ballast .. 1 full, her design condition): her weight, G,
+	 * draught, windage and inertia change, and she is put back afloat where
+	 * she is at her new draught (as Place: lines let go). The browser's forces
+	 * (classicHydro) know only her design load.
+	 */
+	void SetLoad(double load);
 	/** Right the boat where it is. */
 	void Reset();
 	/** Advance by dt seconds; any length, taken as ticks of kTick or less. */
@@ -152,7 +171,11 @@ private:
 	std::vector<int> pillarFlow;
 	/** The force parts summed over this step's substeps so far. */
 	ForceParts partSum;
+	/** Her mass and G at full load, which the others are worked from. */
+	Vec3 fullCg;
 
+	/** The hull's columns, flare, mass and everything worked from them, at a load. */
+	void Build(double load);
 	void Step(double dt);
 	void SampleWater(double dt);
 	void SampleFlow(double dt);

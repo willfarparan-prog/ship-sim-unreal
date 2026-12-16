@@ -121,12 +121,15 @@ double StabilityReport::GZAt(double heelDeg) const
 	return s * curve.back().GZ;
 }
 
-StabilityReport MeasureStability(const BoatDef& boat)
+StabilityReport MeasureStability(const BoatDef& boat, double load)
 {
 	TestSea sea;
-	const Vessel v(boat, sea);
+	Vessel loaded(boat, sea);
+	if (load < 1) loaded.SetLoad(load);
+	const Vessel& v = loaded;
 	StabilityReport out;
 	out.tonnes = v.mass / 1000;
+	out.draft = v.draft;
 	out.KG = v.cg.y;
 
 	// From the hull's shape at her design draught, as Hydro::Init.
@@ -135,7 +138,7 @@ StabilityReport MeasureStability(const BoatDef& boat)
 	for (size_t i = 0; i < boat.pillars.size(); i++)
 	{
 		const PillarDef& pl = boat.pillars[i];
-		const double deep = boat.T - pl.y;
+		const double deep = v.draft - pl.y;
 		if (pl.house || deep <= 0) continue;
 		const double own = Vessel::classicHydro ? 0 : v.pillars[i].dx * v.pillars[i].dx / 12;
 		under += pl.area * deep;
@@ -150,7 +153,7 @@ StabilityReport MeasureStability(const BoatDef& boat)
 	{
 		const PillarDef& pl = boat.pillars[i];
 		const double own = Vessel::classicHydro ? 0 : v.pillars[i].dz * v.pillars[i].dz / 12;
-		if (!pl.house && boat.T - pl.y > 0) longPlane += pl.area * ((pl.z - lcf) * (pl.z - lcf) + own);
+		if (!pl.house && v.draft - pl.y > 0) longPlane += pl.area * ((pl.z - lcf) * (pl.z - lcf) + own);
 	}
 	if (under > 0)
 	{
@@ -163,7 +166,7 @@ StabilityReport MeasureStability(const BoatDef& boat)
 	// The curve: at each heel, float her and take the moment that rights her.
 	const double weight = v.mass * kGrav;
 	// Upright first, from her design draught.
-	double y = v.cg.y - boat.T, trim = 0;
+	double y = v.cg.y - v.draft, trim = 0;
 	Float(v, 0, y, trim);
 	const double y0 = y;
 	for (int deg = 0; deg <= 180; deg++)

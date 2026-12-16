@@ -3,7 +3,8 @@
 //   Content/Data/bathy.bin    sea-bed depth then murk, float32 grids
 //   Content/Data/land.bin     island meshes and buildings, ready to draw
 // with the real shore of downtown, Brickell and the Miami River spliced into the
-// browser's coastline, and the river's dredged channel (Tools/coast/build.py).
+// browser's coastline, and the river's dredged channel (Tools/coast/build.py), and
+// the real shore round Government Cut (Tools/coast/government_cut.py).
 // The browser game itself keeps its coarse coast. After a change to the coast,
 // rerun Tools/rocks/build.py (rocks.bin names coast edges by number) and
 // Tools/navaids/build.py (its marks must lie in the water).
@@ -54,6 +55,32 @@ for (const isl of MIAMI.islands) {
 }
 console.log(`coast: ${n0} points of the mainland replaced by ${MIAMI.mainland.shore.length} (Tools/coast); ` +
   `${MIAMI.reshape.length} island(s) reshaped, ${MIAMI.islands.length} added`);
+
+// The real shore round Government Cut (Tools/coast/government_cut.py, from
+// OpenStreetMap): Miami Beach from the MacArthur Causeway round South Pointe and up
+// the ocean beach to Mid-Beach, and Fisher Island, PortMiami and the Coast Guard
+// base's island whole (the last in place of the browser's made-up south jetty, so
+// every island keeps its number), and Terminal Island added after all the others.
+// After Tools/coast's own splice.
+const CUT = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'coast', 'government-cut.json'), 'utf8'));
+{
+  const beach = COAST.find((p) => p.region === 'florida' && vertexAt(p.pts, CUT.mainland.from) >= 0 && vertexAt(p.pts, CUT.mainland.to) >= 0);
+  const n = replaceBetween(beach, CUT.mainland);
+  for (const r of CUT.replace) {
+    const poly = COAST.find((p) => p.name === r.name);
+    if (!poly) throw new Error(`coast splice: no island ${r.name} in the coastline (has the browser rebuilt it?)`);
+    if (poly.cut.length) throw new Error(`coast splice: ${r.name} runs off the map`);
+    poly.pts = r.pts.flat();
+    poly.area = Math.round(Math.abs(shoelace(poly.pts)) / 2);
+    if (r.rename) poly.name = r.rename;
+  }
+  for (const isl of CUT.islands) {
+    const pts = isl.pts.flat();
+    COAST.push({ name: isl.name, region: 'florida', area: Math.round(Math.abs(shoelace(pts)) / 2), cut: [], pts });
+  }
+  console.log(`coast: ${n} points of Miami Beach replaced by ${CUT.mainland.shore.length}; ` +
+    `${CUT.replace.map((r) => r.rename ?? r.name).join(', ')} redrawn, ${CUT.islands.map((r) => r.name).join(', ')} added (Tools/coast/government_cut.py)`);
+}
 
 function vertexAt(pts, [x, z]) {
   for (let i = 0; i < pts.length; i += 2) if (Math.abs(pts[i] - x) < 1 && Math.abs(pts[i + 1] - z) < 1) return i / 2;

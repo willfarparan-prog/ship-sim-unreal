@@ -229,6 +229,7 @@ TArray<AShipPlants::FPlant> AShipPlants::FPlace::Make(int32 TX, int32 TZ) const
 			if (D < From + 40 && Wt < 0.3) Dense = FMath::Max(Dense, 0.8);
 			if (D >= 300) Dense *= 0.5;
 			if (Built(X, Z, 5)) continue;
+			if (ShipLandmarks::Covers(X, Z, 1, 1)) continue;  // a real place modelled (Tools/landmarks) brings its own
 			if (City(X, Z, 40)) Dense *= 0.3;
 			if (Pick > Dense * 0.55) continue;
 			const double What = Next(H);

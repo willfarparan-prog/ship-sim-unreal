@@ -57,6 +57,25 @@ BoatDef BoatDef::FromJson(const Json& j)
 	f.finZero = fn["zeroSpeed"].Num(0);
 	f.finDamping = fn["damping"].Num(0.3);
 	f.finHold = fn["hold"].Num(0);
+	// The game's own figures: under physics.tuned (Tools/export/tuned.json) for
+	// the browser's boats, or in physics for the extra ones.
+	const Json& tl = p["tuned"]["load"].IsNull() ? p["load"] : p["tuned"]["load"];
+	LoadDef& ld = f.load;
+	ld.deadweight = Clamp(tl["deadweight"].Num(ld.deadweight), 0.0, 0.95);
+	ld.cargoKG = tl["cargoKG"].Num(f.KG);
+	ld.cargoFloor = tl["cargoFloor"].Num(0);
+	ld.cargoLCG = tl["cargoLCG"].Num(0);
+	ld.ballast = tl["ballast"].Num(0);
+	ld.ballastKG = tl["ballastKG"].Num(1);
+	ld.ballastLCG = tl["ballastLCG"].Num(ld.cargoLCG);
+	ld.slackFSM = tl["slackFSM"].Num(0);
+	ld.permeability = tl["permeability"].Num(0.85);
+	ld.permeabilityLoaded = tl["permeabilityLoaded"].Num(ld.permeability);
+	ld.pumps = tl["pumps"].Num(0);
+	const Json& tw = p["tuned"]["wind"].IsNull() ? p["wind"] : p["tuned"]["wind"];
+	f.windCdt = tw["cdt"].Num(0.9);
+	f.windCdl = tw["cdl"].Num(0.7);
+	f.windDelta = tw["delta"].Num(0.6);
 
 	d.profileTop = j["profile"]["top"].Num();
 	d.profileMinZ = j["profile"]["minZ"].Num();

@@ -11,7 +11,7 @@
 // Build and run with Tools/parity/handling.sh [options]:
 //   --only <boat id>           one boat
 //   --targets <file>           other targets
-//   --telemetry <boat id> <turn|stop|rough|zigzag|param|broach|beam> <file.csv>
+//   --telemetry <boat id> <turn|stop|rough|zigzag|param|broach|beam|lie|lieballast|headsea|flood|flood2> <file.csv>
 //                              write one scenario's telemetry and stop
 #include "BoatDef.h"
 #include "Sea.h"
@@ -68,11 +68,12 @@ void Run(Vessel& v, TestSea& sea, double seconds, double dt = kTick)
 	}
 }
 
-double Settle(const BoatDef& boat, double lever)
+double Settle(const BoatDef& boat, double lever, double load = 1)
 {
 	TestSea sea;
 	Vessel v(boat, sea);
 	v.Place(0, 0, 0);
+	if (load < 1) v.SetLoad(load);
 	v.throttleCmd = lever;
 	Run(v, sea, boat.L > 100 ? 2400 : 600);
 	return v.speed / kKnot;
@@ -279,6 +280,105 @@ SeawayEnd RunSeaway(const BoatDef& boat, const Seaway& s, std::ofstream* tape = 
 	return out;
 }
 
+// Lying stopped, engines off, in a steady wind on her starboard beam and no
+// sea: how fast she drifts once she has settled to it (knots, over the last
+// third), and how she comes to lie (the wind's angle off her bow, degrees).
+struct Lie { double driftKn = 0, windOffBow = 0; };
+Lie LieStopped(const BoatDef& boat, double load = 1, std::ofstream* tape = nullptr)
+{
+	TestSea sea;
+	sea.windSpeed = 30 * kKnot;
+	sea.windFrom = 90;
+	Vessel v(boat, sea);
+	v.Place(0, 0, 0);
+	if (load < 1) v.SetLoad(load);
+	const double seconds = boat.L > 100 ? 900 : 300;
+	const int n = static_cast<int>(JsRound(seconds / kTick));
+	Vec3 from;
+	for (int i = 0; i < n; i++)
+	{
+		sea.time = (i + 1) * kTick;
+		v.Tick(kTick);
+		if (tape) *tape << TelemetryRow(v, sea.time);
+		if (i == 2 * n / 3) from = v.pos;
+	}
+	Lie out;
+	out.driftKn = std::hypot(v.pos.x - from.x, v.pos.z - from.z) / (seconds / 3) / kKnot;
+	out.windOffBow = std::fabs(Wrap180(sea.windFrom - v.Heading()));
+	return out;
+}
+
+// Full ahead into a head sea, a helmsman holding her course: the speed she
+// keeps (knots, the mean of the last quarter). Ships in a 3 m, 8 s sea; the
+// small boats in 1.5 m, 5 s.
+double HeadSea(const BoatDef& boat, std::ofstream* tape = nullptr)
+{
+	TestSea sea;
+	const bool ship = boat.L > 100;
+	sea.AddWave(ship ? 3 : 1.5, ship ? 8 : 5, 180);
+	Vessel v(boat, sea);
+	v.Place(0, 0, 0);
+	v.throttleCmd = 1;
+	const double seconds = ship ? 2400 : 600;
+	const int n = static_cast<int>(JsRound(seconds / kTick));
+	double sum = 0;
+	int count = 0;
+	for (int i = 0; i < n; i++)
+	{
+		v.steerCmd = Clamp(-Wrap180(v.Heading()) / 15, -1.0, 1.0);
+		sea.time = (i + 1) * kTick;
+		v.Tick(kTick);
+		if (tape) *tape << TelemetryRow(v, sea.time);
+		if (i >= 3 * n / 4)
+		{
+			sum += v.speed;
+			count++;
+		}
+	}
+	return sum / std::max(count, 1) / kKnot;
+}
+
+// Holed below the waterline in the room at midships (and with two, the one
+// abaft it too), each hole 1% of her midship section, pumps going, in calm
+// water: where she ends up after 20 minutes (ships) or 5 (the rest).
+struct Holed { double tonnes = 0, list = 0, trim = 0, freeboard = 0; bool sunk = false; };
+Holed Hole(const BoatDef& boat, int rooms, std::ofstream* tape = nullptr)
+{
+	TestSea sea;
+	Vessel v(boat, sea);
+	v.Place(0, 0, 0);
+	const int mid = v.flooding.RoomAt(0);
+	for (int k = 0; k < rooms && mid + k < static_cast<int>(v.flooding.rooms.size()); k++)
+	{
+		const Flooding::Room& r = v.flooding.rooms[mid + k];
+		v.flooding.Hole(Vec3(0.45 * boat.B, 0.3 * v.draft - v.cg.y, (r.zFore + r.zAft) / 2), 0.01 * boat.B * v.draft);
+	}
+	const double seconds = boat.L > 100 ? 1200 : 300;
+	const int n = static_cast<int>(JsRound(seconds / kTick));
+	for (int i = 0; i < n; i++)
+	{
+		sea.time = (i + 1) * kTick;
+		v.Tick(kTick);
+		if (tape) *tape << TelemetryRow(v, sea.time);
+	}
+	Holed out;
+	double pitch = 0, roll = 0;
+	v.Attitude(pitch, roll);
+	out.tonnes = v.flooding.Tonnes();
+	out.list = std::fabs(roll);
+	out.trim = pitch;
+	out.sunk = v.flooding.sunk;
+	// The least freeboard left: her deck edge's height over the water, all round.
+	out.freeboard = 1e30;
+	for (const Vessel::Pillar& pl : v.pillars)
+	{
+		if (pl.house) continue;
+		const Vec3 top = (pl.r + Vec3(0, pl.len, 0)).Rotated(v.q) + v.pos;
+		out.freeboard = std::min(out.freeboard, top.y - sea.SampleHeight(top.x, top.z));
+	}
+	return out;
+}
+
 // One scenario run for its telemetry, a row a tick.
 bool Tape(const BoatDef& boat, const std::string& scenario, const std::string& file)
 {
@@ -293,6 +393,21 @@ bool Tape(const BoatDef& boat, const std::string& scenario, const std::string& f
 	if (kSeaways.count(scenario))
 	{
 		RunSeaway(boat, kSeaways.at(scenario), &out);
+		return true;
+	}
+	if (scenario == "lie" || scenario == "lieballast")
+	{
+		LieStopped(boat, scenario == "lie" ? 1 : 0, &out);
+		return true;
+	}
+	if (scenario == "headsea")
+	{
+		HeadSea(boat, &out);
+		return true;
+	}
+	if (scenario == "flood" || scenario == "flood2")
+	{
+		Hole(boat, scenario == "flood" ? 1 : 2, &out);
 		return true;
 	}
 	TestSea sea;
@@ -328,7 +443,9 @@ bool Tape(const BoatDef& boat, const std::string& scenario, const std::string& f
 using Metrics = std::map<std::string, double>;
 
 const char* const kOrder[] = {"top_kn", "advance_L", "tactical_L", "turn_heel_deg", "stop_L", "roll_s", "heave_s", "pitch_s", "GM_m",
-	"GZmax_deg", "vanish_deg", "area30", "area40", "area30_40", "GZ30_m", "rough_roll_deg", "rough_half_roll_deg", "param_roll_deg", "broach_yaw_deg", "broach_roll_deg", "beam_roll_deg", "beam_yaw_deg"};
+	"GZmax_deg", "vanish_deg", "area30", "area40", "area30_40", "GZ30_m", "rough_roll_deg", "rough_half_roll_deg", "param_roll_deg", "broach_yaw_deg", "broach_roll_deg", "beam_roll_deg", "beam_yaw_deg",
+	"drift_kn", "lie_deg", "head_loss_kn", "draft_ballast_m", "GM_ballast_m", "vanish_ballast_deg", "GM_half_m", "top_ballast_kn",
+	"drift_ballast_kn", "flood1_t", "flood1_list_deg", "flood1_trim_deg", "flood1_freeboard_m", "flood1_sunk", "flood2_sunk"};
 }
 
 int main(int argc, char** argv)
@@ -358,7 +475,7 @@ int main(int argc, char** argv)
 			{
 				if (!Tape(boat, tapeScenario, tapeFile))
 				{
-					std::fprintf(stderr, "could not write %s, or no scenario '%s' (turn, stop, rough, zigzag, param, broach, beam)\n", tapeFile.c_str(), tapeScenario.c_str());
+					std::fprintf(stderr, "could not write %s, or no scenario '%s' (turn, stop, rough, zigzag, param, broach, beam, lie, lieballast, headsea, flood, flood2)\n", tapeFile.c_str(), tapeScenario.c_str());
 					return 2;
 				}
 				std::printf("%s: %s telemetry in %s\n", boat.id.c_str(), tapeScenario.c_str(), tapeFile.c_str());
@@ -467,6 +584,35 @@ int main(int argc, char** argv)
 			m[name + "_roll_deg"] = e.worstRoll;
 			if (name != "param") m[name + "_yaw_deg"] = e.worstYaw;
 		}
+		// Wind, waves and loading (M5).
+		const Lie lie = LieStopped(boat);
+		const Lie lieLight = LieStopped(boat, 0);
+		m["drift_kn"] = lie.driftKn;
+		m["lie_deg"] = lie.windOffBow;
+		m["drift_ballast_kn"] = lieLight.driftKn;
+		std::printf("  stopped in a 30 kt beam wind: drifts %.2f kt, lies with the wind %.0f deg off her bow; in ballast %.2f kt, %.0f deg\n",
+			lie.driftKn, lie.windOffBow, lieLight.driftKn, lieLight.windOffBow);
+		const double head = HeadSea(boat), calm = m["top_kn"];
+		m["head_loss_kn"] = calm - head;
+		std::printf("  full ahead into a %s head sea: %.1f kt (calm %.1f), %.1f kt lost\n", boat.L > 100 ? "3 m 8 s" : "1.5 m 5 s", head, calm, calm - head);
+		const StabilityReport light = MeasureStability(boat, 0), partLaden = MeasureStability(boat, 0.5);
+		const double topLight = Settle(boat, 1.0, 0);
+		m["draft_ballast_m"] = light.draft;
+		m["GM_ballast_m"] = light.GM;
+		m["vanish_ballast_deg"] = light.vanishing;
+		m["GM_half_m"] = partLaden.GM;
+		m["top_ballast_kn"] = topLight;
+		std::printf("  loading: full %.0f t, draught %.2f m, KG %.2f, GM %.2f | half %.0f t, %.2f m, KG %.2f, GM %.2f (slack tanks) | ballast %.0f t, %.2f m, KG %.2f, GM %.2f, vanishes at %.0f deg, %.1f kt flat out\n",
+			st.tonnes, boat.T, st.KG, st.GM, partLaden.tonnes, partLaden.draft, partLaden.KG, partLaden.GM, light.tonnes, light.draft, light.KG, light.GM, light.vanishing, topLight);
+		const Holed one = Hole(boat, 1), two = Hole(boat, 2);
+		m["flood1_t"] = one.tonnes;
+		m["flood1_list_deg"] = one.list;
+		m["flood1_trim_deg"] = one.trim;
+		m["flood1_freeboard_m"] = one.freeboard;
+		m["flood1_sunk"] = one.sunk ? 1 : 0;
+		m["flood2_sunk"] = two.sunk ? 1 : 0;
+		std::printf("  holed amidships: %.0f t in, list %.1f deg, trim %.1f deg, least freeboard %.2f m%s | two rooms: %.0f t, list %.1f, trim %.1f, freeboard %.2f m%s\n",
+			one.tonnes, one.list, one.trim, one.freeboard, one.sunk ? ", SUNK" : "", two.tonnes, two.list, two.trim, two.freeboard, two.sunk ? ", SUNK" : "");
 		measured.emplace_back(boat.id, m);
 	}
 	std::printf(failed ? "\n%d FAILED to stay stable\n" : "\nall stable\n", failed);

@@ -2,7 +2,63 @@
   "about": [
     "Figures the game uses in place of the browser sim's, written into boats.json as each boat's physics.tuned by boats.mjs.",
     "The browser's own (physics.KG and the rest) stay, for its forces and the parity checks against its recorded runs (Tools/parity/run.sh).",
-    "container KG: 12.4 gave GM 1.0 m and a 26 s roll; 12.1 gives about 1.3 m and 23 s, as a loaded container ship (M2, 14 December 2026)."
+    "container KG: 12.4 gave GM 1.0 m and a 26 s roll; 12.1 gives about 1.3 m and 23 s, as a loaded container ship (M2, 14 December 2026).",
+    "load (M5, 15 December 2026): the loading condition (SimCore/BoatDef.h LoadDef): deadweight is the share of her full-load displacement that is cargo, fuel, water and stores; cargoKG its centre's height at full load (m above the keel), rising from cargoFloor as she fills; cargoLCG and ballastLCG along her from her full-load G (m, - forward: her lightship G is aft with her engines); ballast the ballast water she carries with no cargo (share of full-load displacement), gone by half load; slackFSM the GM her slack tanks cost at half load (free surface); permeability of her compartments empty and laden (a full oil tank lets little sea in). Tanker: an Aframax's 0.84 deadweight, lightship KG 14.1 m; in ballast 46% of her laden weight, about 6.6 m draught. Container ship: 0.65, lightship KG 10.4 m."
   ],
-  "container": { "KG": 12.1 }
+  "container": {
+    "KG": 12.1,
+    "load": {
+      "deadweight": 0.65,
+      "cargoKG": 13.0,
+      "cargoFloor": 2.0,
+      "cargoLCG": -3.3,
+      "ballast": 0.15,
+      "ballastKG": 1.5,
+      "ballastLCG": -6.6,
+      "slackFSM": 0.1,
+      "permeability": 0.95,
+      "permeabilityLoaded": 0.7
+    }
+  },
+  "tug": {
+    "load": {
+      "deadweight": 0.15,
+      "cargoKG": 2.4,
+      "cargoFloor": 0.8,
+      "slackFSM": 0.05,
+      "permeability": 0.85
+    }
+  },
+  "tanker": {
+    "load": {
+      "deadweight": 0.84,
+      "cargoKG": 11.0,
+      "cargoFloor": 2.5,
+      "cargoLCG": -5.0,
+      "ballast": 0.3,
+      "ballastKG": 1.5,
+      "ballastLCG": -10.0,
+      "slackFSM": 0.4,
+      "permeability": 0.95,
+      "permeabilityLoaded": 0.15
+    }
+  },
+  "speedboat": {
+    "load": {
+      "deadweight": 0.2,
+      "cargoKG": 0.6,
+      "cargoFloor": 0.3,
+      "slackFSM": 0.01,
+      "permeability": 0.6
+    }
+  },
+  "yacht": {
+    "load": {
+      "deadweight": 0.15,
+      "cargoKG": 1.5,
+      "cargoFloor": 0.6,
+      "slackFSM": 0.03,
+      "permeability": 0.85
+    }
+  }
 }

@@ -37,6 +37,8 @@ public:
 private:
 	struct Point { Vec3 r; double bed = -1e30; };
 	std::vector<Point> points;
+	/** Where she pressed hardest on the bottom in the last substep (world, from G). */
+	Vec3 hardest;
 	double cb = 0.6, kGround = 0, cGround = 0;
 	bool planing = false;
 };
