@@ -45,6 +45,13 @@ def glyph(ch, sw, wide=0.78):
     if ch == "R":
         bowl = [(l, t), (w * 0.52, t)] + ellipse(w * 0.52, 0.735, r - w * 0.52, t - 0.735, 90, -90)[1:] + [(l, 0.47)]
         return w, [([(l, b), (l, t)], False), (bowl, False), ([(w * 0.45, 0.47), (r, b)], False)]
+    if ch == "P":
+        bowl = [(l, t), (w * 0.52, t)] + ellipse(w * 0.52, 0.735, r - w * 0.52, t - 0.735, 90, -90)[1:] + [(l, 0.47)]
+        return w, [([(l, b), (l, t)], False), (bowl, False)]
+    if ch == "K":
+        return w, [([(l, b), (l, t)], False), ([(r, t), (l + 0.02, 0.42)], False), ([(w * 0.36, 0.58), (r, b)], False)]
+    if ch == " ":
+        return wide * 0.45, []
     if ch == "B":
         w = wide * 0.9
         top = [(l, t), (w * 0.55, t)] + ellipse(w * 0.55, 0.76, r - 0.04 - w * 0.55, t - 0.76, 90, -90)[1:] + [(l, 0.52)]

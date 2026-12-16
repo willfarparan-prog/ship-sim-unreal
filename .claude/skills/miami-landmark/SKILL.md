@@ -110,7 +110,9 @@ Standing rules:
   colony.py (`eyebrow`, `stripes`, `wave`, fin letters), carlyle.py (fluted pylons with
   half-round hoods, pierced grilles, ring railing, script "The"), beacon.py (recessed bay
   with arched crown, neon-lined pilasters, speed lines, bowls, fountain panels, canvas
-  canopy, loggia). Letters so far: A B C E H L N O R T Y, script h e.
+  canopy, loggia), celino.py (a tall seven-storey front: pylons with floodlights at their
+  foot, chevron fins, portholes, a vertical sign down a side wall). Letters so far:
+  A B C E H K L N O P R T Y, script h e, and " " for a space.
 - **Previews:** a tall front needs `PREVIEWS` in the module (beacon.py frames 18 m).
 - **Props** in `Content/Data/props.json`: `BistroSet`, `StonePlanter`, `TropicalPlants_17`.
   Coconut palm mesh: `/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm` (scale about 2).
@@ -179,6 +181,11 @@ needs a real light beside it.
 - **Other sessions** may be building another landmark in the same folder. Edit `build.py`,
   `kit.py` and `setup.py` with targeted replacements, never whole-file writes. Don't shoot while
   their build runs (the module goes missing).
+- **Big dark-coloured surfaces render black in Paint** (glossy, it mirrors the sky):
+  the Celino's cobalt pylons and band. Use Stucco with the colour and a low alpha
+  (0.12); keep Paint for rails, frames and letters.
+- **Side-wall signs read mirrored** if the letters' u runs along +y on the south
+  face (x = 0): seen from the south, right is −y, so place u along −y there.
 - **Towers and curtain walls** (`waldorf.py`):
   - Glaze them with `Curtain` (`M_LandmarkCurtainGlass`). It reflects the sky in
     the shader; alpha picks the room as with Glass, and under 0.04 gives opaque

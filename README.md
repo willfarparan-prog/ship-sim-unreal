@@ -991,6 +991,26 @@ glazed lower cubes show. In December 2026 the top is still being clad.
   deep. The lobby, the canopy and the pool are placed, not surveyed, and so
   are which corners carry the balconies and which faces the monogram.
 
+Two doors south of the Beacon stands the Celino, 640 Ocean Drive: Henry
+Hohauser's Park Central Hotel (1937), renamed in 2021:
+- **Footprint:** OpenStreetMap way 255394411 ("Park Central Hotel"). A 15.2 m
+  front on Ocean Drive and 36.4 m deep.
+- **Front:** widths measured off a recent straight-on photograph of the hotel
+  (wings, cobalt pylons and the middle as fractions of the frontage). Storeys
+  and details come from the Commons photographs "Park Central Hotel (Miami
+  Beach).jpg" and "Miami Beach - Park Central Hotel (2011).jpg". Seven storeys,
+  24 m to the wings' parapet.
+- **What's on it:** today's colours. White wings with a pair of windows a floor
+  between ledges. A lavender-grey middle with white chevron fins between cobalt
+  pylons, and an oval and flagpole on top. A cobalt band with three portholes
+  and "PARK CENTRAL HOTEL", and ribbon windows on the wings. "PARK CENTRAL"
+  runs down the south side. The terrace café has white umbrellas.
+- **Night:** after a recent night photograph. Blue floodlights up the pylons, a
+  blue oval, warm portholes and cyan-white letters, and magenta and cyan under
+  the ground floor.
+- **Estimates:** the ground floor's height, how far the middle and pylons stand
+  out, and the sides and back.
+
 `Tools/landmarks/<name>.py` builds each one from `kit.py` (boxes, extruded
 outlines, tubes), `letters.py` (channel letters with neon tubes inside
 each stroke) and `parts.py` (windows set in a wall, café umbrellas); `build.py` writes the glTF and `Content/Data/landmarks.json`
@@ -1040,6 +1060,7 @@ aims the camera that high above `-ShipLookAt`):
     Tools/landmarks/shots.sh colony-night -1418.4,-1625.3 0.66,0.75 1.25 21.5 -ShipLookUp=8
     Tools/landmarks/shots.sh carlyle-night -1274.72,-2327.91 0.99,0.143 1.9 21.0 -ShipLookUp=7
     Tools/landmarks/shots.sh beacon-night -1425.12,-1586.42 0.976,0.218 1.45 21.0 -ShipLookUp=8
+    Tools/landmarks/shots.sh celino-night -1444.88,-1503.56 0.975,0.222 2.0 21.0 -ShipLookUp=11
     Tools/landmarks/shots.sh waldorf-night -7154.9,-1720.2 0.94,0.34 18 21.5 -ShipLookUp=160
 
 ### Street, beach and dock props
