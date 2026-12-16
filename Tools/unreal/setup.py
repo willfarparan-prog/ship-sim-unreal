@@ -3,7 +3,7 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, marinas, props, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, marinas, props, rocks, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
@@ -20,7 +20,8 @@ buildings, boats and props gathered by Tools/marinas/gather.py, one mesh each
 in /Game/Marinas, SHIPSIM_MARINAS="Slug ..." for only some; props brings in the
 street, beach and dock props made ready by Tools/props/prepare.py, in
 /Game/Props, and writes Content/Data/props.json, SHIPSIM_PROPS="Slug ..." to
-bring only some in again).
+bring only some in again; rocks the same for the limestone, riprap and concrete
+armour of Tools/rocks, in /Game/Rocks, writing Content/Data/rocks.json).
 """
 import json
 import os
@@ -2042,6 +2043,17 @@ def own_picture(mesh, folder, path):
         mesh.set_material(i, instance)
 
 
+def nanite_materials(mesh, folder):
+    """The materials an import made (in folder) marked for Nanite: unmarked, the game
+    draws the mesh the old way instead, at its full detail, every copy."""
+    for slot in mesh.get_editor_property("static_materials"):
+        material = slot.material_interface
+        base = material.get_base_material() if material else None
+        if base and base.get_path_name().startswith(folder + "/") and not base.get_editor_property("used_with_nanite"):
+            base.set_editor_property("used_with_nanite", True)
+            library.save_asset(base.get_path_name().split(".")[0])
+
+
 def import_prop(source, folder, final, sway=0.0, every=False, picture=None):
     """One model as one mesh at final (its folder emptied first)."""
     if library.does_directory_exist(folder):
@@ -2082,13 +2094,19 @@ def import_prop(source, folder, final, sway=0.0, every=False, picture=None):
 
 
 def import_props():
-    table = json.load(open(os.path.join(PROPS, "assets.json")))
+    import_table(os.path.join(PROPS, "assets.json"), ASSET_DIR, "/Game/Props", "props.json", "SHIPSIM_PROPS", PROP_CULL)
+
+
+def import_table(table_path, asset_dir, content, out_name, only_name, culls):
+    """The models of one table (the props', or the rocks'), one mesh each under
+    content, with what the game needs of them in Content/Data/<out_name>."""
+    table = json.load(open(table_path))
     pieces_path = os.path.join(PIECES, "pieces.json")
     if not os.path.exists(pieces_path):
         log("props: run Tools/props/prepare.py first")
         return
     pieces = json.load(open(pieces_path))
-    only = os.environ.get("SHIPSIM_PROPS", "").split()
+    only = os.environ.get(only_name, "").split()
     kinds, credits = [], []
     for a in table["assets"]:
         slug = a["slug"]
@@ -2108,14 +2126,14 @@ def import_props():
                 log("props: no %s (run Tools/props/gather.py and prepare.py)" % slug)
                 continue
             for p in pieces[slug]:
-                folder = "/Game/Props/%s/%s" % (slug, p["name"]) if len(pieces[slug]) > 1 else "/Game/Props/" + slug
+                folder = "%s/%s/%s" % (content, slug, p["name"]) if len(pieces[slug]) > 1 else "%s/%s" % (content, slug)
                 final = folder + "/SM_" + p["name"]
-                redo = slug in only if only else os.environ.get("SHIPSIM_REIMPORT")  # SHIPSIM_PROPS narrows a reimport
+                redo = slug in only if only else os.environ.get("SHIPSIM_REIMPORT")  # SHIPSIM_PROPS (_ROCKS) narrows a reimport
                 if library.does_asset_exist(final) and not redo:
                     mesh = library.load_asset(final)
                     cap_textures(folder)
                 else:
-                    picture = os.path.join(ASSET_DIR, a["category"], slug, a["picture"]) if a.get("picture") else None
+                    picture = os.path.join(asset_dir, a["category"], slug, a["picture"]) if a.get("picture") else None
                     mesh = import_prop(p["file"], folder, final, 0.5 if a["role"] in ("plant", "grass", "vine") else 0.0,
                                        a.get("own_material", False), picture)
                 if mesh:
@@ -2125,6 +2143,7 @@ def import_props():
                         settings.set_editor_property("enabled", True)
                         mesh.set_editor_property("nanite_settings", settings)
                         library.save_asset(final)
+                    nanite_materials(mesh, folder)
                     found.append((p["name"], mesh, p["file"].lower().endswith(".glb") and "reach" in p, p.get("arm")))
         for name, mesh, footed, arm in found:
             box = mesh.get_bounding_box()
@@ -2150,19 +2169,35 @@ def import_props():
             role = a.get("piece_roles", {}).get(name, a["role"])
             kinds.append({"name": name, "role": role, "mesh": mesh.get_path_name(), "scale": stretch,
                           "pivot": [round(v, 2) for v in pivot], "size": [round(v, 3) for v in size],
-                          "reach": [round(v, 3) for v in reach], "cull": PROP_CULL.get(role.split("_")[0] if role.startswith("sign") else role, 250)})
+                          "reach": [round(v, 3) for v in reach], "cull": culls.get(role.split("_")[0] if role.startswith("sign") else role, 250)})
             if arm:  # a pole's top crossarm (the way it runs in the mesh's x, y; its ends, height and the top, m)
                 kinds[-1]["arm"] = [round(arm[0], 4), round(arm[1], 4)] + [round(v * scale, 3) for v in arm[2:]]
             log("prop %s (%s): %d triangles%s, %.2f x %.2f x %.2f m at scale %.4g, reach %.2f, %.2f m" % (
                 name, role, mesh.get_num_triangles(0), " (Nanite)" if nanite else "", size[0], size[1], size[2],
                 scale, reach[0], reach[1]))
     doc = {"credit": table["credit"] + ": " + "; ".join(credits) + ".", "kinds": kinds}
-    path = os.path.join(PROJECT, "Content", "Data", "props.json")
+    path = os.path.join(PROJECT, "Content", "Data", out_name)
     with open(path, "w") as f:
         f.write('{"credit": %s,\n"kinds": [\n' % json.dumps(doc["credit"]))
         f.write(",\n".join(json.dumps(k) for k in kinds))
         f.write("\n]}\n")
-    log("props: %d models in %s" % (len(kinds), path))
+    log("%s: %d models in %s" % (out_name, len(kinds), path))
+
+
+# --- Rocks --------------------------------------------------------------------
+# The limestone, riprap and concrete of Tools/rocks/assets.json (free Fab scans
+# gathered into $SHIPSIM_ASSETS/Fab/Rocks by Tools/props/gather.py --table=..., and
+# the tetrapod and dolos Tools/rocks/armour.py makes), made ready by Tools/props/
+# prepare.py --table=Tools/rocks/assets.json, one mesh each in /Game/Rocks;
+# Content/Data/rocks.json says what each is (Game/ShipRocks places them).
+# SHIPSIM_ROCKS="Slug ..." brings only some in again.
+ROCK_CULL = {"boulder": 900, "ledge": 900, "riprap": 900, "concrete": 900, "concrete_rubble": 700, "armour": 900}
+
+
+def import_rocks():
+    import_table(os.path.join(PROJECT, "Tools", "rocks", "assets.json"),
+                 os.path.join(os.path.expanduser(os.environ.get("SHIPSIM_ASSETS", "~/Desktop/Ship Sim/Assets")), "Fab", "Rocks"),
+                 "/Game/Rocks", "rocks.json", "SHIPSIM_ROCKS", ROCK_CULL)
 
 
 # --- The level ---------------------------------------------------------------
@@ -2278,6 +2313,8 @@ if "marinas" in STEPS:
     import_marinas()
 if "props" in STEPS:
     import_props()
+if "rocks" in STEPS:
+    import_rocks()
 if "landmarks" in STEPS:
     import_landmarks()
 if "walker" in STEPS:

@@ -55,3 +55,7 @@ Content/Navaids/PK25/
 Content/Marinas/
 # Props: the same for the street, beach and dock props (Tools/props, setup.py "props" step).
 Content/Props/
+# Rocks: the same for the limestone, riprap and concrete scans (Tools/rocks, setup.py "rocks" step),
+# and the surveys they are placed from (Tools/rocks/fetch.py).
+Content/Rocks/
+Tools/rocks/src/

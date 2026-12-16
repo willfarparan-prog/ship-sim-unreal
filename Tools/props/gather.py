@@ -1,13 +1,14 @@
 """Gather the street, beach and dock props downloaded from Fab into the assets folder.
 
-    python3 -I Tools/props/gather.py [download folder]
+    python3 -I Tools/props/gather.py [--table=Tools/rocks/assets.json] [download folder]
 
 Each model of assets.json, downloaded from its Fab page (Download, then the
 .glb where there is one) into ~/Downloads (or the folder given), is moved to
 $SHIPSIM_ASSETS/Fab/Props/<category>/<slug>/source/ (default ~/Desktop/Ship
 Sim/Assets), a .zip unpacked there, with CREDIT.txt beside it (the models are
 CC BY: their authors must be credited). Then setup.py's "props" step imports
-them. Run it again any time: what is already gathered stays.
+them. Run it again any time: what is already gathered stays. --table gathers
+another table's models (the rocks', into its own folder, Fab/Rocks).
 """
 import json
 import os
@@ -48,8 +49,10 @@ def unpack(archive, into):
 
 
 def main():
-    downloads = os.path.expanduser(sys.argv[1] if len(sys.argv) > 1 else "~/Downloads")
-    table = json.load(open(os.path.join(HERE, "assets.json")))
+    args = [a for a in sys.argv[1:] if not a.startswith("--table=")]
+    path = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--table=")), os.path.join(HERE, "assets.json"))
+    downloads = os.path.expanduser(args[0] if args else "~/Downloads")
+    table = json.load(open(path))
     top = os.path.join(ASSETS, table["folder"])
     have, missing = 0, []
     for a in table["assets"]:

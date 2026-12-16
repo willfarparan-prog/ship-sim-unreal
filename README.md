@@ -923,9 +923,40 @@ front measured off recent straight-on photographs of the restored hotel
 (white, sky blue and cobalt; the fin 1.1 m wide), the sides off the HABS
 elevation (FLA,13-MIAM,18-1).
 
-`Tools/landmarks/colony.py` builds the hotel from `kit.py` (boxes, extruded
-outlines, tubes) and `letters.py` (channel letters with neon tubes inside
-each stroke); `build.py` writes the glTF and `Content/Data/landmarks.json`
+The second is the Carlyle, 1250 Ocean Drive (1941, Kiehnel & Elliott):
+- **Footprint:** OpenStreetMap way 380861944. A 21.0 m front block on Ocean
+  Drive, a light court in its south side, and a wider back block to 40.4 m along
+  13th Street.
+- **Front:** measured off a straight-on Commons photograph (2016), scaled from the
+  frontage; storeys come out at 3.15 m.
+- **What's on it:** three fluted pylons with half-round hoods, stepped tops and
+  flagpoles, pierced grilles, wrap-around corner windows under rounded eyebrows,
+  and the ring-motif porch railing.
+- **Night:** after a 2018 photograph. White floodlights at each pylon's foot, the
+  red-pink neon "The CARLYLE" on its teal strip, and a café under lavender
+  umbrellas.
+- **Estimates:** the ground floor's height and how far things stand out from the
+  front.
+
+Next door to the Colony stands the Beacon Hotel, 720 Ocean Drive (1936, Harry O. Nelson):
+- **Footprint:** OpenStreetMap way 380861901 (five storeys). Its outline also takes
+  in the low building to the north; the hotel's tower is the south 12.3 m, and
+  the neighbour stands beside it as a plain two-storey block.
+- **Front:** widths of the middle from the straight-on HABS photograph
+  (FLA,13-MIAM,12-1); the wings and heights from a 2023 Commons photograph. It is
+  18 m to the parapet.
+- **What's on it:** the recessed middle bay with its five-arched crown, chevron
+  capitals on the pylons, strips of circles and diamonds, speed lines under the
+  windows, half-round bowls on the wings, fountain panels, and "BEACON HOTEL" in
+  aluminium letters.
+- **Night:** after "Beacon Hotel at Night". White neon up the pilasters, blue on
+  the bay's edges and round the crown with a blue wash, cyan rims on the bowls,
+  the letters lit white. Under the canvas canopy, cobalt café umbrellas and a
+  string of bulbs along the porch.
+
+`Tools/landmarks/<name>.py` builds each one from `kit.py` (boxes, extruded
+outlines, tubes), `letters.py` (channel letters with neon tubes inside
+each stroke) and `parts.py` (windows set in a wall, café umbrellas); `build.py` writes the glTF and `Content/Data/landmarks.json`
 (where it stands, its lot, its lights), and `--preview` draws it without the
 engine:
 
@@ -966,6 +997,8 @@ wall dressing give way to each lot. Testing: `-ShipLandmarks=0` hides them, and
 aims the camera that high above `-ShipLookAt`):
 
     Tools/landmarks/shots.sh colony-night -1418.4,-1625.3 0.66,0.75 1.25 21.5 -ShipLookUp=8
+    Tools/landmarks/shots.sh carlyle-night -1274.72,-2327.91 0.99,0.143 1.9 21.0 -ShipLookUp=7
+    Tools/landmarks/shots.sh beacon-night -1425.12,-1586.42 0.976,0.218 1.45 21.0 -ShipLookUp=8
 
 ### Street, beach and dock props
 

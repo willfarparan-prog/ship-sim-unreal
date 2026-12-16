@@ -103,14 +103,14 @@ Standing rules:
   - Neon: 1 = tube with a hot core, 0.5 = LED strip
   - Fabric: canvas, both sides
   - Stone: keystone on walls, terrazzo on floors
-- **Reusable functions from colony.py:**
-  - `window()`: ribbon window with frame, mullions, transom and sill
-  - `eyebrow()`: wraps the corners, coloured line underneath
-  - `stripes()`: speed lines
-  - `wave()`: parapet neon wave
-  - `umbrella()`: with LED ring and bulbs
-  - `cafe()`
-  - Move them into kit.py when a second building needs them.
+- **Shared parts (`parts.py`):** `window(m, x0, x1, z0, z1, panes, face, y, frame, sill, deep, glass)`
+  (y = the wall's face plane; deep slightly under 0 puts glass on a wall with no hole) and
+  `umbrella(m, cx, cy, r, z, glow, canvas, bulb, lumens)`. Per-building pieces to copy:
+  colony.py (`eyebrow`, `stripes`, `wave`, fin letters), carlyle.py (fluted pylons with
+  half-round hoods, pierced grilles, ring railing, script "The"), beacon.py (recessed bay
+  with arched crown, neon-lined pilasters, speed lines, bowls, fountain panels, canvas
+  canopy, loggia). Letters so far: A B C E H L N O R T Y, script h e.
+- **Previews:** a tall front needs `PREVIEWS` in the module (beacon.py frames 18 m).
 - **Props** in `Content/Data/props.json`: `BistroSet`, `StonePlanter`, `TropicalPlants_17`.
   Coconut palm mesh: `/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm` (scale about 2).
 - **Textures:** Poly Haven CC0 scans packed by `Tools/textures/ground.py` (T_Stucco,
@@ -153,8 +153,30 @@ needs a real light beside it.
   open, with the paving out to y = −9, where it meets the game's sidewalk.
 - **Palms.** Place them so they frame the front, not cover the sign; check from the street
   view.
-- **First night render.** The first one is always too bright: start low and raise.
+- **First night render.** The first one is always too bright: start low and raise. The
+  Carlyle's pylon floods at 900 lm turned the whole front white; 220 lm was right, and
+  umbrella lamps 200–260 lm when the café isn't the colour show.
+- **OSM outlines traced from Bing** can take in the building next door (the Beacon's
+  20.7 m rectangle is the 12.3 m hotel plus a low neighbour). Check the width against a
+  photo, e.g. window width over wing width, before trusting it. Point SITE's
+  `front_north` at the hotel's own corner: build.py scales the model by that distance / W.
+- **Recessed bays:** the body's front wall must sit behind the bay's glass, or the
+  windows vanish (`back = BAY_Y + WALL_T + 0.05`, with side strips closing the gap).
+- **Another session using Unreal:** the import and the shots fail (or show "module could
+  not be found" while it compiles). Wait for `pgrep -f "UnrealEditor.*ShipSim.uproject"`
+  to clear, and retry a shot that leaves no film-0.png.
 - **Names in C++.** `FFrame` clashes with UE (it became `FLandmarkFrame`). macOS sed has no
   `\b`; use perl or Python for edits.
+- **Parks and open sites** (`miami_circle.py`): frame them with x east and y north from a
+  corner (`back_hint` to the north). Set `LOT`, use `FOOTPRINT = None` (nothing to draw as a
+  building) and `PREVIEWS`. Lawn, pavers, flagstone, rock and mulch use the `Ground` material
+  (`kit.GROUND` alphas, the game's ground scans). Grass blades use `Fabric`.
+- **Check the game's coastline first.** It is coarse: the Miami River isn't there, and
+  Brickell's shore is about 300 m too far east. A waterfront site may stand on land.
+- **`-ShipLookUp` is an absolute height.** The land is about 2.5 m up, so look at 3+ m or the
+  camera ends up under the ground.
+- **Other sessions** may be building another landmark in the same folder. Edit `build.py`,
+  `kit.py` and `setup.py` with targeted replacements, never whole-file writes. Don't shoot while
+  their build runs (the module goes missing).
 - **Lots.** A lot clears the city's boxes, trees and wall dressing (`ShipLandmarks::Covers`).
   Make sure the lot (`build.py`) covers the sidewalk in front.

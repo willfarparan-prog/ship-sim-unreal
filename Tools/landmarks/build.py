@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 
 from kit import lin  # noqa: E402
 
-LANDMARKS = ["colony"]
+LANDMARKS = ["colony", "carlyle", "beacon"]
 OUT = os.path.join(HERE, "models")
 DATA = os.path.join(PROJECT, "Content", "Data", "landmarks.json")
 PREVIEW = os.path.join(PROJECT, "Saved", "Landmarks")
@@ -58,9 +58,10 @@ def main():
             "origin": [sx, sz], "x": [ax / L, az / L], "y": [-az / L, ax / L] if _into(mod, sx, sz, ax / L, az / L) else [az / L, -ax / L],
             "scale_x": L / mod.W,
             # The lot it clears of the city's boxes and trees (model frame), with the sidewalk in front.
-            "lot": [-1.5, -9.0, mod.W + 1.5, mod.D + 1.0],
+            # (A building whose back is wider than its front gives its own LOT and FOOTPRINT.)
+            "lot": getattr(mod, "LOT", [-1.5, -9.0, mod.W + 1.5, mod.D + 1.0]),
             # Its own footprint (the building and its front steps), for the chart and to keep plants off.
-            "footprint": [0.0, -getattr(mod, "TERRACE_OUT", 0.0), mod.W, mod.D],
+            "footprint": getattr(mod, "FOOTPRINT", [0.0, -getattr(mod, "TERRACE_OUT", 0.0), mod.W, mod.D]),
             "neon_brightness": getattr(mod, "NEON_BRIGHTNESS", 9.0),
             "lights": mesh.lights,
             "props": mesh.props,
@@ -87,9 +88,11 @@ def _into(mod, sx, sz, ux, uz):
 
 def render_previews(name, mesh):
     os.makedirs(PREVIEW, exist_ok=True)
-    W = getattr(importlib.import_module(name), "W", 12)
-    views = {
-        "front": dict(eye=(W / 2, -60, 8.0), at=(W / 2, 0, 8.0), fov=16, night=False),
+    mod = importlib.import_module(name)
+    W = getattr(mod, "W", 12)
+    views = getattr(mod, "PREVIEWS", None) or {
+        # (Far enough back to take in the whole front: 16 degrees of view fit about 13 m across.)
+        "front": dict(eye=(W / 2, -60 * max(1.0, W / 12.5), 8.0), at=(W / 2, 0, 8.0), fov=16, night=False),
         "threequarter": dict(eye=(W + 14, -24, 2.0), at=(W / 2 - 1, 2, 8.5), fov=48, night=False),
         "night": dict(eye=(-9, -22, 1.8), at=(W / 2, 2, 8.5), fov=50, night=True),
     }

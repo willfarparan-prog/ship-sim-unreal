@@ -28,7 +28,8 @@ public:
 	AShipUnderwater();
 
 	/** This frame: the boats near enough to see, from where the camera is. Off: the water hides them, as before. */
-	void Show(bool bOn, ACameraActor* Camera, const TArray<TObjectPtr<AShipBoat>>& Boats, const TArray<bool>& Near, AShipOcean* Ocean);
+	void Show(bool bOn, ACameraActor* Camera, const TArray<TObjectPtr<AShipBoat>>& Boats, const TArray<bool>& Near, AShipOcean* Ocean,
+		const TArray<UPrimitiveComponent*>& Rocks);
 
 private:
 	UPROPERTY(Transient)

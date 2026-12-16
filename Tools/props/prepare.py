@@ -1,6 +1,6 @@
 """Make the props ready for setup.py's "props" step.
 
-    python3 -I Tools/props/prepare.py [--list] [Slug ...]
+    python3 -I Tools/props/prepare.py [--list] [--table=Tools/rocks/assets.json] [Slug ...]
 
 For every prop of assets.json with a "role" (one to be placed) whose model is a
 .glb or .gltf: a pack ("split": true, or a list of which objects to keep: a .glb
@@ -17,7 +17,8 @@ gets one ("colour": its picture), and "recolour" makes copies of one in other
 colours (a red buoy from a green one); "upright" stands one up that lies on its
 side. "strip" names glTF material maps to leave
 out (say "normalTexture", or "pbrMetallicRoughness.metallicRoughnessTexture").
---list only says what it would do.
+--list only says what it would do. --table: another table's models (the rocks');
+"file" names a model of the project's own (Tools/rocks/models) instead of a gathered one.
 """
 import json
 import os
@@ -350,7 +351,8 @@ def copy_obj(path, into, name, folder, colour=None, hue=None, saturation=1.0, up
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     listing = "--list" in sys.argv
-    table = json.load(open(os.path.join(HERE, "assets.json")))
+    table = json.load(open(next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--table=")),
+                                os.path.join(HERE, "assets.json"))))
     top = os.path.join(ASSETS, table["folder"])
     path_json = os.path.join(OUT, "pieces.json")
     report = json.load(open(path_json)) if os.path.exists(path_json) else {}
@@ -373,7 +375,7 @@ def main():
                 report[a["slug"]] = [{"name": a["slug"], "file": model}] if model else []
             continue
         folder = os.path.join(top, a["category"], a["slug"])
-        path = source(folder, a.get("model"))
+        path = os.path.join(PROJECT, a["file"]) if a.get("file") else source(folder, a.get("model"))
         if not path:
             print("%s: no model (run Tools/props/gather.py)" % a["slug"])
             continue

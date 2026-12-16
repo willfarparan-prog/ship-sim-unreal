@@ -16,6 +16,7 @@
 #include "ShipPier.h"
 #include "ShipPlants.h"
 #include "ShipProps.h"
+#include "ShipRocks.h"
 #include "ShipProfile.h"
 #include "ShipSound.h"
 #include "ShipSpray.h"
@@ -153,6 +154,7 @@ void AShipGameMode::BeginPlay()
 	PlantsActor = World->SpawnActor<AShipPlants>();
 	World->SpawnActor<AShipMarinas>();  // static: lays itself out once
 	PropsActor = World->SpawnActor<AShipProps>();
+	RocksActor = World->SpawnActor<AShipRocks>();
 	LandmarksActor = World->SpawnActor<AShipLandmarks>();
 	SprayActor = World->SpawnActor<AShipSpray>();
 	WakesActor = World->SpawnActor<AShipWakes>();
@@ -1031,6 +1033,11 @@ void AShipGameMode::PlaceCamera(float Dt)
 		SHIP_SCOPE(Props);
 		PropsActor->Show(CameraPos.x, CameraPos.z);
 	}
+	if (RocksActor)
+	{
+		SHIP_SCOPE(Rocks);
+		RocksActor->Show(CameraPos.x, CameraPos.z);
+	}
 	if (SprayActor)
 	{
 		SHIP_SCOPE(SprayDraw);
@@ -1054,7 +1061,8 @@ void AShipGameMode::PlaceCamera(float Dt)
 		TArray<bool> BoatsNear;
 		for (const FSimBoat& Each : Session.Boats)
 			BoatsNear.Add(std::hypot(Each.Vessel->pos.x - CameraPos.x, Each.Vessel->pos.z - CameraPos.z) < 1500 + Each.Vessel->def->L);
-		UnderwaterActor->Show(Settings.bUnderwater, Camera, BoatActors, BoatsNear, Ocean);
+		static const TArray<UPrimitiveComponent*> NoRocks;
+		UnderwaterActor->Show(Settings.bUnderwater, Camera, BoatActors, BoatsNear, Ocean, RocksActor ? RocksActor->InTheWater() : NoRocks);
 	}
 	if (NavAidsActor) NavAidsActor->Show(Sea, CameraPos, Session.Night, Session.Here.visibility, Dt);
 	if (LandmarksActor) LandmarksActor->Show(CameraPos.x, CameraPos.z, Session.Night, Session.Daylight);

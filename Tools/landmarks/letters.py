@@ -39,6 +39,29 @@ def glyph(ch, sw, wide=0.78):
     if ch == "E":
         w = wide * 0.8
         return w, [([(w - h, t), (l, t), (l, b), (w - h, b)], False), ([(l, 0.52), (w - h - 0.06, 0.52)], False)]
+    if ch == "A":
+        w = wide * 1.02
+        return w, [([(h, b), (w / 2, t), (w - h, b)], False), ([(w * 0.26, 0.36), (w * 0.74, 0.36)], False)]
+    if ch == "R":
+        bowl = [(l, t), (w * 0.52, t)] + ellipse(w * 0.52, 0.735, r - w * 0.52, t - 0.735, 90, -90)[1:] + [(l, 0.47)]
+        return w, [([(l, b), (l, t)], False), (bowl, False), ([(w * 0.45, 0.47), (r, b)], False)]
+    if ch == "B":
+        w = wide * 0.9
+        top = [(l, t), (w * 0.55, t)] + ellipse(w * 0.55, 0.76, r - 0.04 - w * 0.55, t - 0.76, 90, -90)[1:] + [(l, 0.52)]
+        bot = [(l, 0.52), (w * 0.58, 0.52)] + ellipse(w * 0.58, 0.265 + h / 2, r - w * 0.58, 0.52 - 0.265 - h / 2, 90, -90)[1:] + [(l, b)]
+        return w, [([(l, b), (l, t)], False), (top, False), (bot, False)]
+    # Script lower case, for signs like "The": an x-height of 0.62, rounded, slanted a little.
+    if ch == "h":
+        w = wide * 0.86
+        x = 0.62
+        hump = [(l, x * 0.55)] + ellipse(w / 2, x * 0.55, w / 2 - h, x - h - x * 0.55, 180, 0)[1:] + [(r, b)]
+        return w, [([(l + 0.12, t), (l, b)], False), (hump, False)]
+    if ch == "e":
+        w = wide * 0.8
+        x = 0.62
+        cy = x / 2
+        loop = [(l, cy), (r, cy)] + ellipse(w / 2, cy, w / 2 - h, cy - h, 0, 300)[1:]
+        return w, [(loop, False)]
     raise ValueError("no letter %r" % ch)
 
 

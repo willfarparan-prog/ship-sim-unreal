@@ -174,6 +174,8 @@ private:
 	TObjectPtr<class AShipPlants> PlantsActor;
 	UPROPERTY(Transient)
 	TObjectPtr<class AShipProps> PropsActor;
+	UPROPERTY(Transient)
+	TObjectPtr<class AShipRocks> RocksActor;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AShipSpray> SprayActor;

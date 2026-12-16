@@ -1,5 +1,7 @@
 #include "ShipWorld.h"
 
+#include "ShipRocks.h"
+
 #include "ShipLandmarks.h"
 
 #include "Materials/MaterialInstanceDynamic.h"
@@ -35,6 +37,7 @@ void AShipWorld::Build()
 	for (UProceduralMeshComponent* Part : Parts)
 		if (Part) Part->DestroyComponent();
 	Parts.Reset();
+	Walls.Reset();
 	IsBuilding.Reset();
 
 	// The roads first: the city's boxes are kept off them.
@@ -122,9 +125,11 @@ void AShipWorld::Build()
 			const ss::CoastPoly& Poly = World.coast[M / 2];
 			TArray<uint8> Wall;
 			Wall.SetNumZeroed(static_cast<int32>(Poly.pts.size() / 2));
-			// An edge of an ordinary shore is walled where most of it runs within
-			// 300 m of a road, sampled every 20 m: in town (with its waterfront parks),
-			// not along the mangroves and nature parks.
+			// An edge of an ordinary shore is a seawall where the survey of the real shore
+			// nearest it says so (NOAA's, Tools/rocks/build.py); where it says riprap,
+			// rock, mangroves or sand, not. Elsewhere it is walled where most of it runs
+			// within 300 m of a road, sampled every 20 m: in town (with its waterfront
+			// parks), not along the mangroves and nature parks.
 			if (WallMaterial)
 				for (int32 I = 0; I < Wall.Num(); I++)
 				{
@@ -132,6 +137,14 @@ void AShipWorld::Build()
 					const bool bBeachy = (I < static_cast<int32>(Poly.beach.size()) && Poly.beach[I] > 0.05f)
 						|| (J < static_cast<int32>(Poly.beach.size()) && Poly.beach[J] > 0.05f);
 					if (bBeachy) continue;
+					const int32 Surveyed = AShipRocks::EdgeKind(M / 2, I);
+					if (Surveyed == 4 || Surveyed == 5)  // a seawall (with a riprap toe)
+					{
+						Wall[I] = 1;
+						Walled++;
+						continue;
+					}
+					if (Surveyed != 0 && Surveyed != 9) continue;  // (9: the Bahamas' ironshore, guessed)
 					const double AX = Poly.pts[2 * I], AZ = Poly.pts[2 * I + 1], BX = Poly.pts[2 * J], BZ = Poly.pts[2 * J + 1];
 					const int32 Samples = FMath::Clamp(FMath::CeilToInt32(FMath::Sqrt(FMath::Square(BX - AX) + FMath::Square(BZ - AZ)) / 20), 1, 400);
 					int32 Near = 0;
@@ -144,6 +157,8 @@ void AShipWorld::Build()
 					Walled += Wall[I];
 				}
 			ShorePoints += Wall.Num();
+			if (Walls.Num() < Islands) Walls.SetNum(Islands);
+			Walls[M / 2] = Wall;
 			BuildShore(Poly, Sand ? Sand : Material, Land, Wall, WallMaterial);
 			continue;
 		}
