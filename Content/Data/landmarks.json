@@ -1521,6 +1521,277 @@
      "scale": 2.2
     }
    ]
+  },
+  {
+   "name": "waldorf",
+   "mesh": "/Game/Landmarks/SM_Waldorf",
+   "origin": [
+    -7128.4,
+    -1692.2
+   ],
+   "x": [
+    0.0,
+    -1.0
+   ],
+   "y": [
+    -1.0,
+    -0.0
+   ],
+   "scale_x": 1.0,
+   "lot": [
+    -4.0,
+    -9.0,
+    46.0,
+    90.8
+   ],
+   "footprint": [
+    0.6,
+    0.0,
+    44.5,
+    62.0
+   ],
+   "neon_brightness": 9.0,
+   "lights": [
+    {
+     "kind": "point",
+     "at": [
+      8.0,
+      9.8,
+      319.40000000000003
+     ],
+     "colour": [
+      255,
+      30,
+      20
+     ],
+     "lumens": 60,
+     "reach": 14
+    },
+    {
+     "kind": "point",
+     "at": [
+      39.0,
+      40.8,
+      319.40000000000003
+     ],
+     "colour": [
+      255,
+      30,
+      20
+     ],
+     "lumens": 60,
+     "reach": 14
+    },
+    {
+     "kind": "point",
+     "at": [
+      28.0,
+      52.0,
+      31.6
+     ],
+     "colour": [
+      90,
+      220,
+      255
+     ],
+     "lumens": 500,
+     "reach": 14
+    },
+    {
+     "kind": "point",
+     "at": [
+      16.29731791590584,
+      0.41578643536771187,
+      5.3
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 260,
+     "reach": 8
+    },
+    {
+     "kind": "point",
+     "at": [
+      19.249136400716303,
+      0.9512933286298342,
+      5.3
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 260,
+     "reach": 8
+    },
+    {
+     "kind": "point",
+     "at": [
+      22.20095488552677,
+      1.486800221891957,
+      5.3
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 260,
+     "reach": 8
+    },
+    {
+     "kind": "point",
+     "at": [
+      25.152773370337233,
+      2.022307115154079,
+      5.3
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 260,
+     "reach": 8
+    },
+    {
+     "kind": "point",
+     "at": [
+      28.1045918551477,
+      2.5578140084162015,
+      5.3
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 260,
+     "reach": 8
+    },
+    {
+     "kind": "point",
+     "at": [
+      31.056410339958163,
+      3.0933209016783243,
+      5.3
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 260,
+     "reach": 8
+    },
+    {
+     "kind": "rect",
+     "at": [
+      23.337709762199324,
+      3.624038708902979,
+      3.0
+     ],
+     "aim": [
+      0.1785022977540408,
+      -0.9839394949368216,
+      -0.3
+     ],
+     "width": 18.0,
+     "height": 5.0,
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 900,
+     "reach": 12
+    }
+   ],
+   "props": [
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      8.0,
+      20.0,
+      31.0
+     ],
+     "yaw": 87.96244970562498,
+     "scale": 1.5757668937177411
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      8.0,
+      40.0,
+      31.0
+     ],
+     "yaw": 101.72957284974527,
+     "scale": 1.5929085752827787
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      12.0,
+      58.0,
+      31.0
+     ],
+     "yaw": 188.15013297458756,
+     "scale": 1.5733207376926146
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      42.0,
+      58.0,
+      31.0
+     ],
+     "yaw": 176.0876176983041,
+     "scale": 1.4681551999840463
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      5.0,
+      -5.592920353982222,
+      0.0
+     ],
+     "yaw": 223.649586767361,
+     "scale": 2.0996694251659576
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      12.5,
+      -4.232300884955553,
+      0.0
+     ],
+     "yaw": 205.1913028986942,
+     "scale": 1.8425862558395834
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      35.0,
+      -0.15044247787554976,
+      0.0
+     ],
+     "yaw": 24.7721781872136,
+     "scale": 1.8112382561517835
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      42.5,
+      1.2101769911511182,
+      0.0
+     ],
+     "yaw": 325.5659948166479,
+     "scale": 2.1889126487955184
+    }
+   ]
   }
  ]
 }

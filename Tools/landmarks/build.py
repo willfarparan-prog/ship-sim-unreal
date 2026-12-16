@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 
 from kit import lin  # noqa: E402
 
-LANDMARKS = ["colony", "carlyle", "beacon"]
+LANDMARKS = ["colony", "carlyle", "beacon", "waldorf"]
 OUT = os.path.join(HERE, "models")
 DATA = os.path.join(PROJECT, "Content", "Data", "landmarks.json")
 PREVIEW = os.path.join(PROJECT, "Saved", "Landmarks")
@@ -104,6 +104,7 @@ def render_previews(name, mesh):
 
 
 def render(mesh, eye, at, fov, night, size=(900, 1100)):
+    size = tuple(size)
     Wd, Ht = size
     eye, at = np.asarray(eye, float), np.asarray(at, float)
     f = at - eye
@@ -133,10 +134,14 @@ def render(mesh, eye, at, fov, night, size=(900, 1100)):
         n = N.mean(1)
         n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
         base = np.clip(C[:, :, :3].mean(1), 0, 1)
+        if mat == "Ground":
+            # The lawn takes the grass scan's own colour in the game (white vertex colour): green here.
+            base = np.where(C[:, 0, 3:4] < 0.15, base * np.array([0.22, 0.38, 0.12]), base)
         if mat == "Neon":
             colour = base * (6.0 if night else 0.9) + (0.6 if night else 0.2)
-        elif mat == "Glass":
-            colour = base * 0.35 + (np.array([1.0, 0.75, 0.45]) * (C[:, 0, 3:4] > 0.6) * 0.8 if night else 0)
+        elif mat in ("Glass", "Curtain"):
+            # lit as M_LandmarkGlass lights them (Lit 0.55)
+            colour = base * 0.35 + (np.array([1.0, 0.75, 0.45]) * ((C[:, 0, 3:4] * 7.31 + 0.17) % 1.0 >= 0.45) * 0.8 if night else 0)
         else:
             lam = np.clip(n @ sun, 0, 1)[:, None]
             amb = 0.35 + 0.15 * n[:, 2:3]

@@ -21,7 +21,20 @@ import numpy as np
 #   Neon    a lit tube or lamp: colour = what it glows; alpha = 1 tube, 0.5 bulb/LED strip
 #   Fabric  awnings and umbrellas, both sides of the cloth: colour = cloth
 #   Stone   keystone (oolite) cladding: colour = paint over it; alpha = how weathered
-MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone"]
+#   Ground  the game's ground scans, by alpha (GROUND): colour = a tint over the scan
+#   Curtain a tower's curtain-wall glass: reflects the sky by day, rooms lit at night;
+#           colour = the glass's tint; alpha = which room (as Glass), storeys 3.2 m
+MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone", "Ground", "Curtain"]
+
+# Ground's alpha: which surface (Tools/unreal/setup.py's lm_ground_material).
+GROUND = {
+    "lawn": 0.05,       # mown grass (white = the scan's own green)
+    "pavers": 0.25,     # concrete pavers, herringbone
+    "concrete": 0.45,   # concrete slabs: paths, a seawall's cap
+    "flagstone": 0.65,  # coral stone laid as crazy paving, mortar joints between
+    "rock": 0.82,       # rough oolite: boulders, cut blocks, gravel
+    "mulch": 0.95,      # bark mulch, soil
+}
 
 
 def lin(c):

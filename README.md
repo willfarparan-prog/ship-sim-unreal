@@ -954,6 +954,43 @@ Next door to the Colony stands the Beacon Hotel, 720 Ocean Drive (1936, Harry O.
   the letters lit white. Under the canvas canopy, cobalt café umbrellas and a
   string of bulbs along the porch.
 
+Downtown, across Biscayne Boulevard from Bayfront Park, rises the Waldorf
+Astoria Hotel & Residences, 300 Biscayne Boulevard (Sieger Suarez Architects
+with Carlos Ott; opening 2028). It is modelled finished, as the renders and its
+glazed lower cubes show. In December 2026 the top is still being clad.
+- **Site:** OpenStreetMap way 1459955388, the one-acre lot between NE 3rd Street
+  and the Holiday Inn (45 m on Biscayne, 90 m deep). The tower is square with
+  the street grid at the lot's north end, as the satellite view shows, while
+  Biscayne runs 10 degrees off north in front of it.
+- **Tower:** nine cubes of eleven storeys, 35.2 m each, to the 317 m roof
+  (Wikipedia, Dezeen, CTBUH). Each cube sits 1-3 m out of line with the one
+  below, and the top one 4.5 m. A recessed amenity storey separates the cubes,
+  with warm soffits under the overhangs. A column of recessed balconies with
+  glass rails runs down one corner of each cube. The WA monogram is near the
+  top of the east and west faces, and red aircraft lights mark the roof
+  corners.
+- **Glass:** a new curtain-wall material, `M_LandmarkCurtainGlass` (`Curtain`
+  in `kit.py`). It is dark blue coated glass between mullions, with a slab line
+  at each 3.2 m storey. By day it reflects the sky and the city below, worked
+  out in the shader from the view and the Fresnel term, since the game has no
+  reflections to borrow. Each pane is tipped a hair, so the reflection breaks
+  up pane by pane as on a real tower. At night rooms are lit by chance: about
+  a quarter of the residences and half of the amenity floors, brighter toward
+  each storey's ceiling, some warm, some cooler white. An alpha under 0.04
+  makes opaque coloured glass instead: the podium's pale blue-grey panels,
+  with teal ones in clusters, as in the 2026 photographs.
+- **Podium and street:** parking floors behind the coloured glass, a glazed
+  lobby, a bronze canopy on Biscayne with warm lights under it, a pool deck
+  with palms on the roof, and coconut palms along the sidewalk.
+- **Sources:** the Commons photographs "Waldorf astoria 1/2/3.jpg" (July to
+  October 2026) and "Waldorf Astoria Hotel and Residences Construction Downtown
+  Miami*.jpg", the Dezeen renders (13 May 2022), and satellite imagery.
+- **Estimates:** no drawings are public. The cube's plan, 33 x 33 m, comes from
+  the photographs (width against a cube's height) and the floor area. Each
+  cube's offset comes from the renders. The podium is 31 m high and 62 m
+  deep. The lobby, the canopy and the pool are placed, not surveyed, and so
+  are which corners carry the balconies and which faces the monogram.
+
 `Tools/landmarks/<name>.py` builds each one from `kit.py` (boxes, extruded
 outlines, tubes), `letters.py` (channel letters with neon tubes inside
 each stroke) and `parts.py` (windows set in a wall, café umbrellas); `build.py` writes the glTF and `Content/Data/landmarks.json`
@@ -963,8 +1000,11 @@ engine:
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py [--preview]
     SHIPSIM_STEPS=landmarks "$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
 
-The import makes `/Game/Landmarks/SM_<Name>` and six materials, chosen by the
-mesh's slot names; each vertex's alpha tells the material more. Stucco is
+The import makes `/Game/Landmarks/SM_<Name>` and eight materials, chosen by the
+mesh's slot names; each vertex's alpha tells the material more. Ground (parks,
+plazas) uses the game's own ground scans, picked by alpha: lawn, pavers,
+concrete slabs, coral flagstone (keystone grain in Voronoi stones with mortar
+joints), rough oolite, and mulch. Stucco is
 painted render (Poly Haven's White Stucco by Amal Kumar), stone the painted
 keystone's pitted grain (Rough Concrete by Dimitrios Savva) on upright faces
 and terrazzo (Terrazzo Tiles by Amal Kumar) on floors, all CC0, fetched by
@@ -972,7 +1012,8 @@ and terrazzo (Terrazzo Tiles by Amal Kumar) on floors, all CC0, fetched by
 alpha stains them with the old concrete scan, more low down. Paint's
 alpha is its roughness. Glass shows a room behind each pane, chosen by the
 alpha: blinds, curtains or dark, lit warm at night. Neon is a tube
-(alpha 1) with a white-hot core or an LED strip (alpha 0.5).
+(alpha 1) with a white-hot core or an LED strip (alpha 0.5). Curtain is a tower's curtain wall
+(see the Waldorf Astoria above).
 
 Canvas (awnings, umbrellas) is built with both its sides; the shadow map
 can't let sunlight through it, so the faces looking down glow a little with
@@ -999,6 +1040,7 @@ aims the camera that high above `-ShipLookAt`):
     Tools/landmarks/shots.sh colony-night -1418.4,-1625.3 0.66,0.75 1.25 21.5 -ShipLookUp=8
     Tools/landmarks/shots.sh carlyle-night -1274.72,-2327.91 0.99,0.143 1.9 21.0 -ShipLookUp=7
     Tools/landmarks/shots.sh beacon-night -1425.12,-1586.42 0.976,0.218 1.45 21.0 -ShipLookUp=8
+    Tools/landmarks/shots.sh waldorf-night -7154.9,-1720.2 0.94,0.34 18 21.5 -ShipLookUp=160
 
 ### Street, beach and dock props
 

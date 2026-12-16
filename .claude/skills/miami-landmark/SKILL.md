@@ -103,6 +103,7 @@ Standing rules:
   - Neon: 1 = tube with a hot core, 0.5 = LED strip
   - Fabric: canvas, both sides
   - Stone: keystone on walls, terrazzo on floors
+  - Curtain: a tower's curtain-wall glass: rooms as Glass, under 0.04 opaque coloured glass
 - **Shared parts (`parts.py`):** `window(m, x0, x1, z0, z1, panes, face, y, frame, sill, deep, glass)`
   (y = the wall's face plane; deep slightly under 0 puts glass on a wall with no hole) and
   `umbrella(m, cx, cy, r, z, glow, canvas, bulb, lumens)`. Per-building pieces to copy:
@@ -178,5 +179,16 @@ needs a real light beside it.
 - **Other sessions** may be building another landmark in the same folder. Edit `build.py`,
   `kit.py` and `setup.py` with targeted replacements, never whole-file writes. Don't shoot while
   their build runs (the module goes missing).
+- **Towers and curtain walls** (`waldorf.py`):
+  - Glaze them with `Curtain` (`M_LandmarkCurtainGlass`). It reflects the sky in
+    the shader; alpha picks the room as with Glass, and under 0.04 gives opaque
+    coloured glass.
+  - Paint and Glass go nearly black in shade: there are no reflections and no GI.
+  - Tip each pane's normal about 0.7 degrees so the reflection breaks up.
+  - Choose which rooms are lit in Python (`waldorf.lit()`), since the material
+    lights 55% of panes by its own rule.
+  - Shots: the camera sits zoom x 22 m from the target, level with it. A 317 m
+    tower needs zoom 18 and `-ShipLookUp` at mid-height.
+  - An east face is in the sun only up to about 8.5 h.
 - **Lots.** A lot clears the city's boxes, trees and wall dressing (`ShipLandmarks::Covers`).
   Make sure the lot (`build.py`) covers the sidewalk in front.

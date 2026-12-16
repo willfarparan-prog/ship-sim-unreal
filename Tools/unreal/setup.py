@@ -1716,7 +1716,7 @@ def import_marinas():
 # the vertex colour, and its alpha means something to each (kit.py).
 LANDMARKS = os.path.join(PROJECT, "Tools", "landmarks")
 LM = "/Game/Landmarks"
-LM_KINDS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone"]
+LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
 
 
 def lm_material(name):
@@ -1858,6 +1858,62 @@ def lm_glass_material():
     return lm_finish(material, "M_LandmarkGlass")
 
 
+def lm_curtain_material():
+    """A tower's curtain wall (Tools/landmarks/waldorf.py): dark blue coated glass
+    that by day reflects the sky and the city below it (worked out here, from the
+    reflected view and the Fresnel term, since there is no Lumen to give a
+    reflection; each pane's normal is tipped a hair, so the reflection breaks up
+    pane by pane as on a real tower), and by night shows rooms lit by chance as
+    M_LandmarkGlass does (alpha picks), brighter toward the ceiling of each
+    3.2 m storey, warm or cooler white. Alpha under 0.04 is opaque coloured
+    glass (spandrel panels), its colour seen under the reflection. Its name holds "Glass" so the game
+    lights it (Glow, Day: Game/ShipLandmarks.cpp)."""
+    material = lm_material("M_LandmarkCurtainGlass")
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs = [("VC", colour), ("VA", (colour, "A")),
+              ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120)),
+              ("NW", node(material, unreal.MaterialExpressionVertexNormalWS, -900, 200)),
+              ("V", node(material, unreal.MaterialExpressionCameraVectorWS, -900, 280)),
+              ("Glow", param(material, "scalar", "Glow", 0.0, -900, 360)),
+              ("Day", param(material, "scalar", "Day", 0.0, -900, 440)),
+              ("Lit", param(material, "scalar", "Lit", 0.55, -900, 520)),
+              ("SkyK", param(material, "scalar", "Sky", 1.6, -900, 600)),
+              ("RoomK", param(material, "scalar", "Rooms", 1.3, -900, 680))]
+    code = (
+        "float3 N = normalize(NW);\n"
+        "float3 Vv = normalize(V);\n"
+        "float ndv = saturate(dot(N, Vv));\n"
+        "float3 R = 2.0 * dot(N, Vv) * N - Vv;\n"
+        "// what it reflects: the sky, paler to the horizon; the city and the bay below\n"
+        "float3 sky = lerp(float3(0.50, 0.62, 0.76), float3(0.10, 0.23, 0.54), pow(saturate(R.z), 0.55));\n"
+        "sky = lerp(sky, float3(0.07, 0.085, 0.08), saturate(-R.z * 5.0));\n"
+        "float F = 0.16 + 0.84 * pow(1.0 - ndv, 5.0);\n"
+        "// the room behind, lit or not (M_LandmarkGlass's rule)\n"
+        "float r = VA;\n"
+        "// alpha under 0.04: opaque coloured glass (a podium's spandrel panels): its own colour, no room\n"
+        "if (r < 0.04) {\n"
+        "  Emit = sky * F * Day * SkyK;\n"
+        "  Roughness = 0.08;\n"
+        "  return VC.rgb * 0.85;\n"
+        "}\n"
+        "float lit = step(1.0 - Lit, frac(r * 7.31 + 0.17));\n"
+        "float fz = frac(abs(UV.y) / 3.2);\n"
+        "float3 lamp = lerp(float3(1.0, 0.70, 0.40), float3(1.0, 0.86, 0.66), step(0.6, frac(r * 13.7)));\n"
+        "float shape = lerp(0.45, 1.0, smoothstep(0.15, 0.95, fz)) * (fz > 0.9 ? 1.25 : 1.0) * (fz < 0.3 ? 0.55 : 1.0);\n"
+        "float3 room = lamp * shape * lerp(0.55, 1.0, frac(r * 29.3));\n"
+        "Emit = sky * F * Day * SkyK + room * lit * Glow * RoomK * (1.0 - F);\n"
+        "Roughness = 0.04;\n"
+        "return VC.rgb * 0.18;\n")
+    shade = custom(material, -450, 0, "Curtain wall", code, inputs, f3, [("Emit", f3), ("Roughness", f1)])
+    spec = node(material, unreal.MaterialExpressionConstant, -300, 300, r=1.0)
+    mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(shade, "Emit", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    return lm_finish(material, "M_LandmarkCurtainGlass")
+
+
 def lm_neon_material():
     """A neon tube or LED strip: pale tinted glass by day; lit (Glow 0..1) it
     glows its vertex colour, white-hot down the middle of the tube as you see
@@ -1913,10 +1969,77 @@ def lm_fabric_material():
     return lm_finish(material, "M_LandmarkFabric")
 
 
+def lm_ground_material():
+    """The ground of a park or plaza, on the game's own ground scans: alpha picks
+    the surface (Tools/landmarks/kit.py's GROUND), the vertex colour tints it
+    (white: the scan as it is). Lawn and pavers as the streets have them;
+    concrete slabs; coral flagstone (the keystone's grain, a stone per Voronoi
+    cell with its own tone, grey mortar between); rough oolite on every face;
+    mulch (the rough grass's grain, browned)."""
+    name = "M_LandmarkGround"
+    material = lm_material(name)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    code = (
+        "float2 uv = UV.xy;\n"
+        "float3 Y = float3(0.2126, 0.7152, 0.0722);\n"
+        "float3 colour; float2 n; float rough;\n"
+        "if (VA < 0.15) {            // lawn, 1 m scan\n"
+        "  float4 c = LawnC.Sample(LawnCSampler, uv / 1.0);\n"
+        "  float4 c2 = LawnC.Sample(LawnCSampler, uv / 7.3 + 0.37);\n"
+        "  colour = c.rgb * lerp(0.85, 1.12, dot(c2.rgb, Y) * 2.2) * VC.rgb;\n"
+        "  n = LawnN.Sample(LawnNSampler, uv).rg * 2 - 1; rough = 0.95;\n"
+        "} else if (VA < 0.35) {     // pavers, 2 m\n"
+        "  float4 c = PaversC.Sample(PaversCSampler, uv / 2.0);\n"
+        "  colour = c.rgb * VC.rgb; n = PaversN.Sample(PaversNSampler, uv / 2.0).rg * 2 - 1; rough = c.a;\n"
+        "} else if (VA < 0.55) {     // concrete slabs, 2 m\n"
+        "  float4 c = WalkC.Sample(WalkCSampler, uv / 2.0);\n"
+        "  colour = c.rgb * VC.rgb; n = WalkN.Sample(WalkNSampler, uv / 2.0).rg * 2 - 1; rough = c.a;\n"
+        "} else if (VA < 0.9) {      // coral stone: flagstone, or rough\n"
+        "  float4 k = KeystoneC.Sample(KeystoneCSampler, uv / 1.23);\n"
+        "  float3 mk = KeystoneC.SampleLevel(KeystoneCSampler, 0.5, 12).rgb;\n"
+        "  float v = lerp(1, dot(k.rgb / max(mk, 0.01), Y), 0.7);\n"
+        "  n = KeystoneN.Sample(KeystoneNSampler, uv / 1.23).rg * 2 - 1;\n"
+        "  rough = 0.9;\n"
+        "  if (VA < 0.75) {\n"
+        "    // Voronoi cells about 0.7 m: each a stone, mortar where two meet.\n"
+        "    float2 p = uv / 0.7; float2 i0 = floor(p); float d1 = 9, d2 = 9; float id = 0;\n"
+        "    for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {\n"
+        "      float2 c = i0 + float2(a, b);\n"
+        "      float2 h = frac(sin(float2(dot(c, float2(127.1, 311.7)), dot(c, float2(269.5, 183.3)))) * 43758.5453);\n"
+        "      float d = length(c + 0.15 + 0.7 * h - p);\n"
+        "      if (d < d1) { d2 = d1; d1 = d; id = h.x; } else if (d < d2) d2 = d;\n"
+        "    }\n"
+        "    float joint = 1 - smoothstep(0.025, 0.06, d2 - d1);\n"
+        "    v *= lerp(0.9, 1.06, id);\n"
+        "    colour = lerp(VC.rgb * v, VC.rgb * 0.55 * float3(0.95, 0.95, 0.97), joint);\n"
+        "    n = lerp(n * 0.8, float2(0, 0), joint);\n"
+        "  } else {\n"
+        "    colour = VC.rgb * v; n *= 1.6;\n"
+        "  }\n"
+        "} else {                    // mulch\n"
+        "  float4 c = WildC.Sample(WildCSampler, uv / 0.8);\n"
+        "  float3 mc = WildC.SampleLevel(WildCSampler, 0.5, 12).rgb;\n"
+        "  colour = VC.rgb * lerp(1, dot(c.rgb / max(mc, 0.01), Y), 0.8);\n"
+        "  n = WildN.Sample(WildNSampler, uv / 0.8).rg * 2 - 1; rough = 0.97;\n"
+        "}\n"
+        "N = normalize(float3(n, 1));\n"
+        "Roughness = rough;\n"
+        "return colour;\n")
+    inputs = scan_inputs(material, ("Lawn", "Pavers", "Walk", "Keystone", "Wild"))
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs += [("VC", colour), ("VA", (colour, "A")), ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120))]
+    shade = custom(material, -450, 0, "Ground", code, inputs, f3, [("N", f3), ("Roughness", f1)])
+    mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(shade, "N", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    return lm_finish(material, name)
+
+
 def import_landmarks():
-    road_textures(LM_SCANS)
+    road_textures(LM_SCANS + ["Lawn", "Pavers", "Walk", "Wild"])
     mats = {"Stucco": lm_wall_material("Stucco"), "Stone": lm_wall_material("Stone"), "Paint": lm_paint_material(),
-            "Glass": lm_glass_material(), "Neon": lm_neon_material(), "Fabric": lm_fabric_material()}
+            "Glass": lm_glass_material(), "Neon": lm_neon_material(), "Fabric": lm_fabric_material(),
+            "Ground": lm_ground_material(), "Curtain": lm_curtain_material()}
     source = os.path.join(LANDMARKS, "models")
     only = os.environ.get("SHIPSIM_LANDMARKS", "").split()
     for file in sorted(os.listdir(source)):
