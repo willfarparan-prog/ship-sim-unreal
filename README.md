@@ -1087,6 +1087,23 @@ aims the camera that high above `-ShipLookAt`):
     Tools/landmarks/shots.sh celino-night -1444.88,-1503.56 0.975,0.222 2.0 21.0 -ShipLookUp=11
     Tools/landmarks/shots.sh waldorf-night -7154.9,-1720.2 0.94,0.34 18 21.5 -ShipLookUp=160
 
+**The Plymouth Hotel**, 336 21st Street at Park Avenue (Anton Skislewicz, 1940),
+`Tools/landmarks/plymouth.py`, as it is today: the fluted 22 m pylon and round
+corner drum, slit windows, ribbon windows with their eyebrows, peach PLYMOUTH on
+the two marquees, peach-edged cream awnings and umbrellas behind the marble
+terrace rail, the old pole sign (PLYMOUTH HOTEL, PRIVATE POOL IN PATIO), hedges,
+palms, the corner's street tree, the pool court behind. Footprint from
+OpenStreetMap (way 255437948), moved 3 m to where the panoramas put the walls;
+the street fronts triangulated from Google Street View of August 2026 and checked
+by rendering the model from the same viewpoints; details from Wikimedia Commons
+photos (P. Hughes, CC BY 4.0) and the 1940s postcards there (all looked at, not
+copied; no textures or models taken). At night: the walls and pylon washed warm,
+lit windows, lanterns, peach neon letters, the lit sign, lamps under umbrellas
+and awnings, the pool glowing. Estimates: depths and projections, the court side,
+the pool, the roof; the lighting's colours (from a dusk photograph).
+
+    Tools/landmarks/shots.sh plymouth-night -1318.9,-3785.0 -0.385,-0.923 2.1 21.2 -ShipLookUp=10
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time

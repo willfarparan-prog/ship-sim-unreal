@@ -1717,7 +1717,7 @@ def import_marinas():
 # the vertex colour, and its alpha means something to each (kit.py).
 LANDMARKS = os.path.join(PROJECT, "Tools", "landmarks")
 LM = "/Game/Landmarks"
-LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
+LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground", "Leaf"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
 
 
 def lm_material(name):
@@ -2036,11 +2036,30 @@ def lm_ground_material():
     return lm_finish(material, name)
 
 
+def lm_leaf_material():
+    """Palm fronds, grass and shrubs: the sun through them (two-sided foliage).
+    The mesh has both sides of each leaf."""
+    material = lm_material("M_LandmarkLeaf")
+    material.set_editor_property("two_sided", False)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    colour = node(material, unreal.MaterialExpressionVertexColor, -500, 0)
+    rough = node(material, unreal.MaterialExpressionConstant, -300, 200, r=0.75)
+    spec = node(material, unreal.MaterialExpressionConstant, -300, 300, r=0.25)
+    through = custom(material, -300, 100, "Through", "return VC.rgb * float3(0.5, 0.6, 0.25);", [("VC", colour)],
+                     unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(through, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    return lm_finish(material, "M_LandmarkLeaf")
+
+
 def import_landmarks():
     road_textures(LM_SCANS + ["Lawn", "Pavers", "Walk", "Wild"])
     mats = {"Stucco": lm_wall_material("Stucco"), "Stone": lm_wall_material("Stone"), "Paint": lm_paint_material(),
             "Glass": lm_glass_material(), "Neon": lm_neon_material(), "Fabric": lm_fabric_material(),
-            "Ground": lm_ground_material(), "Curtain": lm_curtain_material()}
+            "Ground": lm_ground_material(), "Curtain": lm_curtain_material(),
+            "Leaf": lm_leaf_material()}
     source = os.path.join(LANDMARKS, "models")
     only = os.environ.get("SHIPSIM_LANDMARKS", "").split()
     for file in sorted(os.listdir(source)):

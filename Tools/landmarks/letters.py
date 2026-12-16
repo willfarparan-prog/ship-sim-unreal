@@ -50,6 +50,20 @@ def glyph(ch, sw, wide=0.78):
         return w, [([(l, b), (l, t)], False), (bowl, False)]
     if ch == "K":
         return w, [([(l, b), (l, t)], False), ([(r, t), (l + 0.02, 0.42)], False), ([(w * 0.36, 0.58), (r, b)], False)]
+    if ch == "I":
+        w = sw * 1.5
+        return w, [([(w / 2, b), (w / 2, t)], False)]
+    if ch == "M":
+        w = wide * 1.3
+        return w, [([(l, b), (l + 0.05, t), (w / 2, 0.34), (w - h - 0.05, t), (w - h, b)], False)]
+    if ch == "S":
+        w = wide * 0.86
+        ry = (t - m) / 2
+        rx = w / 2 - h
+        return w, [(ellipse(w / 2, m + ry, rx, ry, 30, 270) + ellipse(w / 2, m - ry, rx, ry, 90, -150)[1:], False)]
+    if ch == "U":
+        cy = 0.34
+        return w, [([(l, t), (l, cy)] + ellipse(w / 2, cy, w / 2 - h, cy - h, 180, 360)[1:] + [(r, t)], False)]
     if ch == " ":
         return wide * 0.45, []
     if ch == "B":
@@ -57,6 +71,8 @@ def glyph(ch, sw, wide=0.78):
         top = [(l, t), (w * 0.55, t)] + ellipse(w * 0.55, 0.76, r - 0.04 - w * 0.55, t - 0.76, 90, -90)[1:] + [(l, 0.52)]
         bot = [(l, 0.52), (w * 0.58, 0.52)] + ellipse(w * 0.58, 0.265 + h / 2, r - w * 0.58, 0.52 - 0.265 - h / 2, 90, -90)[1:] + [(l, b)]
         return w, [([(l, b), (l, t)], False), (top, False), (bot, False)]
+    if ch == "V":
+        return w, [([(h, t), (w / 2, b), (w - h, t)], False)]
     # Script lower case, for signs like "The": an x-height of 0.62, rounded, slanted a little.
     if ch == "h":
         w = wide * 0.86
@@ -104,17 +120,17 @@ def lay_out(text, sw, gap=0.16, wide=0.78):
     return out, x
 
 
-def channel_letter(mesh, strokes, place, depth, face_colour, neon_colour, sw, tube_r, return_colour=None):
+def channel_letter(mesh, strokes, place, depth, face_colour, neon_colour, sw, tube_r, return_colour=None, sides=6, step=0.06, mat="Paint"):
     """One channel letter on a wall. place(u, v, d) -> world point: u across the
     letter, v up, d out from the wall (0 at the wall). The body stands depth out;
     the neon runs round each stroke just off its face."""
     return_colour = return_colour or face_colour
     for line, closed in strokes:
         outer, holes = stroke_outline(line, sw, closed)
-        _extrude(mesh, outer, holes, place, 0.0, depth, face_colour, return_colour)
+        _extrude(mesh, outer, holes, place, 0.0, depth, face_colour, return_colour, mat)
         for loop in tube_loops(line, closed, sw):
-            path = [place(u, v, depth + tube_r * 1.6) for u, v in _dense(loop, 0.06)]
-            mesh.tube(path, tube_r, "Neon", neon_colour, 1.0, sides=6, closed=True)
+            path = [place(u, v, depth + tube_r * 1.6) for u, v in _dense(loop, step)]
+            mesh.tube(path, tube_r, "Neon", neon_colour, 1.0, sides=sides, closed=True)
             # The glass housings' standoffs are too small to see; the tube's back
             # electrodes too. The tube alone reads as the sign.
 
@@ -130,7 +146,7 @@ def _dense(loop, step):
     return out
 
 
-def _extrude(mesh, outer, holes, place, d0, d1, face, side):
+def _extrude(mesh, outer, holes, place, d0, d1, face, side, mat="Paint"):
     """A flat letter shape (letter units) pushed out from d0 to d1 through place()."""
     import mapbox_earcut as earcut
     from kit import _area
@@ -144,9 +160,9 @@ def _extrude(mesh, outer, holes, place, d0, d1, face, side):
         a, b, c = verts[i], verts[j], verts[k]
         if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0:
             b, c = c, b
-        mesh.tri(P(a, d1), P(b, d1), P(c, d1), "Paint", face, 0.45)
+        mesh.tri(P(a, d1), P(b, d1), P(c, d1), mat, face, 0.45 if mat == "Paint" else 0.1)
     for ring in rings:
         n = len(ring)
         for q in range(n):
             a, b = ring[q], ring[(q + 1) % n]
-            mesh.quad(P(a, d0), P(b, d0), P(b, d1), P(a, d1), "Paint", side, 0.5)
+            mesh.quad(P(a, d0), P(b, d0), P(b, d1), P(a, d1), mat, side, 0.5 if mat == "Paint" else 0.1)

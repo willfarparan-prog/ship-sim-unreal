@@ -24,7 +24,8 @@ import numpy as np
 #   Ground  the game's ground scans, by alpha (GROUND): colour = a tint over the scan
 #   Curtain a tower's curtain-wall glass: reflects the sky by day, rooms lit at night;
 #           colour = the glass's tint; alpha = which room (as Glass), storeys 3.2 m
-MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone", "Ground", "Curtain"]
+#   Leaf    palm fronds, grass, shrubs, both sides: colour = the leaf
+MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone", "Ground", "Curtain", "Leaf"]
 
 # Ground's alpha: which surface (Tools/unreal/setup.py's lm_ground_material).
 GROUND = {
@@ -73,7 +74,7 @@ class Mesh:
             N.append(flat if n is None else unit(n))
             U.append(t)
             C.append(rgba)
-        if mat == "Fabric":
+        if mat in ("Fabric", "Leaf"):
             # Canvas is thin: its other side too, facing the other way (the material
             # is one-sided, so each side is lit as itself).
             for v, n, t in ((a, na, uv[0]), (c, nc, uv[2]), (b, nb, uv[1])):
