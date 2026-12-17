@@ -83,7 +83,10 @@ are a few hundred triangles each.
   wheelhouse screen; `map.sh` draws and times the full-screen map and checks
   its clicks, panning, zoom and boat dragging; `dock.sh` checks the pier, fenders, mooring
   lines and docking job against four runs of the browser's. `all.sh` runs every
-  check and prints a line each (about 15 minutes).
+  check and prints a line each (about 15 minutes). The browser keeps its coarse
+  coast where the game has real shores spliced in, so the checks that replay its
+  runs (`tutorial`, `traffic`, `tow`, `dock`, `bridge`) do it on the browser's
+  own world, `browser-world.json`, which `Tools/export/world.mjs` writes too.
 - `Tools/perf` - `bench.sh <label> [flags]` times a picture run with Unreal's
   CSV profiler (`UNCAPPED=1`: without the 60 fps cap, so GPU times show the
   work; `TRACE=1`: also an Unreal Insights trace) and `summary.py` prints the
@@ -655,8 +658,10 @@ too (`M_Built`, `Tools/unreal/built.hlsl`).
 four a frame, nearest first: main roads, bridges and causeways out to the draw
 distance (8 km at most), streets to 3 km; the port yards and piers with the main
 roads, the parking lots with the streets. Downtown, the busiest place, is about
-660 000 vertices; with the paved ground and seawalls the game still holds 60
-frames a second downtown (at most about 2 ms of GPU a frame).
+1.3 million vertices, half of them the kerbs and the lawns behind the sidewalks
+(`roads.sh` allows 1.4 million). Before those, at 660 000, the game held 60
+frames a second downtown (at most about 2 ms of GPU a frame); it has not been
+timed since.
 
 **The material** (`M_Road`, `Tools/unreal/road.hlsl`). Scanned asphalt (main
 roads darker and fresher), concrete and herringbone-paver walks, mown lawn and

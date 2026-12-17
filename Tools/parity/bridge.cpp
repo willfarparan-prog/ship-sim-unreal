@@ -78,7 +78,8 @@ int main(int argc, char** argv)
 	Json::Parse(ReadFile(parity + "reference-bridge.json"), ref);
 	const std::string pixels = ReadFile(parity + "reference-bridge.bin");
 	Json::Parse(ReadFile(data + "boats.json"), jb);
-	Json::Parse(ReadFile(data + "world.json"), jw);
+	// The browser's own coast (Tools/export/world.mjs): the game's has real shores spliced in.
+	Json::Parse(ReadFile(parity + "browser-world.json"), jw);
 	Json::Parse(ReadFile(data + "bathy.json"), jd);
 	const std::string bin = ReadFile(data + "bathy.bin");
 	World world;
