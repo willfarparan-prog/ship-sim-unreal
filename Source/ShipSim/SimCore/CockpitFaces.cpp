@@ -914,9 +914,9 @@ void GoFastGauge(Picture& p, double W, const CockpitData& d, const std::string& 
 	o.needle = C(0xd8231c);
 	o.bezel = Dial::Chrome;
 	o.hubColor = C(0x222222);
-	if (which == "tach0" || which == "tach1")
+	if (which == "tach0" || which == "tach1" || which == "tach2")
 	{
-		const int i = which == "tach1" ? 1 : 0;
+		const int i = which.back() - '0';
 		o.value = std::fabs(Rpm(d, i)) / 1000;
 		o.min = 0;
 		o.max = 7;
@@ -926,7 +926,21 @@ void GoFastGauge(Picture& p, double W, const CockpitData& d, const std::string& 
 		o.minor = 0.5;
 		o.labels = 1;
 		o.zones = {{6.2, 7, C(0xd8231c), 0.08}};
-		o.title = i ? "STBD RPM×1000" : "PORT RPM×1000";
+		o.title = i == 0 ? "PORT RPM×1000" : i + 1 < static_cast<int>(d.rpm.size()) ? "CENTRE RPM×1000" : "STBD RPM×1000";
+	}
+	else if (which == "heading")
+	{
+		o.value = d.hdg;
+		o.min = 0;
+		o.max = 360;
+		o.a0 = 0;
+		o.a1 = 360;
+		o.major = 30;
+		o.minor = 10;
+		o.labels = 90;
+		o.fmt = [](double v) { return v < 360 ? std::string(1, "NESW"[static_cast<int>(v) / 90]) : std::string(); };
+		o.title = "HEADING";
+		o.labelSize = 0.2;
 	}
 	else if (which == "mph")
 	{

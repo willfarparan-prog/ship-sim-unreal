@@ -127,6 +127,14 @@ void FShipSettings::Apply(AShipGameMode& Game) const
 	Exec(FString::Printf(TEXT("r.Shadow.Virtual.Enable %d"), bSharp ? 1 : 0));
 	Exec(FString::Printf(TEXT("r.DynamicGlobalIlluminationMethod %d"), bReal ? 1 : 0));  // Lumen, or none
 	Exec(FString::Printf(TEXT("r.ReflectionMethod %d"), bReal ? 1 : 2));                 // Lumen, or screen space
+	// The sky that polished paint mirrors (the Apache's clear coat): at the engine's 128 pixels
+	// a face clouds smear into haze, at 512 they show their shapes. 0 is the engine's own.
+	// Testing: -ShipMirror=<pixels>, whatever the settings.
+	const bool bMirror = bReal || Level == 3;
+	int32 Mirror = bMirror ? 512 : 0;
+	FParse::Value(FCommandLine::Get(), TEXT("ShipMirror="), Mirror);
+	Exec(FString::Printf(TEXT("r.SkyLight.RealTimeReflectionCapture.ResolutionOverride %d"), Mirror));
+	Exec(FString::Printf(TEXT("r.SkyLight.RealTimeReflectionCapture.VolumetricCloudResolutionDivider %d"), Mirror > 128 ? 1 : 2));
 	// Finer than the engine's: at its own, sills and rails throw jagged shadows along a wall.
 	if (bSharp)
 	{

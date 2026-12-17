@@ -132,6 +132,19 @@ BoatDef BoatDef::FromJson(const Json& j)
 	return d;
 }
 
+void AddBoat(std::vector<BoatDef>& fleet, const Json& extra)
+{
+	BoatDef def = BoatDef::FromJson(extra["boat"]);
+	const std::string old = extra["replaces"].Str();
+	for (BoatDef& d : fleet)
+		if (!old.empty() && d.id == old)
+		{
+			d = std::move(def);
+			return;
+		}
+	fleet.push_back(std::move(def));
+}
+
 std::vector<BoatDef> LoadBoats(const Json& root)
 {
 	std::vector<BoatDef> out;

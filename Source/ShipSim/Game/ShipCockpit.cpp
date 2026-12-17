@@ -129,7 +129,9 @@ bool AShipCockpit::Build(const FString& Id, const FVector& Offset)
 		C->RegisterComponent();
 		return C;
 	};
-	Static = MeshComponent(FString(TEXT("cockpit_")) + UTF8_TO_TCHAR(Layout["mesh"].Str(TCHAR_TO_UTF8(*Id)).c_str()), Base);
+	// (none of its own when the consoles are part of the boat's model)
+	const std::string Consoles = Layout["mesh"].Str(TCHAR_TO_UTF8(*Id));
+	if (!Consoles.empty()) Static = MeshComponent(FString(TEXT("cockpit_")) + UTF8_TO_TCHAR(Consoles.c_str()), Base);
 
 	// The moving parts, each hung from its parent part or the model.
 	const ss::Json& PartList = Layout["parts"];
@@ -177,6 +179,7 @@ bool AShipCockpit::Build(const FString& Id, const FVector& Offset)
 		Screen.T = FMath::FRand() / Screen.Hz;
 		Screen.bLit = S["lit"].Truthy();
 		Screen.Glow = S["glow"].Num(1);
+		Screen.bRound = S["round"].Truthy();
 		Screens.Add(Screen);
 
 		// The plane faces +z in its frame; its top left shows the picture's first pixel.
@@ -185,15 +188,33 @@ bool AShipCockpit::Build(const FString& Id, const FVector& Offset)
 			const auto At = [&M](int32 Row, int32 Col) { return M.At(Col * 4 + Row).Num(); };
 			return ShipData::ToUE(At(0, 0) * X + At(0, 1) * Y + At(0, 3), At(1, 0) * X + At(1, 1) * Y + At(1, 3), At(2, 0) * X + At(2, 1) * Y + At(2, 3));
 		};
-		const TArray<FVector> Verts = {Corner(-W / 2, H / 2), Corner(W / 2, H / 2), Corner(W / 2, -H / 2), Corner(-W / 2, -H / 2)};
+		TArray<FVector> Verts = {Corner(-W / 2, H / 2), Corner(W / 2, H / 2), Corner(W / 2, -H / 2), Corner(-W / 2, -H / 2)};
 		const FVector Normal = FVector::CrossProduct(Verts[1] - Verts[0], Verts[3] - Verts[0]).GetSafeNormal();
+		TArray<FVector2D> UVs = {FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1), FVector2D(0, 1)};
+		TArray<int32> Faces = {0, 2, 1, 0, 3, 2};
+		if (Screen.bRound)
+		{
+			constexpr int32 Sides = 48;
+			Verts = {Corner(0, 0)};
+			UVs = {FVector2D(0.5, 0.5)};
+			Faces.Reset();
+			for (int32 K = 0; K < Sides; K++)
+			{
+				const double A = 2 * PI * K / Sides, X = FMath::Cos(A) / 2, Y = FMath::Sin(A) / 2;
+				Verts.Add(Corner(X * W, Y * H));
+				UVs.Add(FVector2D(0.5 + X, 0.5 - Y));
+				Faces.Append({0, 1 + K, 1 + (K + 1) % Sides});
+			}
+		}
+		TArray<FVector> Normals;
+		Normals.Init(Normal, Verts.Num());
 		UProceduralMeshComponent* Quad = NewObject<UProceduralMeshComponent>(this);
 		Quad->SetupAttachment(Base);
 		Quad->RegisterComponent();
 		Quad->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Quad->SetCastShadow(false);
-		Quad->CreateMeshSection_LinearColor(0, Verts, {0, 2, 1, 0, 3, 2}, {Normal, Normal, Normal, Normal},
-			{FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1), FVector2D(0, 1)}, {}, {}, false);
+		Quad->CreateMeshSection_LinearColor(0, Verts, Faces, Normals, UVs, {}, {}, false);
+		if (Screen.bRound) Quad->SetVisibility(false);
 		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(Material, this);
 		Mat->SetScalarParameterValue(TEXT("Brightness"), 0);
 		Quad->SetMaterial(0, Mat);
@@ -238,6 +259,8 @@ void AShipCockpit::Sleep()
 	if (!bAwake) return;
 	bAwake = false;
 	for (UMaterialInstanceDynamic* Mat : ScreenMats) Mat->SetScalarParameterValue(TEXT("Brightness"), 0);
+	for (int32 I = 0; I < Screens.Num(); I++)
+		if (Screens[I].bRound) ScreenMeshes[I]->SetVisibility(false);
 	Targets.Reset();
 	FaceTextures.Reset();
 	ScopeTexture = ChartTexture = nullptr;
@@ -259,6 +282,7 @@ void AShipCockpit::Paint(int32 Index)
 	{
 		Target = UKismetRenderingLibrary::CreateRenderTarget2D(this, S.W, S.H, RTF_RGBA16f, FLinearColor::Black, false);
 		ScreenMats[Index]->SetTextureParameterValue(TEXT("Face"), Target);
+		ScreenMeshes[Index]->SetVisibility(true);
 	}
 	UCanvas* Canvas = nullptr;
 	FVector2D Size;

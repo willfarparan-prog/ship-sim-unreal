@@ -103,4 +103,6 @@ struct BoatDef
 
 /** Every boat in boats.json. */
 std::vector<BoatDef> LoadBoats(const Json& root);
+/** One of our own (Content/Data/Extra): put in place of the boat she "replaces", or at the end. */
+void AddBoat(std::vector<BoatDef>& fleet, const Json& extra);
 } // namespace ss

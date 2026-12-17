@@ -22,7 +22,7 @@ Rules of the Road.
 | Q / E | bow thruster | LB / RB |
 | T, [ ] | autopilot (off, heading, NAV with a waypoint), course | X, d-pad left/right |
 | G, I, R | anchor, engines, right the boat | |
-| 1-5 | tug, tanker, container ship, speedboat, yacht; 5 again goes to Frickie's yacht, if she is built | |
+| 1-5 | tug, tanker, container ship, speedboat (the Apache), yacht; 5 again goes to Frickie's yacht, if she is built | |
 | V | chase / helm / top view | Y |
 | Tab | leave the helm and walk about; near a helm, take it (see Walking about) | right-stick click |
 | Esc | the pause menu: map, missions, career and saves, weather, graphics, controls | |
@@ -161,6 +161,37 @@ result. It expects one person standing in an A or T pose, facing +Z in glTF.
 Jason (`Assets/Characters/jason-duval-gta-vi`) is a GTA VI likeness, so like Frickie's
 yacht he is for private play only; `.gitignore` keeps `Content/Characters`
 (him and Epic's mannequin) out of the repository.
+
+## The Apache
+
+The speedboat is a replica of the yellow Apache 47 offshore racer, #69: 14.4 m,
+deep V, three engines, 80 knots (92 mph) flat out. Press 4, or start with
+`-ShipBoat=4`. She takes the old speedboat's place everywhere, saves included.
+
+She is modelled in Blender from photographs (`Tools/apache`: `hull.py` the shape,
+`livery.py` the paint, `apache_blender.py` the model, renders and export,
+`build.py` her numbers):
+
+    B=/Applications/Blender.app/Contents/MacOS/Blender
+    $B -b --factory-startup -P Tools/apache/apache_blender.py -- --render side top hero
+    $B -b --factory-startup -P Tools/apache/apache_blender.py
+    python3 Tools/apache/build.py
+    SHIPSIM_STEPS=apache "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+    Tools/apache/shots.sh side -ShipLook=90 -ShipPitch=4 -ShipZoom=0.6
+
+- **In place of the old one:** `Content/Data/Extra/apache.json` has
+  `"replaces": "speedboat"`, so she takes that boat's slot and id; without it an
+  extra boat joins the end of the list. `"model"` names her mesh. If the mesh is not
+  imported the old speedboat is back. `boats.json` keeps the old boat, which the
+  checks against the browser game use.
+- **Paint:** a base coat under a clear coat. The game widens the coat's roughness
+  to 0.07 (`APACHE_COAT` in setup.py) so the sun flares on it, and keeps her
+  pictures at full size, since the streamer left the lettering in blocks.
+- **Reflections:** high, ultra and Realistic lighting sharpen the sky she mirrors
+  from 128 to 512 pixels a face (`Game/ShipSettings`; `-ShipMirror=<pixels>` tests
+  it). Realistic adds ray-traced reflections.
+- **Estimates:** weight (6.3 t), centre of gravity, fuel and cockpit depth, and the
+  small lettering on the badges, which the photographs do not show clearly.
 
 ## Frickie's yacht
 

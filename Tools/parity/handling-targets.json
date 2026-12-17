@@ -44,9 +44,9 @@
       }
     },
     "speedboat": {
-      "type": "go-fast, 12.5 m deep V, 70 kt",
+      "type": "Apache 47 offshore race boat (Tools/apache), 14.4 m deep V, 80 kt",
       "targets": {
-        "top_kn": [66.5, 73.5], "advance_L": [5, 40], "tactical_L": [8, 45], "turn_heel_deg": [-30, 15], "stop_L": [5, 30],
+        "top_kn": [76, 84], "advance_L": [5, 40], "tactical_L": [8, 45], "turn_heel_deg": [-30, 15], "stop_L": [5, 30],
         "roll_s": [1.5, 4], "GM_m": [0.5, 1.5], "GZmax_deg": [25, null], "vanish_deg": [70, 130],
         "GZ30_m": [0.15, null],
         "rough_roll_deg": [null, 90],

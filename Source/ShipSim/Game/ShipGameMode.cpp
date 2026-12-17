@@ -128,7 +128,7 @@ void AShipGameMode::BeginPlay()
 		AShipBoat* Actor = World->SpawnActor<AShipBoat>();
 		const ss::Vec3& Cg = Boat.Vessel->cg;
 		const FString Id = UTF8_TO_TCHAR(Boat.Vessel->def->id.c_str());
-		Actor->SetModel(FString(TEXT("boat_")) + Id, ShipData::ToUE(-Cg.x, -Cg.y, -Cg.z));
+		Actor->SetModel(FString(TEXT("boat_")) + ShipData::ModelOf(Boat.Vessel->def->id), ShipData::ToUE(-Cg.x, -Cg.y, -Cg.z));
 		Boat.Vessel->systems.hasUnderwaterLights = Actor->HasUnderwaterLamps();
 		Actor->SetWalkable();  // for walking about on her (Tab)
 		BoatActors.Add(Actor);

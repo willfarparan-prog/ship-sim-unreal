@@ -21,7 +21,7 @@ void Systems::Init(const Vessel& v)
 	{
 		Engine e;
 		e.name = cfg->engines[i];
-		e.x = n > 1 ? (i == 0 ? -1 : 1) * cfg->engineSep : 0;
+		e.x = n > 1 ? (2.0 * i / (n - 1) - 1) * cfg->engineSep : 0;  // evenly across, the outer ones engineSep off the middle
 		e.rpm = cfg->idleRpm;
 		engines.push_back(e);
 	}

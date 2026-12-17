@@ -54,7 +54,7 @@ std::vector<BoatDef> AllBoats(const std::string& root)
 	for (const auto& e : std::filesystem::directory_iterator(root + "/Content/Data/Extra", ec))
 		if (e.path().extension() == ".json") extras.push_back(e.path().string());
 	std::sort(extras.begin(), extras.end());
-	for (const std::string& f : extras) boats.push_back(BoatDef::FromJson(ReadJson(f)["boat"]));
+	for (const std::string& f : extras) AddBoat(boats, ReadJson(f));
 	return boats;
 }
 

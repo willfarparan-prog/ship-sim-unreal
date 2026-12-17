@@ -3,7 +3,7 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, marinas, props, rocks, rockmats, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, apache, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, marinas, props, rocks, rockmats, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
@@ -2673,6 +2673,24 @@ elif "cockpits" in STEPS:
 FRICKIE = os.path.join(PROJECT, "Saved", "Frickie")
 if os.path.exists(os.path.join(FRICKIE, "boat_frickie.glb")) and ("frickie" in STEPS or "boats" in STEPS):
     import_boats("boat_frickie", FRICKIE)
+# The Apache 47 and her wheel and throttles, made by Tools/apache/apache_blender.py.
+APACHE = os.path.join(PROJECT, "Saved", "Apache")
+APACHE_COAT = 0.07
+if os.path.exists(os.path.join(APACHE, "boat_apache.glb")) and ("apache" in STEPS or "boats" in STEPS):
+    import_boats("boat_apache", APACHE)
+    import_boats("cockpit_apache", APACHE)
+    for path in library.list_assets("/Game/Boats/boat_apache", recursive=True):
+        asset = library.load_asset(path)
+        if isinstance(asset, unreal.Texture2D):
+            # Her paint is one long picture: the streamer takes her for small on the screen
+            # and leaves the lettering in blocks.
+            asset.set_editor_property("never_stream", True)
+            library.save_asset(path)
+        elif isinstance(asset, unreal.MaterialInstanceConstant) and asset.get_name() in ("apache_paint", "apache_deck", "apache_gelcoat"):
+            # In Blender the coat is at 0.025, where the sun's image is under a pixel and the
+            # game never shows it. A touch wider, it flares as it runs along the bow.
+            unreal.MaterialEditingLibrary.set_material_instance_scalar_parameter_value(asset, "ClearCoatRoughnessFactor", APACHE_COAT)
+            library.save_asset(path)
 # The sport superyacht, made by Tools/superyacht/build.py (neither is kept in git).
 SUPERYACHT2 = os.path.join(PROJECT, "Saved", "Superyacht2")
 if os.path.exists(os.path.join(SUPERYACHT2, "boat_superyacht2.glb")) and ("superyacht2" in STEPS or "boats" in STEPS):
