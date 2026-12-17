@@ -1104,6 +1104,38 @@ the pool, the roof; the lighting's colours (from a dusk photograph).
 
     Tools/landmarks/shots.sh plymouth-night -1318.9,-3785.0 -0.385,-0.923 2.1 21.2 -ShipLookUp=10
 
+**The Webster**, 1220 Collins Avenue (the 1939 Hotel Webster by Henry Hohauser),
+`Tools/landmarks/webster.py`, as it is today, and the first landmark modelled in
+Blender (`Tools/landmarks/webster_blender.py`): bevelled stucco, the carved band
+round the splayed middle bay and the two carved panels, steel casements with
+their glazing bars, the bowed marquee with THE WEBSTER in exposed tube neon, the
+neon rails at both corners, the porch with its scalloped brackets, door, fans and
+banners, clipped hedges and the flag. Soft shadow is baked into the vertex
+colours, since the game has no bounced light. Footprint from OpenStreetMap (way
+255402013: 13.2 m on Collins, 40.2 m deep), roof top from Miami-Dade County.
+Measured off Google Street View of August 2026 (looked at, not copied; no
+textures or models taken): two cameras solved with the dimensions, both to 3
+pixels. At night, after photographs on the web: pink neon at the corners, the
+pale blue sign, the middle bay washed white, warm windows and porch, and a soft
+street-lamp fill on the lower front. Estimates:
+the back, the side windows behind the first bay, the roof, the porch floor's
+height, and the carving's detail (drawn after the real one).
+
+Its textures: the shop is seen through the windows (rooms with mannequins, rails
+and shelves modelled and rendered by `webster_interiors.py`; invented, not the
+real displays), the stucco carries the Poly Haven scan's grain with rain streaks
+and grime painted by place, and the hedge is cards of scanned leaves (Poly Haven's
+searsia lucida, CC0; both painted by `Tools/textures/webster_maps.py`). They come
+into the game as `M_LandmarkShopGlass`, `M_LandmarkPlaster` and
+`M_LandmarkFoliage`. After changing a room or a map:
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/webster_interiors.py
+    Tools/roads/.venv/bin/python -I Tools/textures/webster_maps.py
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/webster_blender.py -- --render day night
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py webster
+    Tools/landmarks/shots.sh webster-night -1392.81,-2271.35 0.987,0.159 1.0 21.2 -ShipLookUp=9.5
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time

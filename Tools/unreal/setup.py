@@ -295,6 +295,13 @@ def link(source, target, pin, output=""):
         raise RuntimeError("could not connect %s %s -> %s" % (source.get_name(), output, pin))
 
 
+def wire(source, output, material_property):
+    """connect_material_property only returns False for an output the node does not
+    have, and the material then renders without it (black, for a base colour)."""
+    if not mel.connect_material_property(source, output, material_property):
+        raise RuntimeError("could not connect %s '%s' -> %s" % (source.get_name(), output, material_property))
+
+
 def custom(material, x, y, title, code, inputs, kind, extra=()):
     expression = node(material, unreal.MaterialExpressionCustom, x, y, description=title, code=code, output_type=kind)
     pins = []
@@ -1717,7 +1724,8 @@ def import_marinas():
 # the vertex colour, and its alpha means something to each (kit.py).
 LANDMARKS = os.path.join(PROJECT, "Tools", "landmarks")
 LM = "/Game/Landmarks"
-LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground", "Leaf"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
+LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground", "Leaf", "Enamel",
+            "Shop", "Plaster", "Foliage"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
 
 
 def lm_material(name):
@@ -2054,12 +2062,148 @@ def lm_leaf_material():
     return lm_finish(material, "M_LandmarkLeaf")
 
 
+def lm_enamel_material():
+    """Paint as M_LandmarkPaint means it: a vertex colour node's colour is its
+    unnamed output, not "RGB", so M_LandmarkPaint's colour is not connected and
+    it renders black."""
+    material = lm_material("M_LandmarkEnamel")
+    colour = node(material, unreal.MaterialExpressionVertexColor, -500, 0)
+    spec = node(material, unreal.MaterialExpressionConstant, -300, 200, r=0.5)
+    mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(colour, "A", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    return lm_finish(material, "M_LandmarkEnamel")
+
+
+# The Webster's textures (Tools/landmarks/webster_interiors.py renders the rooms,
+# Tools/textures/webster_maps.py paints the rest).
+WEBSTER_TEX = os.path.join(LANDMARKS, "models", "webster_tex")
+
+
+def webster_texture(name, srgb, clamp):
+    """Bring in one of The Webster's textures as /Game/Textures/Landmarks/T_Webster_<name>."""
+    target = "T_Webster_" + name
+    source = os.path.join(WEBSTER_TEX, name + ".png")
+    path = "/Game/Textures/Landmarks/" + target
+    saved = os.path.join(PROJECT, "Content", "Textures", "Landmarks", target + ".uasset")
+    if library.does_asset_exist(path) and os.path.exists(saved) and os.path.getmtime(saved) > os.path.getmtime(source):
+        return library.load_asset(path)
+    task = unreal.AssetImportTask()
+    task.filename = source
+    task.destination_path = "/Game/Textures/Landmarks"
+    task.destination_name = target
+    task.automated = True
+    task.replace_existing = True
+    task.save = False
+    assets.import_asset_tasks([task])
+    texture = library.load_asset(path)
+    texture.set_editor_property("srgb", srgb)
+    texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
+    # (the streamer cannot tell how large a Custom node draws a texture: keep them whole)
+    texture.set_editor_property("never_stream", True)
+    if clamp:
+        texture.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
+        texture.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+    library.save_asset(path)
+    return texture
+
+
+def texture_input(material, name, texture, y, linear=False):
+    """A texture object for a Custom node, sampled as the texture itself says."""
+    kind = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR if linear else unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+    return (name, node(material, unreal.MaterialExpressionTextureObjectParameter, -1300, y, parameter_name=name,
+                       texture=texture, sampler_type=kind))
+
+
+def lm_shop_material():
+    """A shop window: the room behind it, rendered in Blender, seen through glass
+    that reflects the sky. Alpha is how brightly the room glows at night. Its
+    name holds "Glass", so the game gives it Glow and Day."""
+    name = "M_LandmarkShopGlass"
+    material = lm_material(name)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs = [texture_input(material, "Rooms", webster_texture("interiors", True, True), -300),
+              ("VA", (colour, "A")), ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120)),
+              ("Glow", param(material, "scalar", "Glow", 0.0, -900, 260)),
+              ("Day", param(material, "scalar", "Day", 0.0, -900, 340))]
+    code = (
+        "float3 room = Rooms.Sample(RoomsSampler, UV.xy).rgb;\n"
+        "Emit = room * (Day * 0.35 * (1 - Glow) + Glow * VA * 1.7);\n"
+        "Roughness = 0.04;\n"
+        "return room * 0.06;\n")
+    shade = custom(material, -450, 0, "Shop", code, inputs, f3, [("Emit", f3), ("Roughness", f1)])
+    spec = node(material, unreal.MaterialExpressionConstant, -300, 300, r=0.9)
+    wire(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    wire(shade, "Emit", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    wire(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    wire(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    return lm_finish(material, name)
+
+
+def lm_plaster_material():
+    """Painted stucco: the scan's grain under the vertex colour's paint, and the
+    weathering painted for each wall by place. UV says where (metres): u as it is
+    across the front, 100 + y along a side, 200 + x on a flat top."""
+    name = "M_LandmarkPlaster"
+    material = lm_material(name)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs = scan_inputs(material, ("Stucco",)) + [
+        texture_input(material, "WearFront", webster_texture("wear_front", False, True), 100, True),
+        texture_input(material, "WearSide", webster_texture("wear_side", False, True), 200, True),
+        ("VC", colour), ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120))]
+    code = (
+        "float2 uv = UV.xy;\n"
+        "float z = -uv.y;\n"
+        "float4 c = StuccoC.Sample(StuccoCSampler, uv / 2.0);\n"
+        "float3 mc = StuccoC.SampleLevel(StuccoCSampler, 0.5, 12).rgb;\n"
+        "float grain = dot(c.rgb / max(mc, 0.01), float3(0.2126, 0.7152, 0.0722));\n"
+        "float3 front = WearFront.Sample(WearFrontSampler, float2((uv.x + 0.5) / 14.2, 1 - z / 17)).rgb;\n"
+        "float3 side = WearSide.Sample(WearSideSampler, float2((uv.x - 100) / 41, 1 - z / 17)).rgb;\n"
+        "float3 wear = uv.x > 150 ? float3(1, 1, 1) : (uv.x > 60 ? side : front);\n"
+        "float2 n = (StuccoN.Sample(StuccoNSampler, uv / 2.0).rg * 2 - 1) * 1.6;\n"
+        "N = normalize(float3(n, 1));\n"
+        "Roughness = lerp(0.82, c.a, 0.4);\n"
+        "return VC.rgb * lerp(1, grain, 0.7) * wear;\n")
+    shade = custom(material, -450, 0, "Plaster", code, inputs, f3, [("N", f3), ("Roughness", f1)])
+    wire(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    wire(shade, "N", unreal.MaterialProperty.MP_NORMAL)
+    wire(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    return lm_finish(material, name)
+
+
+def lm_foliage_material():
+    """Cards of scanned leaves (a hedge): cut out by the scan's alpha, the sun
+    through them; the vertex colour gives each card its tone."""
+    name = "M_LandmarkFoliage"
+    material = lm_material(name)
+    material.set_editor_property("two_sided", True)
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    material.set_editor_property("opacity_mask_clip_value", 0.4)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    leaf = node(material, unreal.MaterialExpressionTextureSample, -900, -200, texture=webster_texture("leaf", True, False))
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    shade = custom(material, -450, 0, "Foliage", "Through = Tex * VC * float3(0.6, 0.75, 0.3);\nreturn Tex * VC * float3(1.15, 1.3, 1.35);\n",
+                   [("Tex", (leaf, "RGB")), ("VC", colour)], f3, [("Through", f3)])
+    rough = node(material, unreal.MaterialExpressionConstant, -300, 200, r=0.55)
+    spec = node(material, unreal.MaterialExpressionConstant, -300, 300, r=0.3)
+    wire(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    wire(shade, "Through", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    wire(leaf, "A", unreal.MaterialProperty.MP_OPACITY_MASK)
+    wire(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    wire(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    return lm_finish(material, name)
+
+
 def import_landmarks():
     road_textures(LM_SCANS + ["Lawn", "Pavers", "Walk", "Wild"])
     mats = {"Stucco": lm_wall_material("Stucco"), "Stone": lm_wall_material("Stone"), "Paint": lm_paint_material(),
             "Glass": lm_glass_material(), "Neon": lm_neon_material(), "Fabric": lm_fabric_material(),
             "Ground": lm_ground_material(), "Curtain": lm_curtain_material(),
-            "Leaf": lm_leaf_material()}
+            "Leaf": lm_leaf_material(), "Enamel": lm_enamel_material()}
+    mats.update({"Shop": lm_shop_material(), "Plaster": lm_plaster_material(), "Foliage": lm_foliage_material()})
     source = os.path.join(LANDMARKS, "models")
     only = os.environ.get("SHIPSIM_LANDMARKS", "").split()
     for file in sorted(os.listdir(source)):
