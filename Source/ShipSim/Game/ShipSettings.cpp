@@ -7,7 +7,9 @@
 
 #include "Engine/Engine.h"
 #include "EngineUtils.h"
+#include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/Parse.h"
 
 namespace
 {
@@ -28,6 +30,7 @@ const TArray<int32>& FShipSettings::DrawKms() { static const TArray<int32> L = {
 const TArray<FString>& FShipSettings::Resolutions() { static const TArray<FString> L = {TEXT("auto"), TEXT("50"), TEXT("75"), TEXT("100")}; return L; }
 const TArray<FString>& FShipSettings::ShadowLevels() { static const TArray<FString> L = {TEXT("off"), TEXT("low"), TEXT("high")}; return L; }
 const TArray<FString>& FShipSettings::TreeLevels() { static const TArray<FString> L = {TEXT("near"), TEXT("far"), TEXT("all")}; return L; }
+const TArray<FString>& FShipSettings::LightingLevels() { static const TArray<FString> L = {TEXT("standard"), TEXT("shadows"), TEXT("realistic")}; return L; }
 
 double FShipSettings::TreeDistance(const FString& Level)
 {
@@ -39,6 +42,10 @@ double FShipSettings::TreeDistance(const FString& Level)
 void FShipSettings::Load(bool bKeep)
 {
 	*this = FShipSettings();
+	// Testing: -ShipLighting=<level>, over the saved choice.
+	FString Wanted;
+	const bool bWanted = FParse::Value(FCommandLine::Get(), TEXT("ShipLighting="), Wanted) && LightingLevels().Contains(Wanted);
+	if (bWanted) Lighting = Wanted;
 	if (!bKeep) return;
 	GConfig->GetString(kGraphics, TEXT("Preset"), Preset, GGameUserSettingsIni);
 	GConfig->GetInt(kGraphics, TEXT("DrawKm"), DrawKm, GGameUserSettingsIni);
@@ -46,6 +53,8 @@ void FShipSettings::Load(bool bKeep)
 	GConfig->GetString(kGraphics, TEXT("Shadows"), Shadows, GGameUserSettingsIni);
 	GConfig->GetString(kGraphics, TEXT("Trees"), Trees, GGameUserSettingsIni);
 	if (!TreeLevels().Contains(Trees)) Trees = TEXT("near");
+	if (!bWanted) GConfig->GetString(kGraphics, TEXT("Lighting"), Lighting, GGameUserSettingsIni);
+	if (!LightingLevels().Contains(Lighting)) Lighting = FShipSettings().Lighting;
 	GConfig->GetBool(kGraphics, TEXT("WakeSim"), bWakeSim, GGameUserSettingsIni);
 	GConfig->GetBool(kGraphics, TEXT("BowWaves"), bBowWaves, GGameUserSettingsIni);
 	GConfig->GetBool(kGraphics, TEXT("Spray"), bSpray, GGameUserSettingsIni);
@@ -63,6 +72,7 @@ void FShipSettings::Save() const
 	GConfig->SetString(kGraphics, TEXT("Resolution"), *Resolution, GGameUserSettingsIni);
 	GConfig->SetString(kGraphics, TEXT("Shadows"), *Shadows, GGameUserSettingsIni);
 	GConfig->SetString(kGraphics, TEXT("Trees"), *Trees, GGameUserSettingsIni);
+	GConfig->SetString(kGraphics, TEXT("Lighting"), *Lighting, GGameUserSettingsIni);
 	GConfig->SetBool(kGraphics, TEXT("WakeSim"), bWakeSim, GGameUserSettingsIni);
 	GConfig->SetBool(kGraphics, TEXT("BowWaves"), bBowWaves, GGameUserSettingsIni);
 	GConfig->SetBool(kGraphics, TEXT("Spray"), bSpray, GGameUserSettingsIni);
@@ -112,6 +122,29 @@ void FShipSettings::Apply(AShipGameMode& Game) const
 	const int32 Level = Preset == TEXT("low") ? 1 : Preset == TEXT("high") || Preset == TEXT("ultra") ? 3 : 2;
 	for (const TCHAR* Group : {TEXT("sg.AntiAliasingQuality"), TEXT("sg.PostProcessQuality"), TEXT("sg.ReflectionQuality"), TEXT("sg.EffectsQuality")})
 		Exec(FString::Printf(TEXT("%s %d"), Group, Level));
+	// Lighting. Ray tracing is compiled in by Config/DefaultEngine.ini but used by Realistic alone.
+	const bool bReal = Lighting == TEXT("realistic"), bSharp = bReal || Lighting == TEXT("shadows");
+	Exec(FString::Printf(TEXT("r.Shadow.Virtual.Enable %d"), bSharp ? 1 : 0));
+	Exec(FString::Printf(TEXT("r.DynamicGlobalIlluminationMethod %d"), bReal ? 1 : 0));  // Lumen, or none
+	Exec(FString::Printf(TEXT("r.ReflectionMethod %d"), bReal ? 1 : 2));                 // Lumen, or screen space
+	// Finer than the engine's: at its own, sills and rails throw jagged shadows along a wall.
+	if (bSharp)
+	{
+		Exec(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional -1.5"));
+		// Off: the yellow overflow notes. The one seen here (a large mesh's pages marked by
+		// one thread rather than many) only costs a little time.
+		Exec(TEXT("r.Shadow.Virtual.AllowScreenOverflowMessages 0"));
+	}
+	if (bReal)
+	{
+		Exec(TEXT("r.Lumen.HardwareRayTracing 1"));  // traces the meshes themselves: no distance fields to build
+		Exec(TEXT("sg.GlobalIlluminationQuality 2"));  // High: Epic is too dear for a laptop
+		// Less speckle at night, round the neon and the lit windows.
+		Exec(TEXT("r.Lumen.ScreenProbeGather.MaxRayIntensity 4"));
+		Exec(TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor 8"));
+		Exec(TEXT("r.Lumen.ScreenProbeGather.TracingOctahedronResolution 8"));
+		Exec(TEXT("r.Lumen.ScreenProbeGather.Temporal.MaxFramesAccumulated 24"));
+	}
 
 	// What the game draws: land and buildings out to the draw distance, the traffic too.
 	for (TActorIterator<AShipWorld> It(World); It; ++It) It->SetLook(DrawKm * 1000.0, bBuildings);

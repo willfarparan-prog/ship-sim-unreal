@@ -173,7 +173,7 @@ float UShipMenu::Segments(float Right, float Y, const TArray<FString>& Labels, i
 
 float UShipMenu::Row(float X, float Y, float W, const FString& Name, const FString& Note, const TArray<FString>& Labels, int32 Chosen, TFunction<void(int32)> Pick)
 {
-	const float H = (Note.IsEmpty() ? 54 : 62) * S;
+	const float H = ((Note.IsEmpty() ? 54 : 62) - RowTrim) * S;
 	const float Mid = Y + H / 2;
 	const float Left = Segments(X + W, Mid, Labels, Chosen, MoveTemp(Pick));
 	if (Note.IsEmpty()) Words(Name, X, Mid, 15 * S, kInk, -1, true);
@@ -532,6 +532,8 @@ void UShipMenu::DrawGraphics(AShipGameMode& Game, float X, float Y, float W)
 		Game.Settings.Apply(Game);
 		Game.Settings.Save();
 	};
+	// One row more than the page holds at full height: each a little shorter.
+	TGuardValue<float> Short(RowTrim, 6.f);
 	TArray<FString> Labels;
 	for (const FString& P : FShipSettings::Presets()) Labels.Add(Capital(P));
 	Y = Row(X, Y, W, TEXT("Quality"), FString(), Labels, FShipSettings::Presets().IndexOfByKey(G.Preset), [&Game](int32 I) {
@@ -539,6 +541,11 @@ void UShipMenu::DrawGraphics(AShipGameMode& Game, float X, float Y, float W)
 		Game.Settings.Apply(Game);
 		Game.Settings.Save();
 	});
+	Y = Row(X, Y, W, TEXT("Lighting"), TEXT("Realistic adds bounced light: slower"), {TEXT("Standard"), TEXT("Sharp shadows"), TEXT("Realistic")},
+		FShipSettings::LightingLevels().IndexOfByKey(G.Lighting), [&Game, Changed](int32 I) {
+			Game.Settings.Lighting = FShipSettings::LightingLevels()[I];
+			Changed();
+		});
 	Labels.Reset();
 	for (const int32 Km : FShipSettings::DrawKms()) Labels.Add(FString::Printf(TEXT("%d km"), Km));
 	Y = Row(X, Y, W, TEXT("Draw distance"), FString(), Labels, FShipSettings::DrawKms().IndexOfByKey(G.DrawKm), [&Game, Changed](int32 I) {
