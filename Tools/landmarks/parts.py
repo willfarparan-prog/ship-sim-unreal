@@ -55,7 +55,7 @@ def window(m, x0, x1, z0, z1, panes, face="front", y=0.0, frame=FRAME, sill=WHIT
         box(x0 - 0.04, x1 + 0.04, z0 - 0.07, z0, deep - 0.02, deep + 0.10, "Stucco", sill, 0.2)
 
 
-def umbrella(m, cx, cy, r, z, glow=PURPLE, canvas=CANVAS, bulb=BULB, lumens=750):
+def umbrella(m, cx, cy, r, z, glow=PURPLE, canvas=CANVAS, bulb=BULB, lumens=750, trim=None):
     """An octagonal white market umbrella on a pole: the canopy sagging a
     little between its ribs, a scalloped valance, warm bulbs strung under the
     ribs, a coloured LED strip round the inside of the rim; and the light they
@@ -82,8 +82,8 @@ def umbrella(m, cx, cy, r, z, glow=PURPLE, canvas=CANVAS, bulb=BULB, lumens=750)
             m.tri(t[2], t[1], t[0], "Fabric", canvas, 0.9)
         # The valance: a band hanging from the edge, a shallow scallop at its middle.
         drop, dip = 0.17, 0.05
-        m.quad((a[0], a[1], a[2] - drop), (mid_edge[0], mid_edge[1], mid_edge[2] - drop - dip), mid_edge, a, "Fabric", canvas, 0.9)
-        m.quad((mid_edge[0], mid_edge[1], mid_edge[2] - drop - dip), (b[0], b[1], b[2] - drop), b, mid_edge, "Fabric", canvas, 0.9)
+        m.quad((a[0], a[1], a[2] - drop), (mid_edge[0], mid_edge[1], mid_edge[2] - drop - dip), mid_edge, a, "Fabric", trim or canvas, 0.9)
+        m.quad((mid_edge[0], mid_edge[1], mid_edge[2] - drop - dip), (b[0], b[1], b[2] - drop), b, mid_edge, "Fabric", trim or canvas, 0.9)
         # The rib under the canopy, and three bulbs hung from it.
         under = (rib[i][0], rib[i][1], rim - 0.02)
         m.tube([(cx, cy, peak - 0.30), under], 0.010, "Paint", (210, 208, 200), 0.4, sides=5, caps=False)

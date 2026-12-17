@@ -22,7 +22,15 @@ public:
 	/** What heave damping is scaled by, so its damping ratio stays as designed. */
 	double heaveScale = 1;
 
+	/** At her full-load (design) condition: calibrates the resistance so she makes her rated top speed. */
 	void Init(const BoatDef& d, double mass, const Vec3& cg, const Vec3& inertia, double bollardPull, double topSpeed);
+	/**
+	 * Fits what depends on how she is loaded, keeping Init's calibration:
+	 * added mass, the waterplane, the roll damping her GM sets, and the
+	 * resistance (wetted area, and wave-making by displacement^(2/3)).
+	 * draft: her mean draught; fullMass: her full-load displacement (kg).
+	 */
+	void Fit(const BoatDef& d, double mass, double draft, const Vec3& cg, const Vec3& inertia, double fullMass);
 
 	/**
 	 * Bow-up moment (N m) on a planing hull at speed u: she squats and lifts her nose over the hump, then runs flatter.
@@ -50,7 +58,7 @@ public:
 	double YawDamping(double r) const;
 
 private:
-	double length = 1, wetted = 1, frictionScale = 1, waveK = 0, vTop = 1, pull = 0;
+	double length = 1, wetted = 1, frictionScale = 1, waveK = 0, waveScale = 1, vTop = 1, pull = 0;
 	double rollInertia = 1, yawInertia = 1, rollRate = 0.15, pitchStiffness = 0;
 	bool planing = false;
 

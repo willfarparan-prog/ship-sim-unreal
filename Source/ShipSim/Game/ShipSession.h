@@ -138,6 +138,8 @@ public:
 	void SetDensity(int32 Index);
 	/** A story (0..) or -1 for fixed weather, starting at this hour (or the clock's). */
 	void SetWeather(int32 Story, double Hour = -1);
+	/** Load your boat (0 in ballast .. 1 full, ss::Vessel::SetLoad): she is put back afloat, stopped, where she lies. Not during a job. */
+	bool SetLoad(double Load);
 	/** Hand the sea back to the sea-state keys. */
 	void FixWeather() { SetWeather(-1); }
 	/** The weather's clock: stopped, real time, 10 times, 60 times. */

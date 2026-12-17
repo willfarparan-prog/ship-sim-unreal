@@ -79,6 +79,8 @@ public:
 	void Orbital(double x, double z, double down, double& ox, double& oz) override;
 	void Current(double x, double z, double& ox, double& oz) override;
 	double DepthAt(double x, double z) override;
+	/** The wind sea and the swell, each as tall as the shelter at (x, z) lets it be. */
+	void Trains(double x, double z, std::vector<WaveTrain>& out) override;
 
 private:
 	std::shared_ptr<const FftSpectrum> spec;

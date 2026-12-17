@@ -24,7 +24,16 @@ import numpy as np
 #   Ground  the game's ground scans, by alpha (GROUND): colour = a tint over the scan
 #   Curtain a tower's curtain-wall glass: reflects the sky by day, rooms lit at night;
 #           colour = the glass's tint; alpha = which room (as Glass), storeys 3.2 m
-MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone", "Ground", "Curtain"]
+#   Leaf    palm fronds, grass, shrubs, both sides: colour = the leaf
+#   Enamel  Paint with its colour connected (Paint's is not, so it renders black):
+#           colour = paint; alpha = roughness
+#   Shop    a window showing a modelled, rendered room (uv: into the rooms' atlas,
+#           webster_interiors.py): alpha = how brightly it glows at night
+#   Plaster painted stucco with its weathering painted by place (webster_maps.py):
+#           colour = paint; uv: metres (x, -z), side walls (100 + y, -z), flat tops (200 + x, y)
+#   Foliage cards of scanned leaves, cut out (uv: into webster_maps.py's leaf.png)
+MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone", "Ground", "Curtain", "Leaf", "Enamel",
+             "Shop", "Plaster", "Foliage"]
 
 # Ground's alpha: which surface (Tools/unreal/setup.py's lm_ground_material).
 GROUND = {
@@ -73,7 +82,7 @@ class Mesh:
             N.append(flat if n is None else unit(n))
             U.append(t)
             C.append(rgba)
-        if mat == "Fabric":
+        if mat in ("Fabric", "Leaf"):
             # Canvas is thin: its other side too, facing the other way (the material
             # is one-sided, so each side is lit as itself).
             for v, n, t in ((a, na, uv[0]), (c, nc, uv[2]), (b, nb, uv[1])):

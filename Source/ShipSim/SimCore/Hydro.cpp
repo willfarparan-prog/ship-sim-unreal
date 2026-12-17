@@ -15,22 +15,37 @@ namespace
 
 void Hydro::Init(const BoatDef& d, double mass, const Vec3& cg, const Vec3& inertia, double bollardPull, double topSpeed)
 {
-	// How hard the waterplane resists being pitched (N m a radian).
-	pitchStiffness = 0;
-	for (const PillarDef& pl : d.pillars)
-		if (!pl.house) pitchStiffness += kRho * kGrav * pl.area * (pl.z - cg.z) * (pl.z - cg.z);
 	planing = d.physics.planing != 0;
 	length = d.L;
 	vTop = std::max(topSpeed, 1.0);
 	pull = bollardPull;
+	Fit(d, mass, d.T, cg, inertia, mass);
+
+	// Resistance at top speed is what the screws still give there, so she
+	// reaches the speed she is rated for. Friction comes from the ITTC line;
+	// the rest is wave-making.
+	const double atTop = Thrust(1, vTop);
+	frictionScale = 1;
+	frictionScale = std::min(1.0, 0.7 * atTop / std::max(Friction(vTop), 1.0));
+	waveK = std::max(atTop - Friction(vTop), 0.0) / (WaveShape(vTop) * vTop * vTop);
+}
+
+void Hydro::Fit(const BoatDef& d, double mass, double draft, const Vec3& cg, const Vec3& inertia, double fullMass)
+{
+	// How hard the waterplane resists being pitched (N m a radian).
+	pitchStiffness = 0;
+	for (const PillarDef& pl : d.pillars)
+		if (!pl.house) pitchStiffness += kRho * kGrav * pl.area * (pl.z - cg.z) * (pl.z - cg.z);
 	const double volume = mass / kRho;
 	// Wetted area (Denny and Mumford).
-	wetted = 1.7 * d.L * d.T + volume / std::max(d.T, 0.1);
+	wetted = 1.7 * d.L * draft + volume / std::max(draft, 0.1);
+	// Lighter, she makes smaller waves (the Admiralty coefficient's displacement^(2/3)).
+	waveScale = mass == fullMass ? 1.0 : std::pow(mass / fullMass, 2.0 / 3.0);
 
 	// Added mass. Sideways a hull drags much more water with it than ahead:
 	// more the deeper and finer she is.
-	const double Cb = Clamp(volume / (d.L * d.B * d.T), 0.3, 0.9);
-	const double sway = Clamp(1.4 * d.T / (d.B * Cb), 0.3, 1.0);
+	const double Cb = Clamp(volume / (d.L * d.B * draft), 0.3, 0.9);
+	const double sway = Clamp(1.4 * draft / (d.B * Cb), 0.3, 1.0);
 	addedMass = Vec3(mass * sway, mass * (planing ? 0.3 : 0.7), mass * 0.07);
 	addedInertia = Vec3(inertia.x * (planing ? 0.25 : 0.6), inertia.y * (planing ? 0.2 : 0.6), inertia.z * 0.12);
 	heaveScale = std::sqrt(1 + addedMass.y / mass);
@@ -42,7 +57,7 @@ void Hydro::Init(const BoatDef& d, double mass, const Vec3& cg, const Vec3& iner
 	double under = 0, moment = 0, waterplane = 0;
 	for (const PillarDef& pl : d.pillars)
 	{
-		const double deep = d.T - pl.y;
+		const double deep = draft - pl.y;
 		if (pl.house || deep <= 0) continue;
 		under += pl.area * deep;
 		moment += pl.area * deep * (pl.y + deep / 2);
@@ -52,14 +67,6 @@ void Hydro::Init(const BoatDef& d, double mass, const Vec3& cg, const Vec3& iner
 	const double natural = std::sqrt(mass * kGrav * std::max(GM, 0.1) / rollInertia);
 	// A hull with bilge keels (the yacht) is made to stop rolling: far more.
 	rollRate = d.physics.hasBilge ? 2 * 0.35 * natural : std::min(d.physics.rollDamping, 2 * (planing ? 0.2 : 0.12) * natural);
-
-	// Resistance at top speed is what the screws still give there, so she
-	// reaches the speed she is rated for. Friction comes from the ITTC line;
-	// the rest is wave-making.
-	const double atTop = Thrust(1, vTop);
-	frictionScale = 1;
-	frictionScale = std::min(1.0, 0.7 * atTop / std::max(Friction(vTop), 1.0));
-	waveK = std::max(atTop - Friction(vTop), 0.0) / (WaveShape(vTop) * vTop * vTop);
 }
 
 double Hydro::Friction(double u) const
@@ -88,7 +95,7 @@ double Hydro::WaveShape(double u) const
 
 double Hydro::Resistance(double u) const
 {
-	return Friction(u) + waveK * WaveShape(u) * u * u;
+	return Friction(u) + waveK * waveScale * WaveShape(u) * u * u;
 }
 
 double Hydro::Revs(double lever)

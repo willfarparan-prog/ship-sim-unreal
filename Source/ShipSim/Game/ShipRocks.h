@@ -57,6 +57,7 @@ public:
 	{
 		uint16 Kind;
 		bool bUnder;
+		uint8 Tint = 0;  // 1: the Keys' and Bahamas' pale limestone
 		float X, Y, Z, Yaw, TiltA, TiltB, Across, Up;
 	};
 
@@ -73,8 +74,9 @@ private:
 	TArray<TObjectPtr<UStaticMesh>> Meshes;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Parts;
-	// The models' materials grown over with algae, for the rocks all under the water:
-	// each model's slots, from UnderFirst's index on.
+	// The models' materials recoloured: grown over with algae, for the rocks all under
+	// the water, or the pale limestone of a limestone shore; each (model * 2 + 1 for
+	// limestone)'s slots, from UnderFirst's index on.
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<class UMaterialInstanceDynamic>> UnderMaterials;
 	TMap<int32, int32> UnderFirst;

@@ -47,6 +47,8 @@ public:
 	double thrusterZ = 0, thrusterY = 0;
 
 	void Init(const Vessel& v);
+	/** Where the thruster and bow are from G again, after she is loaded differently. */
+	void Refit(const Vessel& v);
 	int Running() const;
 	double Power() const;
 	double ThrustX() const;

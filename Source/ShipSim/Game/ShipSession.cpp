@@ -57,6 +57,9 @@ void FShipSession::Start()
 		Boat.Shelter = Boat.ShelterTarget = Sea.ShelterAt(X, Z);
 		Sea.shelter = Boat.Shelter;
 		Boat.Vessel->Place(X, Z, Def.spawnHeading);
+		// Testing: -ShipLoad=<0..1> loads every boat (0 in ballast, 1 full: her design load).
+		static const double StartLoad = [] { double V = 1; FParse::Value(FCommandLine::Get(), TEXT("ShipLoad="), V); return V; }();
+		if (StartLoad < 1) Boat.Vessel->SetLoad(StartLoad);
 		Boat.PrevPos = Boat.Vessel->pos;
 		Boat.PrevQ = Boat.Vessel->q;
 		Boats.push_back(std::move(Boat));
@@ -315,6 +318,17 @@ void FShipSession::ReleaseWeather(bool bWasChanging)
 void FShipSession::Switch(int32 Index)
 {
 	if (Index >= 0 && Index < static_cast<int32>(Boats.size())) Active = Index;
+}
+
+bool FShipSession::SetLoad(double Load)
+{
+	if (Job.Mission) return false;
+	FSimBoat& Boat = CurrentBoat();
+	Sea.shelter = Boat.Shelter;
+	Boat.Vessel->SetLoad(Load);
+	Boat.PrevPos = Boat.Vessel->pos;
+	Boat.PrevQ = Boat.Vessel->q;
+	return true;
 }
 
 void FShipSession::SetSeaPreset(int32 Index)

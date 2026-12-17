@@ -23,8 +23,11 @@ and spur and groove, ridge, rubble, scattered coral and rock; in the Bahamas the
 reefs OpenStreetMap has. Only those the game's depth grid has shallower than 9 m
 anywhere are kept (Game/ShipRocks places rocks down to 20 ft, 6.1 m).
 
-rocks.bin ("RCK2", little-endian):
+rocks.bin ("RCK3", little-endian):
   int32 runs, structures, patches
+  int32 coast polygons, then for each: int32 points, float64 sum of its x, of its z
+              (the coast the runs were made on: the game drops the runs of any polygon
+               world.json has changed since; run this again after Tools/export/world.mjs)
   runs:       int32 coast polygon, edge (its point i to i + 1); float t0, t1 along it; int32 kind
               (1 riprap, 2 limestone rock, 3 rubble beach, 4 seawall, 5 seawall with a riprap toe,
                6 mangroves, 7 sand, 8 flats, 9 limestone rock guessed)
@@ -366,7 +369,11 @@ def main():
 
     out = os.path.join(DATA, "rocks.bin")
     with open(out, "wb") as f:
-        f.write(b"RCK2" + struct.pack("<iii", len(runs), len(kept_structures), len(kept)))
+        f.write(b"RCK3" + struct.pack("<iii", len(runs), len(kept_structures), len(kept)))
+        f.write(struct.pack("<i", len(world["coast"])))
+        for p in world["coast"]:
+            q = p["pts"]
+            f.write(struct.pack("<idd", len(q) // 2, math.fsum(q[0::2]), math.fsum(q[1::2])))
         for k, i, t0, t1, kind in runs:
             f.write(struct.pack("<iiffi", k, i, t0, t1, kind))
         for kind, material, xz in kept_structures:

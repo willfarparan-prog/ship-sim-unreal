@@ -90,7 +90,11 @@ struct FRockData
 	FRockData()
 	{
 		TArray<uint8> Bytes;
-		if (!ShipData::LoadBytes(TEXT("rocks.bin"), Bytes) || Bytes.Num() < 16 || FMemory::Memcmp(Bytes.GetData(), "RCK2", 4) != 0) return;
+		if (!ShipData::LoadBytes(TEXT("rocks.bin"), Bytes) || Bytes.Num() < 16 || FMemory::Memcmp(Bytes.GetData(), "RCK3", 4) != 0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("SHIPSIM rocks: no rocks.bin of this version: run Tools/rocks/build.py"));
+			return;
+		}
 		int64 At = 4;
 		const auto Read = [&](void* Out, int64 Size) {
 			if (At + Size > Bytes.Num()) return false;
@@ -112,11 +116,35 @@ struct FRockData
 		};
 		int32 Counts[3];
 		if (!Read(Counts, 12)) return;
+		// The coast the runs were made on, polygon by polygon: those the game's coast has
+		// changed since are dropped (their edges are other edges now).
+		const std::vector<ss::CoastPoly>& Coast = ShipData::World().coast;
+		int32 Polys = 0;
+		if (!Read(&Polys, 4) || Polys < 0) return;
+		TBitArray<> Stale(false, FMath::Max(Polys, static_cast<int32>(Coast.size())));
+		int32 NumStale = 0;
+		for (int32 I = 0; I < Polys; I++)
+		{
+			int32 N = 0;
+			double Sum[2];
+			if (!Read(&N, 4) || !Read(Sum, 16)) return;
+			bool bSame = I < static_cast<int32>(Coast.size()) && static_cast<int32>(Coast[I].pts.size() / 2) == N;
+			if (bSame)
+			{
+				double SX = 0, SZ = 0;
+				for (int32 K = 0; K < N; K++) { SX += Coast[I].pts[2 * K]; SZ += Coast[I].pts[2 * K + 1]; }
+				bSame = FMath::Abs(SX - Sum[0]) < 0.5 && FMath::Abs(SZ - Sum[1]) < 0.5;
+			}
+			if (!bSame) { Stale[I] = true; NumStale++; }
+		}
+		if (NumStale)
+			UE_LOG(LogTemp, Warning, TEXT("SHIPSIM rocks: the coast of %d of %d islands has changed since rocks.bin was made: no shore rock there (run Tools/rocks/build.py)"), NumStale, Polys);
 		TMap<uint64, TMap<int32, float>> Share;
 		for (int32 I = 0; I < Counts[0]; I++)
 		{
 			FRun R;
 			if (!Read(&R, sizeof(FRun))) return;
+			if (R.Poly < 0 || R.Poly >= Polys || Stale[R.Poly]) continue;
 			Runs.Add(R);
 			Share.FindOrAdd((static_cast<uint64>(R.Poly) << 32) | static_cast<uint32>(R.Edge)).FindOrAdd(R.Kind) += R.T1 - R.T0;
 		}
@@ -243,7 +271,7 @@ struct AShipRocks::FPlace
 	/** A rock of Kind about Across metres (ScaleFor), Up times its height (flattened below 1),
 	 *  its base Sink of its height into the ground at Y, at X, Z; in the tile's list if
 	 *  its foot is in the tile. */
-	void Add(TArray<FRock>& Out, int32 Kind, const FIntPoint& Tile, double X, double Y, double Z, double Across, double Up, double Sink, double Tilt, uint32& H) const
+	void Add(TArray<FRock>& Out, int32 Kind, const FIntPoint& Tile, double X, double Y, double Z, double Across, double Up, double Sink, double Tilt, uint32& H, uint8 Tint = 0) const
 	{
 		if (Kind < 0 || Cell(X, Z) != Tile) return;
 		const FKind& K = Kinds[Kind];
@@ -259,6 +287,7 @@ struct AShipRocks::FPlace
 		R.TiltB = static_cast<float>((Next(H) * 2 - 1) * Tilt);
 		R.Across = static_cast<float>(S);
 		R.Up = static_cast<float>(S * Up);
+		R.Tint = Tint;
 		const double Top = R.Y + Height;
 		R.bUnder = R.Y < -0.1;
 		// (Top: kept in the sign of Up's: under the water altogether, no shadow to draw.)
@@ -302,7 +331,7 @@ struct AShipRocks::FPlace
 		if (bWall && Kind != WallToe) return;  // (a plain seawall; or a wall the town's heuristic put up)
 		if (!bWall && Kind == WallToe) Kind = Riprap;
 		const bool bBeach = Wt >= 0.45;
-		if (bBeach && Kind != Rock && Kind != RockGuess && Kind != Rubble) return;
+		if (bBeach && Kind != Rock && Kind != Rubble) return;  // (no guessing rock onto the game's sand)
 		const double Water = Waterline(Wt);
 		// The rows across (metres out from the coastline), the step along, how much is kept.
 		double From = 0, To = 0, Step = 1, Keep = 1;
@@ -310,8 +339,11 @@ struct AShipRocks::FPlace
 		{
 		case Riprap: From = FMath::Max(0.3, Water - 7); To = Water + 4; Step = 0.95; Keep = 0.97; break;
 		case WallToe: From = 1.0; To = 5.5; Step = 0.95; Keep = 0.97; break;
-		case Rock: From = FMath::Max(0.8, Water - 6); To = Water + 7; Step = 1.5; Keep = 0.75; break;
-		case RockGuess: From = FMath::Max(0.8, Water - 6); To = Water + 7; Step = 1.6; Keep = 0.65; break;
+		case Rock:
+		case RockGuess:
+			if (bBeach) { From = Water - 2.5; To = Water + 5; Step = 1.3; Keep = 0.8; }
+			else { From = FMath::Max(0.8, Water - 5); To = Water + 6; Step = 1.4; Keep = 0.75; }
+			break;
 		case Rubble: From = Water - 4; To = Water + 5; Step = 1.0; Keep = 0.55; break;
 		default: return;
 		}
@@ -324,10 +356,26 @@ struct AShipRocks::FPlace
 			return bWall ? (Signed < 0.9 ? 2.5 : WallBed(Signed)) : Ground(Signed, Wd);
 		};
 		const int64 Key = static_cast<int64>(Run.Poly) * 100000 + Run.Edge;
+		// Limestone comes in outcrops along a shore, not scattered evenly: some 24 m
+		// stretches have one (on a beach, fewer and shorter), set where along it by chance.
+		const bool bOutcrops = Kind == Rock || Kind == RockGuess;
+		const double Chance = bBeach ? 0.45 : 0.8, Half0 = bBeach ? 4 : 8, Half1 = bBeach ? 10 : 15;
+		const auto InOutcrop = [&](double S) {
+			const int64 Seg = FMath::FloorToInt64(S / 24);
+			for (int64 G = Seg - 1; G <= Seg + 1; G++)
+			{
+				uint32 HG = Hash(Key, G, 73);
+				if (Next(HG) > Chance) continue;
+				const double Mid = (G + Next(HG)) * 24, Half = FMath::Lerp(Half0, Half1, Next(HG));
+				if (FMath::Abs(S - Mid) < Half) return true;
+			}
+			return false;
+		};
 		for (int64 I = FMath::FloorToInt64(S0 / Step); I * Step < S1; I++)
 		{
 			const double S = I * Step;
 			if (S < S0) continue;
+			if (bOutcrops && !InOutcrop(S)) continue;
 			for (int32 Row = 0; From + Row * Step <= To; Row++)
 			{
 				uint32 H = Hash(Key, I * 64 + Row, 71);
@@ -356,18 +404,19 @@ struct AShipRocks::FPlace
 				case Rock:
 				case RockGuess:
 				{
-					// Ironshore: low, jagged limestone ledges along the water's edge, broken
-					// boulders above and below it.
-					const bool bLedge = FMath::Abs(Out0 - Water) < 3 && Next(H) < 0.35;
+					// Ironshore: low, jagged limestone shelves at the water's edge, where the sea
+					// wets them (on dry sand a slab sinks in to dark slivers), broken boulders
+					// above and below them.
+					const bool bLedge = Y > -0.8 && Y < 0.3 && Next(H) < 0.4;
 					if (bLedge)
 					{
 						const int32 M = Pick(H, {{TEXT("ledge"), 1.0}});
-						Add(Out, M, Tile, X, FMath::Max(Y, -0.4), Z, 2.5 + 3.0 * Next(H), 0.6 + 0.4 * Next(H), 0.35, 0.1, H);
+						Add(Out, M, Tile, X, Y, Z, 2.0 + 2.5 * Next(H), 0.6 + 0.3 * Next(H), 0.15, 0.06, H, 1);
 					}
 					else
 					{
 						const int32 M = Pick(H, {{TEXT("boulder"), 0.75}, {TEXT("riprap"), 0.25}});
-						Add(Out, M, Tile, X, Y, Z, 0.6 + 1.2 * Next(H) * Next(H), 0.6 + 0.5 * Next(H), 0.3, 0.5, H);
+						Add(Out, M, Tile, X, Y, Z, 0.6 + 1.2 * Next(H) * Next(H), 0.6 + 0.5 * Next(H), 0.3, 0.5, H, 1);
 					}
 					break;
 				}
@@ -375,7 +424,7 @@ struct AShipRocks::FPlace
 				{
 					// Broken coral and shell gravel's larger pieces about the water's edge.
 					const int32 M = Pick(H, {{TEXT("boulder"), 0.6}, {TEXT("riprap"), 0.4}});
-					Add(Out, M, Tile, X, Y, Z, 0.2 + 0.4 * Next(H), 0.5 + 0.4 * Next(H), 0.35, 0.6, H);
+					Add(Out, M, Tile, X, Y, Z, 0.2 + 0.4 * Next(H), 0.5 + 0.4 * Next(H), 0.35, 0.6, H, 1);
 					break;
 				}
 				default: break;
@@ -600,6 +649,8 @@ void AShipRocks::BeginPlay()
 
 	// Which tiles each reaches into.
 	const ss::World& W = *P.World;
+	double GuessRock = 0, GuessBeach = 0;
+	const bool bLogRuns = FParse::Param(FCommandLine::Get(), TEXT("ShipRocksLog"));
 	for (int32 I = 0; I < D.Runs.Num(); I++)
 	{
 		const FRun& R = D.Runs[I];
@@ -610,6 +661,14 @@ void AShipRocks::BeginPlay()
 		const int32 J = (R.Edge + 1) % N;
 		const FVector2D A(C.pts[2 * R.Edge], C.pts[2 * R.Edge + 1]), B(C.pts[2 * J], C.pts[2 * J + 1]);
 		const double L = FVector2D::Distance(A, B);
+		if (R.Kind == 9)  // (how much of the guessed rock the game draws as a beach: none laid there)
+		{
+			const auto Wt = [&](int32 K) { return K < static_cast<int32>(C.beach.size()) ? C.beach[K] : 0.f; };
+			const double Len = (R.T1 - R.T0) * L;
+			(FMath::Max(Wt(R.Edge), Wt(J)) >= 0.45f ? GuessBeach : GuessRock) += Len;
+			if (bLogRuns && FMath::Max(Wt(R.Edge), Wt(J)) < 0.45f && Len > 3000)
+				UE_LOG(LogTemp, Display, TEXT("SHIPSIM rocks: guessed rock shore %.0f m at %.0f,%.0f"), Len, FMath::Lerp(A.X, B.X, 0.5 * (R.T0 + R.T1)), FMath::Lerp(A.Y, B.Y, 0.5 * (R.T0 + R.T1)));
+		}
 		const int32 Steps = FMath::Max(1, FMath::CeilToInt32((R.T1 - R.T0) * L / 50));
 		for (int32 K = 0; K <= Steps; K++)
 		{
@@ -624,8 +683,8 @@ void AShipRocks::BeginPlay()
 	}
 	for (int32 I = 0; I < D.Structures.Num(); I++) P.Index(P.StructureCells, D.Structures[I].Box, 20, I);
 	for (int32 I = 0; I < D.Patches.Num(); I++) P.Index(P.PatchCells, D.Patches[I].Box, 0, I);
-	UE_LOG(LogTemp, Display, TEXT("SHIPSIM rocks: %d models; %d stretches of shore, %d breakwaters and groynes, %d patches of hard bottom"),
-		P.Kinds.Num(), D.Runs.Num(), D.Structures.Num(), D.Patches.Num());
+	UE_LOG(LogTemp, Display, TEXT("SHIPSIM rocks: %d models; %d stretches of shore, %d breakwaters and groynes, %d patches of hard bottom; guessed rock %.0f km (%.0f km more on the game's beaches, left bare)"),
+		P.Kinds.Num(), D.Runs.Num(), D.Structures.Num(), D.Patches.Num(), GuessRock / 1000, GuessBeach / 1000);
 }
 
 void AShipRocks::EndPlay(const EEndPlayReason::Type Reason)
@@ -666,12 +725,12 @@ void AShipRocks::Show(double CameraX, double CameraZ)
 			// (its shadow would fall on the water, which is drawn opaque: none).
 			const double Top = R.Y + K.Size.Z * FMath::Abs(R.Up);
 			const int32 State = R.Up < 0 ? 2 : !R.bUnder ? 0 : Top > 0.4 ? 1 : 3;
-			ByKind.FindOrAdd(R.Kind * 4 + State).Add(FTransform(Q, Foot, S));
+			ByKind.FindOrAdd((R.Kind * 4 + State) * 2 + (State != 2 ? R.Tint : 0)).Add(FTransform(Q, Foot, S));
 		}
 		TArray<UInstancedStaticMeshComponent*>& Made = Tiles.FindOrAdd(Tile);
 		for (TPair<int32, TArray<FTransform>>& Group : ByKind)
 		{
-			const int32 K = Group.Key / 4, State = Group.Key % 4;
+			const int32 K = Group.Key / 8, State = Group.Key / 2 % 4, Tint = Group.Key % 2;
 			UInstancedStaticMeshComponent* Part = Meshes[K]->IsNaniteEnabled()
 				? NewObject<UInstancedStaticMeshComponent>(this, NAME_None, RF_Transient)
 				: NewObject<UHierarchicalInstancedStaticMeshComponent>(this, NAME_None, RF_Transient);
@@ -688,22 +747,26 @@ void AShipRocks::Show(double CameraX, double CameraZ)
 			Part->ComponentTags.Add(State ? FName(TEXT("Wet")) : NAME_None);
 			if (State == 2) Part->bVisibleInSceneCaptureOnly = true;
 			if (State >= 2) Part->ComponentTags.Add(TEXT("NoShadow"));
-			// All under the water: grown over with algae and coral, olive-brown, as the
-			// Keys' reefs are (bare, the pale scans read as sand through the water).
-			if (State == 2)
+			// (Tint: Tools/unreal/setup.py's M_RockScan.) All under the water: grown over with
+			// algae and coral, olive-brown, as the
+			// Keys' reefs are (bare, the pale scans read as sand through the water). Out of
+			// it on a limestone shore: the pale grey-cream of the Keys' and Bahamas' rock
+			// (the scans are darker stones).
+			if (State == 2 || Tint)
 			{
 				const int32 Slots = Meshes[K]->GetStaticMaterials().Num();
-				if (!UnderFirst.Contains(K))
+				const int32 Look = K * 2 + (State == 2 ? 0 : 1);
+				if (!UnderFirst.Contains(Look))
 				{
-					UnderFirst.Add(K, UnderMaterials.Num());
+					UnderFirst.Add(Look, UnderMaterials.Num());
 					for (int32 Slot = 0; Slot < Slots; Slot++)
 					{
-						UMaterialInstanceDynamic* Grown = UMaterialInstanceDynamic::Create(Meshes[K]->GetMaterial(Slot), this);
-						Grown->SetVectorParameterValue(TEXT("BaseColorFactor"), FLinearColor(0.40f, 0.37f, 0.24f, 1.f));
-						UnderMaterials.Add(Grown);
+						UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(Meshes[K]->GetMaterial(Slot), this);
+						Mat->SetVectorParameterValue(TEXT("Tint"), State == 2 ? FLinearColor(0.72f, 0.7f, 0.5f, 1.f) : FLinearColor(1.1f, 1.08f, 1.0f, 1.f));
+						UnderMaterials.Add(Mat);
 					}
 				}
-				for (int32 Slot = 0; Slot < Slots; Slot++) Part->SetMaterial(Slot, UnderMaterials[UnderFirst[K] + Slot]);
+				for (int32 Slot = 0; Slot < Slots; Slot++) Part->SetMaterial(Slot, UnderMaterials[UnderFirst[Look] + Slot]);
 			}
 			Part->RegisterComponent();
 			Part->AddInstances(Group.Value, false, false, false);

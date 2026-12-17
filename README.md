@@ -83,7 +83,10 @@ are a few hundred triangles each.
   wheelhouse screen; `map.sh` draws and times the full-screen map and checks
   its clicks, panning, zoom and boat dragging; `dock.sh` checks the pier, fenders, mooring
   lines and docking job against four runs of the browser's. `all.sh` runs every
-  check and prints a line each (about 15 minutes).
+  check and prints a line each (about 15 minutes). The browser keeps its coarse
+  coast where the game has real shores spliced in, so the checks that replay its
+  runs (`tutorial`, `traffic`, `tow`, `dock`, `bridge`) do it on the browser's
+  own world, `browser-world.json`, which `Tools/export/world.mjs` writes too.
 - `Tools/perf` - `bench.sh <label> [flags]` times a picture run with Unreal's
   CSV profiler (`UNCAPPED=1`: without the 60 fps cap, so GPU times show the
   work; `TRACE=1`: also an Unreal Insights trace) and `summary.py` prints the
@@ -477,8 +480,9 @@ hull foam blue).
 **Which shores are beaches** (`World::ClassifyBeaches`). A stretch of coast is a
 sandy beach if four of five lines fanned 90 degrees out to sea from it run
 12 km without meeting land: the ocean sides of Miami Beach, Key Biscayne and
-the Bahamas, not Biscayne Bay, the harbours or the sounds. Cuba, PortMiami and
-the jetties are never beaches, nor Government Cut's rock. Each coastline point
+the Bahamas, not Biscayne Bay, the harbours or the sounds. Cuba and PortMiami are
+never beaches (Government Cut's jetties are rubble mounds of `Game/ShipRocks`, not
+land). Each coastline point
 gets a weight 0-1 (`CoastPoly::beach`, `Segment::wa/wb`) that everything below
 blends by, so a beach fades into an ordinary shore.
 
@@ -654,8 +658,10 @@ too (`M_Built`, `Tools/unreal/built.hlsl`).
 four a frame, nearest first: main roads, bridges and causeways out to the draw
 distance (8 km at most), streets to 3 km; the port yards and piers with the main
 roads, the parking lots with the streets. Downtown, the busiest place, is about
-660 000 vertices; with the paved ground and seawalls the game still holds 60
-frames a second downtown (at most about 2 ms of GPU a frame).
+1.3 million vertices, half of them the kerbs and the lawns behind the sidewalks
+(`roads.sh` allows 1.4 million). Before those, at 660 000, the game held 60
+frames a second downtown (at most about 2 ms of GPU a frame); it has not been
+timed since.
 
 **The material** (`M_Road`, `Tools/unreal/road.hlsl`). Scanned asphalt (main
 roads darker and fresher), concrete and herringbone-paver walks, mown lawn and
@@ -954,6 +960,49 @@ Next door to the Colony stands the Beacon Hotel, 720 Ocean Drive (1936, Harry O.
   the letters lit white. Under the canvas canopy, cobalt café umbrellas and a
   string of bulbs along the porch.
 
+The third is a park, not a building: the Miami Circle at Brickell Point, 401
+Brickell Avenue. A ring of basins cut in the limestone about 2,000 years ago
+was found here in 1998, buried again in 2003, and has been a park since 2011.
+- **Park:** from OpenStreetMap. The outline is way 217385717 (0.87 ha). The
+  riverwalk follows ways 618950093 and 992923009, the seawall way 1167456395.
+  The paths, the drive loop by the bridge and the palms along the river are
+  mapped too.
+- **Circle:** centred on the mapped ring path, the edge of a coral-flagstone
+  disc 18.7 m across with a ragged rubble rim. Its rings are measured off the
+  overhead Commons photograph "Miami Circle aerial view.JPG": a ring of muhly
+  grass 11.3-14.5 m across, a gravel ring 8.8-11.3 m across over the buried
+  ring of basins, and a disc of grass in the middle.
+- **Around it:** rough oolite boulders and cut-block seats along the walk, an
+  interpretive plaque or two, a hedge along Icon Brickell, all placed from the
+  Commons photographs.
+- **Night:** warm globe lamps along the riverwalk (500 lm each).
+- **Estimates:** the walk's width (5-7 m), the lamps' spacing and height, the
+  hedge, the boulders' sizes, and the 24 dark stones in the gravel (one per
+  basin).
+- **Caveat:** the game's coastline here is coarse. It has no Miami River, and
+  the bay shore is about 300 m east of the real one, so the seawall stands on
+  land for now.
+
+Two doors south of the Beacon stands the Celino, 640 Ocean Drive: Henry
+Hohauser's Park Central Hotel (1937), renamed in 2021:
+- **Footprint:** OpenStreetMap way 255394411 ("Park Central Hotel"). A 15.2 m
+  front on Ocean Drive and 36.4 m deep.
+- **Front:** widths measured off a recent straight-on photograph of the hotel
+  (wings, cobalt pylons and the middle as fractions of the frontage). Storeys
+  and details come from the Commons photographs "Park Central Hotel (Miami
+  Beach).jpg" and "Miami Beach - Park Central Hotel (2011).jpg". Seven storeys,
+  24 m to the wings' parapet.
+- **What's on it:** today's colours. White wings with a pair of windows a floor
+  between ledges. A lavender-grey middle with white chevron fins between cobalt
+  pylons, and an oval and flagpole on top. A cobalt band with three portholes
+  and "PARK CENTRAL HOTEL", and ribbon windows on the wings. "PARK CENTRAL"
+  runs down the south side. The terrace café has white umbrellas.
+- **Night:** after a recent night photograph. Blue floodlights up the pylons, a
+  blue oval, warm portholes and cyan-white letters, and magenta and cyan under
+  the ground floor.
+- **Estimates:** the ground floor's height, how far the middle and pylons stand
+  out, and the sides and back.
+
 Downtown, across Biscayne Boulevard from Bayfront Park, rises the Waldorf
 Astoria Hotel & Residences, 300 Biscayne Boulevard (Sieger Suarez Architects
 with Carlos Ott; opening 2028). It is modelled finished, as the renders and its
@@ -990,26 +1039,6 @@ glazed lower cubes show. In December 2026 the top is still being clad.
   cube's offset comes from the renders. The podium is 31 m high and 62 m
   deep. The lobby, the canopy and the pool are placed, not surveyed, and so
   are which corners carry the balconies and which faces the monogram.
-
-Two doors south of the Beacon stands the Celino, 640 Ocean Drive: Henry
-Hohauser's Park Central Hotel (1937), renamed in 2021:
-- **Footprint:** OpenStreetMap way 255394411 ("Park Central Hotel"). A 15.2 m
-  front on Ocean Drive and 36.4 m deep.
-- **Front:** widths measured off a recent straight-on photograph of the hotel
-  (wings, cobalt pylons and the middle as fractions of the frontage). Storeys
-  and details come from the Commons photographs "Park Central Hotel (Miami
-  Beach).jpg" and "Miami Beach - Park Central Hotel (2011).jpg". Seven storeys,
-  24 m to the wings' parapet.
-- **What's on it:** today's colours. White wings with a pair of windows a floor
-  between ledges. A lavender-grey middle with white chevron fins between cobalt
-  pylons, and an oval and flagpole on top. A cobalt band with three portholes
-  and "PARK CENTRAL HOTEL", and ribbon windows on the wings. "PARK CENTRAL"
-  runs down the south side. The terrace café has white umbrellas.
-- **Night:** after a recent night photograph. Blue floodlights up the pylons, a
-  blue oval, warm portholes and cyan-white letters, and magenta and cyan under
-  the ground floor.
-- **Estimates:** the ground floor's height, how far the middle and pylons stand
-  out, and the sides and back.
 
 `Tools/landmarks/<name>.py` builds each one from `kit.py` (boxes, extruded
 outlines, tubes), `letters.py` (channel letters with neon tubes inside
@@ -1062,6 +1091,55 @@ aims the camera that high above `-ShipLookAt`):
     Tools/landmarks/shots.sh beacon-night -1425.12,-1586.42 0.976,0.218 1.45 21.0 -ShipLookUp=8
     Tools/landmarks/shots.sh celino-night -1444.88,-1503.56 0.975,0.222 2.0 21.0 -ShipLookUp=11
     Tools/landmarks/shots.sh waldorf-night -7154.9,-1720.2 0.94,0.34 18 21.5 -ShipLookUp=160
+
+**The Plymouth Hotel**, 336 21st Street at Park Avenue (Anton Skislewicz, 1940),
+`Tools/landmarks/plymouth.py`, as it is today: the fluted 22 m pylon and round
+corner drum, slit windows, ribbon windows with their eyebrows, peach PLYMOUTH on
+the two marquees, peach-edged cream awnings and umbrellas behind the marble
+terrace rail, the old pole sign (PLYMOUTH HOTEL, PRIVATE POOL IN PATIO), hedges,
+palms, the corner's street tree, the pool court behind. Footprint from
+OpenStreetMap (way 255437948), moved 3 m to where the panoramas put the walls;
+the street fronts triangulated from Google Street View of August 2026 and checked
+by rendering the model from the same viewpoints; details from Wikimedia Commons
+photos (P. Hughes, CC BY 4.0) and the 1940s postcards there (all looked at, not
+copied; no textures or models taken). At night: the walls and pylon washed warm,
+lit windows, lanterns, peach neon letters, the lit sign, lamps under umbrellas
+and awnings, the pool glowing. Estimates: depths and projections, the court side,
+the pool, the roof; the lighting's colours (from a dusk photograph).
+
+    Tools/landmarks/shots.sh plymouth-night -1318.9,-3785.0 -0.385,-0.923 2.1 21.2 -ShipLookUp=10
+
+**The Webster**, 1220 Collins Avenue (the 1939 Hotel Webster by Henry Hohauser),
+`Tools/landmarks/webster.py`, as it is today, and the first landmark modelled in
+Blender (`Tools/landmarks/webster_blender.py`): bevelled stucco, the carved band
+round the splayed middle bay and the two carved panels, steel casements with
+their glazing bars, the bowed marquee with THE WEBSTER in exposed tube neon, the
+neon rails at both corners, the porch with its scalloped brackets, door, fans and
+banners, clipped hedges and the flag. Soft shadow is baked into the vertex
+colours, since the game has no bounced light. Footprint from OpenStreetMap (way
+255402013: 13.2 m on Collins, 40.2 m deep), roof top from Miami-Dade County.
+Measured off Google Street View of August 2026 (looked at, not copied; no
+textures or models taken): two cameras solved with the dimensions, both to 3
+pixels. At night, after photographs on the web: pink neon at the corners, the
+pale blue sign, the middle bay washed white, warm windows and porch, and a soft
+street-lamp fill on the lower front. Estimates:
+the back, the side windows behind the first bay, the roof, the porch floor's
+height, and the carving's detail (drawn after the real one).
+
+Its textures: the shop is seen through the windows (rooms with mannequins, rails
+and shelves modelled and rendered by `webster_interiors.py`; invented, not the
+real displays), the stucco carries the Poly Haven scan's grain with rain streaks
+and grime painted by place, and the hedge is cards of scanned leaves (Poly Haven's
+searsia lucida, CC0; both painted by `Tools/textures/webster_maps.py`). They come
+into the game as `M_LandmarkShopGlass`, `M_LandmarkPlaster` and
+`M_LandmarkFoliage`. After changing a room or a map:
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/webster_interiors.py
+    Tools/roads/.venv/bin/python -I Tools/textures/webster_maps.py
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/webster_blender.py -- --render day night
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py webster
+    Tools/landmarks/shots.sh webster-night -1392.81,-2271.35 0.987,0.159 1.0 21.2 -ShipLookUp=9.5
 
 ### Street, beach and dock props
 
@@ -1188,6 +1266,114 @@ Cracks - Game Ready by Polytricity; Patch in asfalt road - free by
 matousekfoto. The lifeguard tower is your own model (Buildings/Miami
 Beach/lifeguard-tower); the beach umbrella and deck chair are the marinas'
 (above).
+
+### Shore rock, breakwaters and the sea bed
+
+The rock of the shore and of the shallows down to 20 ft (6.1 m), laid a tile at a
+time round the camera (`Game/ShipRocks`; `-ShipRocks=0` none), placed from public
+surveys rather than by eye. Google Earth and Google Maps can't be used as a source
+(Google's terms don't allow taking data from them), so the placement comes from:
+
+- **The kind of shore:** NOAA's Environmental Sensitivity Index for South Florida
+  (2013), which surveyed every shoreline from Boca Raton through the Keys: riprap
+  (6B, 8C), seawalls (1B, 8B; with a riprap toe where both), limestone rock and
+  scarps (2A, 8A), shell and coral rubble beaches (5), sand, mangroves and flats.
+  The game's coastline is simplified (its edges a median 1.4 km long, often a few
+  hundred metres off the real shore), so each 10 m of it takes the kind of the real
+  shore nearest it within 250 m (smoothed over 50 m). Round Government Cut the
+  coastline is OpenStreetMap's own (`Tools/coast/government_cut.py`, which
+  `Tools/export/world.mjs` splices in): South Pointe and the South Beach ocean shore
+  up to Mid-Beach (200 to 370 m east of the browser's), Fisher Island, Dodge Island
+  (PortMiami), the Coast Guard base's island and Terminal Island; the coastline's
+  spurs out along the two jetties are cut off, so the jetties are the rubble mounds
+  below and not sand. In the Bahamas, and in Florida
+  north of the survey, OpenStreetMap's beaches, mangroves, bare rock and cliffs; any
+  other Bahamas shore with open water 250 m off is taken for the islands' usual
+  ironshore (a guess; the sheltered ones are left alone). Over the game's coast that
+  comes to about 22 km of riprap, 69 km of seawall (2 km with a riprap toe), 8 km of
+  limestone and rubble, 278 km of mangroves and 120 km of sand in Florida, and
+  1,700 km of ironshore guessed round the Bahamas. Where the game draws that guessed
+  shore as a sand beach (1,275 km of it) no rock is laid: only on the 392 km it draws
+  as a rocky bank.
+- **Breakwaters, jetties and groynes:** OpenStreetMap's (613 near the game's coast),
+  where they really stand: a rubble mound, its crest 1.4 m above the water (a groyne's
+  0.6 m) and 4 m across (2 m), its sides at 1 in 1.5 down to the sea bed, armoured in
+  1.9 m stones (1.3 m). Where OpenStreetMap says concrete, broken slabs with a few
+  tetrapods and dolosse among them; where it says concrete armour units, mostly those.
+  (None of the area's are tagged as armour units: the ones in Florida that are stand
+  in Tampa Bay.)
+- **The sea bed:** the Unified Florida Reef Tract Map (FWC and FWRI) for Florida's
+  hard bottom: flat limestone pavement as low ledges with a few boulders, patch and
+  aggregate reef as heaped boulders, ridges, reef rubble, and scattered coral and
+  rock; in the Bahamas OpenStreetMap's reefs. The 11,266 patches with any part
+  shallower than 9 m on the game's depth grid are kept; rocks go only where the bed
+  is 0.4 to 6.1 m down, and none stands out of the water.
+
+Seawalls follow the survey too: an edge of the game's coast is walled where most of
+it is surveyed as seawall, and not where it is surveyed as riprap, rock, mangroves
+or sand (`Game/ShipWorld`; elsewhere the old rule, near roads). Along riprap,
+quarried stone (some of the city's broken concrete in it) is tipped from the top
+of the bank to 4 m beyond the water's edge; in front of a seawall it heaps against
+the wall's foot. On a limestone shore the rock comes in outcrops, not scattered
+evenly: some 24 m stretches have one (on a beach about half of them, 8 to 20 m long,
+at the water's edge; on a rocky bank most, longer), low, jagged ledges where the sea
+wets them and broken boulders above and below, in the pale grey and cream of the
+Keys' and Bahamas' limestone. The rocks in the water are drawn through it
+as the hulls are (`Game/ShipUnderwater`, within 700 m), those all under it grown over
+olive-brown with algae and coral (bare, the pale scans read as sand), so a patch reef
+shows as dark heads on white sand where the water is clear, as round the Bahamas.
+The game's water over Florida's inshore reefs is marked murky (the depth grid's murk:
+93% of the shallow patches), which hides them; they show only close to the surface
+there. `-ShipRocksLog` lists each tile as it is laid.
+
+They cost the GPU about 3 ms a frame at Government Cut, the busiest spot (two
+jetties and riprap all round), and a quarter of a millisecond over a reef
+(`Tools/perf/bench.sh`, alternating runs with and without `-ShipRocks=0`). Shadows
+are cast only within 220 m and only by rocks standing 0.4 m or more out of the water.
+The rocks all under it are drawn only in the picture of what's under the water, and
+every material the props and rocks steps bring in is marked for Nanite (unmarked,
+the game drew every copy at full detail: 60 ms more). `-ShipRocksUnder=0` leaves
+the rocks out of that picture.
+
+The models are 14 free Fab scans (Creative Commons Attribution) and two of the
+project's own: the tetrapod and the dolos (Fab has none free), made by
+`Tools/rocks/armour.py` with a tileable concrete picture of its own. The rocks step
+puts every model on one material of the project's (`M_RockScan`: the scan's colour,
+normal and roughness maps, and a tint the game sets for limestone and algae; the
+scans' own glTF materials drew plain grey in the game). Limestone
+stands in for coral rock (the Keys' Key Largo limestone is fossil reef); Fab's free
+corals are stylised. They stay out of git (`Content/Rocks/`), and so do the surveys
+(`Tools/rocks/src/`). To set them up, download each from its Fab page (the file
+each wants is in `Tools/rocks/assets.json`) and NOAA's
+[South Florida ESI shapefiles](https://response.restoration.noaa.gov/sites/default/files/esimaps/gisdata/SouthFlorida_2013_Shapefiles.zip)
+into `Tools/rocks/src/` (unzipped, the `esil` lines into `src/esi/`), then:
+
+    python3 -I Tools/props/gather.py --table=Tools/rocks/assets.json      # ~/Downloads -> $SHIPSIM_ASSETS/Fab/Rocks/<Category>/<slug>/source
+    Tools/roads/.venv/bin/python -I Tools/rocks/armour.py                 # the tetrapod and dolos (Tools/rocks/models)
+    Tools/roads/.venv/bin/python -I Tools/props/prepare.py --table=Tools/rocks/assets.json
+    Tools/roads/.venv/bin/python -I Tools/rocks/fetch.py                  # the reef tract map's hard bottom (Tools/rocks/src/fwc)
+    Tools/roads/.venv/bin/python -I Tools/rocks/build.py                  # -> Content/Data/rocks.bin (needs Tools/roads/fetch.sh's maps)
+    SHIPSIM_STEPS=rocks "<UE_5.8>/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
+
+The rocks step works as the props step (`SHIPSIM_ROCKS="Slug ..."` brings some in
+again) and writes `Content/Data/rocks.json`; `SHIPSIM_STEPS=rockmats` only puts the
+models on `M_RockScan` again. `rocks.bin` names stretches of the game's coast by
+their edges, so run `Tools/rocks/build.py` again whenever `Tools/export/world.mjs`
+changes the coastline: until then the game leaves out the shore rock of any island
+whose coast has changed (and says so in the log), rather than lay it on the wrong
+edges. Left out: the quarry debris scan (a
+whole quarry floor, not pieces); the rock wall scan is brought in but not laid yet
+(a standing face, for scarps: lying down it reads as a streak). Sources: NOAA Office of Response and Restoration,
+Environmental Sensitivity Index, South Florida 2013 (public domain); Florida Fish and
+Wildlife Conservation Commission, Unified Florida Reef Tract Map (public);
+(c) OpenStreetMap contributors (ODbL). Model credits (CC BY 4.0, from fab.com):
+Beach Stone Rocks Scan and Rocks Set Stone Collection Scan and Rock Pile Scan Dry 1
+by PersScans; A Small Boulder by Nash33; Rock Wall Scan and Quarry Concrete Debris
+Scan by commonspence; Beach Rock formation 02 by lascoyt; Skinny Beach Rock
+Photoscan by sixonetwo; Stone - photogrammetry by Zygomir; rock Photogrammetry by
+tosbin; Concrete block by matousekfoto; Concrete Block Photogrammetry by Incg5764;
+Concrete scan No. 3 and No. 4 by 3Dystopia; Concrete rubble with steel bars 01 by
+archiwum-xyz.
 
 ### Sound
 

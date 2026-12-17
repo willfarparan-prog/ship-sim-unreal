@@ -2,8 +2,11 @@
 //   Content/Data/world.json   coast, channels, buoys, places and zones
 //   Content/Data/bathy.bin    sea-bed depth then murk, float32 grids
 //   Content/Data/land.bin     island meshes and buildings, ready to draw
+//   Tools/parity/browser-world.json   world.json as the browser has it, for the
+//                             checks that replay the browser's runs
 // with the real shore of downtown, Brickell and the Miami River spliced into the
-// browser's coastline, and the river's dredged channel (Tools/coast/build.py).
+// browser's coastline, and the river's dredged channel (Tools/coast/build.py), and
+// the real shore round Government Cut (Tools/coast/government_cut.py).
 // The browser game itself keeps its coarse coast. After a change to the coast,
 // rerun Tools/rocks/build.py (rocks.bin names coast edges by number) and
 // Tools/navaids/build.py (its marks must lie in the water).
@@ -12,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DATA, HERE, SHIPSIM, load, write } from './lib.mjs';
+import { DATA, HERE, PROJECT, SHIPSIM, load, write } from './lib.mjs';
 
 // The sea-bed loader fetches its file by URL; Node's fetch has no file: URLs.
 const realFetch = globalThis.fetch;
@@ -38,6 +41,26 @@ fs.writeFileSync(tmp, src.replace("'./geo.js'", `'${pathToFileURL(path.join(SHIP
 const { ZONES } = await import(pathToFileURL(tmp).href);
 fs.rmSync(tmp);
 
+// world.json's contents, from the coastline as it stands.
+const round = (x) => Math.round(x * 100) / 100;
+const worldOf = (land, buildings, dredged) => ({
+  coast: land.polys.map((p) => ({ name: p.name, region: p.region, area: p.area, cut: [...p.cut], pts: [...p.pts].map(round) })),
+  footprints: buildings.footprints.map((f) => [round(f[0]), round(f[1]), round(f[2]), round(f[3]), f[4]]),
+  dredged: dredged.map((d) => ({ half: d.half, depth: d.depth, slope: d.slope, pts: d.pts })),
+  buoys: places.CHANNEL_BUOYS.map((b) => ({ x: b.x, z: b.z, type: b.type })),
+  places: places.PLACES.map((q) => ({ name: q.name, kind: q.kind, x: q.x, z: q.z })),
+  zones: ZONES.map((q) => ({ name: q.name, x: q.x, z: q.z, r: q.r })),
+});
+const browserDredged = DREDGED.map((d) => ({ ...d, pts: d.pts.map((q) => [q.x, q.z]) }));
+
+// The browser's own world, before the real shores go in: its recorded runs were
+// made on it, so Tools/parity plays them again on it.
+{
+  const scene = new THREE.Scene();
+  const land = new Land(scene);
+  write(path.join(PROJECT, 'Tools', 'parity', 'browser-world.json'), worldOf(land, new Buildings(scene, land), browserDredged));
+}
+
 // The real shore of downtown Miami, Brickell and the Miami River, Brickell Key,
 // and PortMiami's real west end (Tools/coast/build.py, from OpenStreetMap),
 // spliced into the browser's coarse coastline before the land is built from it.
@@ -54,6 +77,32 @@ for (const isl of MIAMI.islands) {
 }
 console.log(`coast: ${n0} points of the mainland replaced by ${MIAMI.mainland.shore.length} (Tools/coast); ` +
   `${MIAMI.reshape.length} island(s) reshaped, ${MIAMI.islands.length} added`);
+
+// The real shore round Government Cut (Tools/coast/government_cut.py, from
+// OpenStreetMap): Miami Beach from the MacArthur Causeway round South Pointe and up
+// the ocean beach to Mid-Beach, and Fisher Island, PortMiami and the Coast Guard
+// base's island whole (the last in place of the browser's made-up south jetty, so
+// every island keeps its number), and Terminal Island added after all the others.
+// After Tools/coast's own splice.
+const CUT = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'coast', 'government-cut.json'), 'utf8'));
+{
+  const beach = COAST.find((p) => p.region === 'florida' && vertexAt(p.pts, CUT.mainland.from) >= 0 && vertexAt(p.pts, CUT.mainland.to) >= 0);
+  const n = replaceBetween(beach, CUT.mainland);
+  for (const r of CUT.replace) {
+    const poly = COAST.find((p) => p.name === r.name);
+    if (!poly) throw new Error(`coast splice: no island ${r.name} in the coastline (has the browser rebuilt it?)`);
+    if (poly.cut.length) throw new Error(`coast splice: ${r.name} runs off the map`);
+    poly.pts = r.pts.flat();
+    poly.area = Math.round(Math.abs(shoelace(poly.pts)) / 2);
+    if (r.rename) poly.name = r.rename;
+  }
+  for (const isl of CUT.islands) {
+    const pts = isl.pts.flat();
+    COAST.push({ name: isl.name, region: 'florida', area: Math.round(Math.abs(shoelace(pts)) / 2), cut: [], pts });
+  }
+  console.log(`coast: ${n} points of Miami Beach replaced by ${CUT.mainland.shore.length}; ` +
+    `${CUT.replace.map((r) => r.rename ?? r.name).join(', ')} redrawn, ${CUT.islands.map((r) => r.name).join(', ')} added (Tools/coast/government_cut.py)`);
+}
 
 function vertexAt(pts, [x, z]) {
   for (let i = 0; i < pts.length; i += 2) if (Math.abs(pts[i] - x) < 1 && Math.abs(pts[i + 1] - z) < 1) return i / 2;
@@ -90,18 +139,7 @@ const scene = new THREE.Scene();
 const land = new Land(scene);
 const buildings = new Buildings(scene, land);
 
-const round = (x) => Math.round(x * 100) / 100;
-write(path.join(DATA, 'world.json'), {
-  coast: land.polys.map((p) => ({ name: p.name, region: p.region, area: p.area, cut: [...p.cut], pts: [...p.pts].map(round) })),
-  footprints: buildings.footprints.map((f) => [round(f[0]), round(f[1]), round(f[2]), round(f[3]), f[4]]),
-  dredged: [
-    ...DREDGED.map((d) => ({ half: d.half, depth: d.depth, slope: d.slope, pts: d.pts.map((q) => [q.x, q.z]) })),
-    ...MIAMI.dredged.map((d) => ({ half: d.half, depth: d.depth, slope: d.slope, pts: d.pts })),
-  ],
-  buoys: places.CHANNEL_BUOYS.map((b) => ({ x: b.x, z: b.z, type: b.type })),
-  places: places.PLACES.map((q) => ({ name: q.name, kind: q.kind, x: q.x, z: q.z })),
-  zones: ZONES.map((q) => ({ name: q.name, x: q.x, z: q.z, r: q.r })),
-});
+write(path.join(DATA, 'world.json'), worldOf(land, buildings, [...browserDredged, ...MIAMI.dredged]));
 
 const bathy = await loadBathymetry();
 // The 400 m grid has nothing of the Miami River (its cells are land, 0 to 1 m,

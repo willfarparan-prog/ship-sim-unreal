@@ -16,6 +16,10 @@ struct FShipSettings
 	FString Resolution = TEXT("auto");  // auto, 50, 75, 100 (per cent)
 	FString Shadows = TEXT("low");      // off, low, high
 	FString Trees = TEXT("near");       // near, far, all: how far off plants cast shadows and sway
+	// standard: cascaded sun shadows, sky light and screen reflections. shadows (the default):
+	// virtual shadow maps (sharper, and out to the horizon). realistic: those, with ray-traced Lumen bounced
+	// light and reflections (slower). Not part of the quality presets.
+	FString Lighting = TEXT("shadows");
 	bool bWakeSim = true, bBowWaves = true, bSpray = true, bUnderwater = true, bBuildings = true, bMinimap = true;
 
 	static const TArray<FString>& Presets();     // without custom
@@ -23,6 +27,7 @@ struct FShipSettings
 	static const TArray<FString>& Resolutions();
 	static const TArray<FString>& ShadowLevels();
 	static const TArray<FString>& TreeLevels();
+	static const TArray<FString>& LightingLevels();
 	/** How far off (m) plants cast shadows and sway at a Trees level; 0 is everywhere. */
 	static double TreeDistance(const FString& Level);
 
