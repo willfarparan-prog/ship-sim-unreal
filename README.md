@@ -802,6 +802,18 @@ Testing: `-ShipNoRoads` leaves the roads out.
   Cost on the Air (High): about 1.0 ms of GPU a frame (2.2 ms on a frame that
   takes two steps) and 0.05 ms on the game thread. `-ShipWakeField=0..3`
   forces a level for tests, `-ShipWakeFieldLog` logs what is in the grids.
+- **The long wake** (`M_WakeScar`, `Tools/unreal/wake_scar.hlsl`): a third grid,
+  of 5 m cells, 3.8 km across at Medium, 5.1 km at High and 7.7 km at Ultra,
+  remembers what each boat leaves once her waves and foam have gone: large
+  bubbles that rise out within a minute (the milky turquoise just astern),
+  fine bubbles that stay down for ten minutes or so (the paler band behind a
+  ship for kilometres), and the slick her turbulence brings up, which damps the
+  ripples for up to half an hour in a light wind and less as it rises, so the
+  band is smoother than the sea round it and shows as a lighter streak toward
+  the horizon. Each spreads slowly sideways, so an old wake is wider and
+  fainter, and boats' wakes add up where they cross. It steps four times a
+  second; a pause stops its clock rather than wiping it. Its cost is within
+  the run-to-run noise of the frame times. `-ShipWakeScar=0` leaves it out.
 - **Prop wash**: the screws beat a jet of bubbles into the water behind the
   boat (in front of the propeller when you go astern), growing with throttle:
   white churned water at the stern, a milky turquoise cloud that lasts half a

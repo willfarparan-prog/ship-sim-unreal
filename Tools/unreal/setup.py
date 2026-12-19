@@ -1129,6 +1129,11 @@ def wake_field_materials():
     make("M_WakeSrc", "wake_src.hlsl", ["State"], [("Grid", (1024.0, 0.7, 0.0, 0.0))] + boats, [])
     make("M_WakeStep", "wake_step.hlsl", ["State", "Src"], [("Grid", (1024.0, 0.7, 0.0, 0.0)), ("Step", (2.0, 1.0, 0.02, 1.0 / 30))], [("FoamFade", 0.997)])
     make("M_WakeDraw", "wake_draw.hlsl", ["State"], [("Grid", (1024.0, 0.7, 0.0, 0.0))], [])
+    scars = []
+    for k in range(16):
+        scars += [("ScarA%d" % k, (0.0, 0.0, 0.0, 0.0)), ("ScarB%d" % k, (1.0, 0.0, 0.0, -1.0))]
+    make("M_WakeScar", "wake_scar.hlsl", ["State"], [("Grid", (1024.0, 5.0, 0.0, 0.0)), ("Fade", (1.0, 1.0, 1.0, 0.0))] + scars, [])
+    make("M_WakeScarDraw", "wake_scar_draw.hlsl", ["State"], [("Grid", (1024.0, 5.0, 0.0, 0.0))], [])
 
 
 def ocean_material():
@@ -1200,6 +1205,8 @@ def ocean_material():
     wake_f = texture("WakeF", clamp)
     wake_c = texture("WakeC", clamp)
     wake_box_f = vector("WakeBoxF", (0.0, 0.0, 700.0, 0.0))
+    scar = texture("Scar", clamp)  # the long wake: bubbles and slick for kilometres (Tools/unreal/wake_scar.hlsl)
+    scar_box = vector("ScarBox", (0.0, 0.0, 5000.0, 0.0))
     wake_box_c = vector("WakeBoxC", (0.0, 0.0, 2800.0, 0.0))
     clouds = texture("Clouds", wrap)  # the cloud layer's map (SimCore/CloudField, Tools/unreal/clouds.hlsl)
     cloud_p = vector("CloudP", (0.0, 0.0, 0.0, 0.0))  # its drift (squares), cover, and how much shows
@@ -1254,7 +1261,8 @@ def ocean_material():
         ("WakeAnchor", wake_anchor), ("BoilScale", boil), ("FoamP", foam_p), ("FoamBox", foam_box), ("SigHeight", sig_height), ("ChopSlope", chop_slope), ("JParts", j_parts), ("WaterTune", water_tune), ("Ripple", ripple), ("RippleFine", ripple_fine), ("RippleGain", ripple_gain),
         ("Hist0", history[0]), ("Hist1", history[1]), ("Hist2", history[2]), ("Near", near), ("NearBox", near_box),
         ("Depth", depth), ("DepthBox", depth_box), ("SurfP", surf_p),
-        ("WakeF", wake_f), ("WakeC", wake_c), ("WakeBoxF", wake_box_f), ("WakeBoxC", wake_box_c)] + tiles("X") + tiles("D"),
+        ("WakeF", wake_f), ("WakeC", wake_c), ("WakeBoxF", wake_box_f), ("WakeBoxC", wake_box_c),
+        ("Scar", scar), ("ScarBox", scar_box)] + tiles("X") + tiles("D"),
         f3, [("Reflection", f3), ("Roughness", f1), ("SkyRough", f1), ("Squeeze", f4), ("WakeData", f4), ("WakePos", f2), ("Height", f1),
              ("SlopeVar", f1)])
 

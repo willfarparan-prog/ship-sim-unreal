@@ -11,6 +11,11 @@ constexpr double kStep = 1.0 / 30;    // s, as SimCore/WakeSim
 constexpr double kDamp = 0.04;        // the waves' own damping (1/s), as SimCore/WakeSim
 constexpr double kFoamLife = 30;      // s for the hulls' foam to fade (thinning as it goes)
 constexpr int32 kMaxBoats = 16;
+// The long wake (wake_scar.hlsl).
+constexpr double kScarStep = 0.25;      // s
+constexpr double kBigBubbles = 60;      // s for the large bubbles to rise out
+constexpr double kFineBubbles = 600;    // s for the fine ones (Trevorrow et al.: 5 to 15 minutes)
+constexpr double kSpread = 0.15;        // m2/s, the old wake's turbulence mixing it sideways
 
 UMaterialInstanceDynamic* Make(UObject* Outer, const TCHAR* Path)
 {
@@ -66,11 +71,27 @@ void AShipWakeField::SetQuality(int32 InLevel)
 	static const int32 kCoarse[] = {0, 512, 768, 1024};
 	Build(Grids[0], kFine[Level], 0.7);
 	Build(Grids[1], kCoarse[Level], 2.8);
+	// The long wake: 3.8, 5.1 or 7.7 km across, in 5 m cells.
+	static const int32 kScar[] = {0, 768, 1024, 1536};
+	Scar = FGrid();
+	// Testing: -ShipWakeScar=0 leaves the long wake out.
+	static const bool bScar = [] { int32 V = 1; FParse::Value(FCommandLine::Get(), TEXT("ShipWakeScar="), V); return V != 0; }();
+	if (kScar[Level] > 0 && bScar)
+	{
+		Scar.N = kScar[Level];
+		Scar.Cell = 5.0;
+		Scar.State[0] = Target(Scar.N, true);
+		Scar.State[1] = Target(Scar.N, true);
+		Scar.Draw = Target(Scar.N, false);
+	}
+	ScarAcc = 0;
 	if (Level > 0 && !SrcMat)
 	{
 		SrcMat = Make(this, TEXT("/Game/Materials/M_WakeSrc.M_WakeSrc"));
 		StepMat = Make(this, TEXT("/Game/Materials/M_WakeStep.M_WakeStep"));
 		DrawMat = Make(this, TEXT("/Game/Materials/M_WakeDraw.M_WakeDraw"));
+		ScarMat = Make(this, TEXT("/Game/Materials/M_WakeScar.M_WakeScar"));
+		ScarDrawMat = Make(this, TEXT("/Game/Materials/M_WakeScarDraw.M_WakeScarDraw"));
 	}
 	Acc = 0;
 }
@@ -137,22 +158,109 @@ void AShipWakeField::StepGrid(FGrid& G, const TArray<const FWakeHull*>& Near, do
 	G.CZ += SZ * G.Cell;
 }
 
-void AShipWakeField::Show(UMaterialInstanceDynamic* Water, const TArray<FWakeHull>& Hulls, double CamX, double CamZ, double Dt)
+void AShipWakeField::StepScar(const TArray<FWakeHull>& Hulls, double CamX, double CamZ, double WindMs)
+{
+	FGrid& G = Scar;
+	const double Span = G.N * G.Cell;
+	int32 SX = 0, SZ = 0;
+	if (!G.bLive || FMath::Abs(CamX - G.CX) > Span * 0.4 || FMath::Abs(CamZ - G.CZ) > Span * 0.4)
+	{
+		for (UTextureRenderTarget2D* T : {G.State[0], G.State[1]}) UKismetRenderingLibrary::ClearRenderTarget2D(this, T, FLinearColor(0, 0, 0, 0));
+		G.CX = FMath::RoundToDouble(CamX / G.Cell) * G.Cell;
+		G.CZ = FMath::RoundToDouble(CamZ / G.Cell) * G.Cell;
+		G.bLive = true;
+	}
+	else if (FMath::Abs(CamX - G.CX) > Span * 0.1 || FMath::Abs(CamZ - G.CZ) > Span * 0.1)
+	{
+		SX = FMath::RoundToInt((CamX - G.CX) / G.Cell);
+		SZ = FMath::RoundToInt((CamZ - G.CZ) / G.Cell);
+	}
+	// (The step reads the old grid shifted, so the boats go from the new middle.)
+	G.CX += SX * G.Cell;
+	G.CZ += SZ * G.Cell;
+
+	// The boats nearest the camera within it.
+	TArray<const FWakeHull*> Near;
+	for (const FWakeHull& H : Hulls)
+		if (FMath::Abs(H.X - G.CX) < Span * 0.45 && FMath::Abs(H.Z - G.CZ) < Span * 0.45 && H.Speed > 0.2) Near.Add(&H);
+	Near.Sort([&](const FWakeHull& A, const FWakeHull& B) {
+		return FMath::Square(A.X - CamX) + FMath::Square(A.Z - CamZ) < FMath::Square(B.X - CamX) + FMath::Square(B.Z - CamZ);
+	});
+	for (int32 K = 0; K < kMaxBoats; K++)
+	{
+		FLinearColor A(0, 0, 0, 0), B(1, 0, 0, -1);
+		if (K < Near.Num())
+		{
+			const FWakeHull& H = *Near[K];
+			const double Hd = FMath::DegreesToRadians(H.Heading);
+			const double FX = FMath::Sin(Hd), FZ = -FMath::Cos(Hd);
+			// The strip her stern has crossed since the last step.
+			const double SX1 = H.X - FX * H.HalfLength - G.CX, SZ1 = H.Z - FZ * H.HalfLength - G.CZ;
+			const double Back = H.Speed * kScarStep;
+			A = FLinearColor(SX1 - FX * Back, SZ1 - FZ * Back, SX1, SZ1);
+			// What she leaves: as much as her screws (or a planing hull's
+			// spray) churn. Large bubbles most, fine ones a third as many; the
+			// slick wherever she has stirred the water at all.
+			const double Ch = FMath::Clamp(H.Churn, 0.0, 1.0);
+			B = FLinearColor(H.HalfBeam, Ch, 0.35 * Ch, FMath::Min(1.0, 2 * Ch));
+		}
+		ScarMat->SetVectorParameterValue(*FString::Printf(TEXT("ScarA%d"), K), A);
+		ScarMat->SetVectorParameterValue(*FString::Printf(TEXT("ScarB%d"), K), B);
+	}
+	// The slick lasts tens of minutes in a light wind; the wind's own ripples and
+	// breaking crests wipe it out sooner as it rises.
+	const double SlickLife = 1800 / (1 + FMath::Square(WindMs / 6));
+	ScarMat->SetVectorParameterValue(TEXT("Grid"), FLinearColor(G.N, G.Cell, SX, SZ));
+	ScarMat->SetVectorParameterValue(TEXT("Fade"), FLinearColor(FMath::Exp(-kScarStep / kBigBubbles), FMath::Exp(-kScarStep / kFineBubbles),
+		FMath::Exp(-kScarStep / SlickLife), 4 * kSpread * kScarStep / (G.Cell * G.Cell)));
+	ScarMat->SetTextureParameterValue(TEXT("State"), G.State[G.Front]);
+	UKismetRenderingLibrary::DrawMaterialToRenderTarget(this, G.State[1 - G.Front], ScarMat);
+	G.Front = 1 - G.Front;
+}
+
+void AShipWakeField::Show(UMaterialInstanceDynamic* Water, const TArray<FWakeHull>& Hulls, double CamX, double CamZ, double Dt, double WindMs)
 {
 	if (!Water) return;
 	const bool bOn = Level > 0 && SrcMat && StepMat && DrawMat;
 	if (!bOn)
 	{
+		Water->SetVectorParameterValue(TEXT("ScarBox"), FLinearColor(0, 0, 5000, 0));
 		Water->SetVectorParameterValue(TEXT("WakeBoxF"), FLinearColor(0, 0, 700, 0));
 		Water->SetVectorParameterValue(TEXT("WakeBoxC"), FLinearColor(0, 0, 2800, 0));
 		return;
 	}
-	// A jump in time (a pause, a new place): start afresh.
+	// A jump in time (a pause, a new place): start the waves afresh. The long
+	// wake only skips it (a pause stops its clock; a new place clears it, as the
+	// grid then jumps).
 	if (Dt < 0 || Dt > 1)
 	{
 		for (FGrid& G : Grids) G.bLive = false;
 		Dt = 0;
 	}
+
+	// The long wake, four times a second.
+	if (Scar.N > 0 && ScarMat && ScarDrawMat)
+	{
+		ScarAcc += Dt;
+		bool bStepped = false;
+		for (int32 S = 0; S < 2 && ScarAcc >= kScarStep; S++)
+		{
+			ScarAcc -= kScarStep;
+			StepScar(Hulls, CamX, CamZ, WindMs);
+			bStepped = true;
+		}
+		if (ScarAcc > kScarStep) ScarAcc = 0;
+		if (bStepped)
+		{
+			ScarDrawMat->SetVectorParameterValue(TEXT("Grid"), FLinearColor(Scar.N, Scar.Cell, 0, 0));
+			ScarDrawMat->SetTextureParameterValue(TEXT("State"), Scar.State[Scar.Front]);
+			UKismetRenderingLibrary::DrawMaterialToRenderTarget(this, Scar.Draw, ScarDrawMat);
+		}
+		Water->SetTextureParameterValue(TEXT("Scar"), Scar.Draw);
+		Water->SetVectorParameterValue(TEXT("ScarBox"), FLinearColor(Scar.CX, Scar.CZ, Scar.N * Scar.Cell, Scar.bLive ? Scar.N : 0));
+	}
+	else
+		Water->SetVectorParameterValue(TEXT("ScarBox"), FLinearColor(0, 0, 5000, 0));
 
 	// The boats nearest the camera, within the coarse grid.
 	const double Reach = FMath::Max(Grids[0].N * Grids[0].Cell, Grids[1].N * Grids[1].Cell) * 0.5;

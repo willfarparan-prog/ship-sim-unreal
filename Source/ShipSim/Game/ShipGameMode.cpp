@@ -1072,7 +1072,7 @@ void AShipGameMode::PlaceCamera(float Dt)
 		// camera when it is far from her.
 		const ss::Vec3 BoatAt = Boat.Vessel->pos;
 		const bool bNear = FMath::Square(CameraPos.x - BoatAt.x) + FMath::Square(CameraPos.z - BoatAt.z) < 700.0 * 700.0;
-		WakeField->Show(Ocean->WaterMaterial(), WakeHulls, bNear ? BoatAt.x : CameraPos.x, bNear ? BoatAt.z : CameraPos.z, Dt);
+		WakeField->Show(Ocean->WaterMaterial(), WakeHulls, bNear ? BoatAt.x : CameraPos.x, bNear ? BoatAt.z : CameraPos.z, Dt, Session.Sea.windSpeed);
 	}
 	if (PlantsActor)
 	{

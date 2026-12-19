@@ -162,7 +162,9 @@ if (max(WakeBoxF.w, WakeBoxC.w) > 0.5)
 
 // --- The boat's own wake: slopes, foam, bubbles ---
 float wakeFoam = 0, aer = 0, boil = 0;
-float2 wakeN = 0, wp = 0;
+float2 wakeN = 0;
+// (Where the bubbles' patterns are laid: as the boat's own simulation lays them.)
+float2 wp = sim + (WakeBox.z > 0 ? WakeAnchor.xy - WakeBox.xy : float2(0, 0));
 if (WakeBox.z > 0)
 {
 	float2 wuv = (sim - WakeBox.xy) / WakeBox.z + 0.5;
@@ -186,6 +188,22 @@ if (WakeBox.z > 0)
 		aer = wk.b * wf;
 		boil = wk.a * wf;
 		wp = (wuv - 0.5) * WakeBox.z + WakeAnchor.xy;
+	}
+}
+// --- The long wake (Game/ShipWakeField, Tools/unreal/wake_scar.hlsl) ---
+// Every boat's bubbles, large and fine, and the slick, for kilometres behind
+// her: the turquoise band, then a paler, smoother strip to the horizon.
+float scarSlick = 0;
+float aerBoat = aer;
+if (ScarBox.w > 0.5)
+{
+	float2 su = (sim - ScarBox.xy) / ScarBox.z + 0.5;
+	float sf = (1 - smoothstep(0.4, 0.48, max(abs(su.x - 0.5), abs(su.y - 0.5)))) * shore;
+	if (sf > 0)
+	{
+		float3 sc = Scar.SampleLevel(ScarSampler, su, 0).rgb * sf;
+		aer = max(aer, sc.r + sc.g);
+		scarSlick = sc.b;
 	}
 }
 // --- The surf on the beaches (surf.hlsl) ---
@@ -214,7 +232,10 @@ if (fld.y > 0.001 && fld.x < 600)
 	surfBreak = info.x;
 }
 // Turbulence and bubbles flatten the finest ripples (and broken surf).
-float slick = max(smoothstep(0.02, 0.5, boil + 0.5 * aer), surfBreak * 0.6);
+float slick = max(smoothstep(0.02, 0.5, boil + 0.5 * aerBoat), surfBreak * 0.6);
+// A ship's slick damps the ripples less than the oil Cox and Munk spread: in
+// radar images ship wakes are 3 to 6 dB darker (the ripples' slopes about half).
+slick = max(slick, 0.8 * smoothstep(0.0, 1.0, scarSlick));
 
 // --- Ripples, finer than the smallest tile ---
 // A repeating square of small waves (Ripple: slopes and slope squared, from

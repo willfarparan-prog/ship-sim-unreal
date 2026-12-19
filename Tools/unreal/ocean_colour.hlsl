@@ -263,6 +263,8 @@ if (cloudIn > 0.003)
 {
 	float2 pw = wp * 0.14 + float2(noise.Value(wp * 0.07 + 4.0), noise.Value(wp * 0.07 + 9.0)) * 1.6;
 	float plume = noise.Value(pw) * 0.6 + noise.Value(pw * 2.7 + float2(3.0, 2.0 * sin(SimTime * 0.04))) * 0.4;
+	// (Far off a pixel spans many plumes: their average, not a flicker.)
+	plume = lerp(plume, 0.55, smoothstep(1.5, 8.0, fw));
 	float cloud = 1 - exp(-cloudIn * (0.15 + 1.9 * plume * plume));
 	float3 tint = scatter + float3(0, 0.015, 0.06);
 	float3 bubbleCol = tint * (light * 2.0 + SunColour.rgb * saturate(L.z) * 0.7) + light * 0.02;

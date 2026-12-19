@@ -304,6 +304,65 @@ with the slope.
   facets was 10 to 20 in every sea state, under cloud or not, where both
   photographs show 23 to 41. See "Contrast and the open ocean's colour" below.
 
+## Long wakes (W3 and W4)
+
+Photographs (`Saved/SeaLook/reference/wakes`, licences in `list.txt`): from a
+ferry's stern deck (Marcin Sochacki, CC BY-SA 4.0) the wake is white foam near
+the ship, then a green-turquoise band with lace in it about 1.5 times as bright
+as the sea beside it, then a paler streak 10 to 15 % brighter that runs on to
+the horizon; from a cruise ship at sunset (Rennett Stowe, CC BY 2.0) a foam band
+narrowing to the horizon; from the air (US Navy, public domain) a carrier's
+wake trailing away as a smooth, lighter band. Before, every wake ended within
+half a minute of foam: about 250 m behind a yacht at 17 kt.
+
+What lasts behind a ship, and what it is made of:
+- **Large bubbles**, driven down by the screws and the hull, rise out within a
+  minute or so: the milky turquoise just astern.
+- **Fine bubbles** stay down for minutes (acoustic measurements of ships'
+  bubble wakes, Trevorrow et al. 1994: 5 to 15 minutes): the paler band.
+- **The slick**: the turbulence brings the surface film up, and it damps the
+  ripples. In radar images ships' wakes are 3 to 6 dB darker (the ripples'
+  slopes about half) for tens of minutes in light winds, less in strong. The
+  water draws it as 0.8 of a full Cox and Munk slick (the ripples' slope
+  variance down to 0.4 of the clean sea's), lasting 30 minutes at no wind,
+  15 at 6 m/s and 6 at 12 m/s.
+
+They run on a third grid (`Game/ShipWakeField`, `wake_scar.hlsl`, 5 m cells,
+3.8 to 7.7 km across by water quality), stepped four times a second: each boat
+adds to the strip her stern has crossed since the last step, as much as her
+screws churn; each amount fades at its own rate and spreads sideways at
+0.15 m2/s. The water adds the bubbles to the wake's bubble cloud and the slick
+to its ripple damping.
+
+Measured, the yacht at full speed after four minutes (`wake.sh`, sped up four
+times with `-ExecCmds="slomo 4"`), camera ahead of her looking back over her,
+low: the wake's brightness against the sea beside it, row by row (the slick's
+line found in the slopes debug, `-ShipWaterDebug=6`):
+
+| | near (under 300 m) | middle | far, by the horizon |
+|---|---|---|---|
+| ferry photograph | foam, about 2x | 1.5x | 1.10 to 1.15x |
+| yacht, before | foam to 250 m | nothing | nothing |
+| yacht, now | 1.14 to 1.23x | 1.05 to 1.10x | 1.00 to 1.03x |
+
+From above, the yacht's wake is a pale turquoise line for the whole four
+minutes, about 2 km. The ferry is three times her beam and her wake its width;
+by the horizon a yacht's narrow strip is a pixel or two.
+
+A bug on the way: the wake grids restart after a jump in time (over a second
+between frames); sped up for the tests, the hitch as a picture is taken counted
+as one, and the long wake was wiped just before every picture. A pause now
+stops the long wake's clock instead (a jump to a new place still clears it, as
+its grid jumps too).
+
+Cost (yacht, High, uncapped, two alternating pairs): 15.0 and 19.6 ms of GPU a
+frame with it, 15.9 and 19.6 without: within the noise. Parity: 13 of 17, the
+same four failing as before.
+
+Still to do: foam lasts half a minute (`kFoamLife`) where the ferry's lace runs
+on for perhaps a minute or two; the breaking crests along a big ship's wake
+edges are not drawn.
+
 ## Contrast and the open ocean's colour
 
 The aim is the open ocean from a cruise ship's deck: deep navy water, lit only

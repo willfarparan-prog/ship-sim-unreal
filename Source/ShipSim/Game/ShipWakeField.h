@@ -12,6 +12,12 @@
 // wake_*.hlsl hold the shaders. The water material (M_Ocean) draws heights,
 // slopes and foam from them in place of your boat's own simulation, which
 // still makes its bubbles and boils, and which the boats float on.
+//
+// And a third grid, coarser and kilometres across, for what a wake leaves once
+// its waves and foam have gone: the bubbles, large and fine, and the slick
+// (M_WakeScar, Tools/unreal/wake_scar.hlsl), stepped four times a second. The
+// water draws them as the turquoise band behind each boat and the paler,
+// smoother strip that runs on behind a ship for kilometres.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -44,8 +50,8 @@ public:
 
 	/** Level 0 off (the water draws your boat's own simulation, as before), 1 the coarse grid, 2 both, 3 both, larger. */
 	void SetQuality(int32 Level);
-	/** Step the grids by Dt seconds round the camera (sim x, z) and hand them to `Water`. */
-	void Show(UMaterialInstanceDynamic* Water, const TArray<FWakeHull>& Hulls, double CamX, double CamZ, double Dt);
+	/** Step the grids by Dt seconds round the camera (sim x, z) and hand them to `Water`; WindMs breaks up the slicks. */
+	void Show(UMaterialInstanceDynamic* Water, const TArray<FWakeHull>& Hulls, double CamX, double CamZ, double Dt, double WindMs = 6);
 
 private:
 	struct FGrid
@@ -62,11 +68,14 @@ private:
 
 	void Build(FGrid& G, int32 N, double Cell);
 	void StepGrid(FGrid& G, const TArray<const FWakeHull*>& Near, double CamX, double CamZ);
+	void StepScar(const TArray<FWakeHull>& Hulls, double CamX, double CamZ, double WindMs);
 	UTextureRenderTarget2D* Target(int32 N, bool bFull);
 
 	FGrid Grids[2];  // fine, coarse
+	FGrid Scar;      // the long wake (State, Draw; no Src)
 	int32 Level = -1;
 	double Acc = 0;
+	double ScarAcc = 0;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextureRenderTarget2D>> Targets;
@@ -76,4 +85,8 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> StepMat;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> DrawMat;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> ScarMat;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> ScarDrawMat;
 };
