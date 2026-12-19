@@ -1931,7 +1931,8 @@ def import_marinas():
 # the vertex colour, and its alpha means something to each (kit.py).
 LANDMARKS = os.path.join(PROJECT, "Tools", "landmarks")
 LM = "/Game/Landmarks"
-LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground", "Leaf", "Enamel",
+LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground",
+            "Marble", "Coral", "Tile", "Bronze", "Block", "Casement", "Leaf", "Enamel",
             "Shop", "Plaster", "Foliage"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
 
 
@@ -2027,9 +2028,9 @@ def lm_paint_material():
     material = lm_material("M_LandmarkPaint")
     colour = node(material, unreal.MaterialExpressionVertexColor, -500, 0)
     spec = node(material, unreal.MaterialExpressionConstant, -300, 200, r=0.5)
-    mel.connect_material_property(colour, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
-    mel.connect_material_property(colour, "A", unreal.MaterialProperty.MP_ROUGHNESS)
-    mel.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    wire(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    wire(colour, "A", unreal.MaterialProperty.MP_ROUGHNESS)
+    wire(spec, "", unreal.MaterialProperty.MP_SPECULAR)
     return lm_finish(material, "M_LandmarkPaint")
 
 
@@ -2178,10 +2179,10 @@ def lm_fabric_material():
                    ("Day", param(material, "scalar", "Day", 0.0, -600, 520)),
                    ("Bright", param(material, "scalar", "Through", 1.7, -600, 600))],
                   unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    mel.connect_material_property(colour, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
-    mel.connect_material_property(through, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
-    mel.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    wire(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    wire(through, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    wire(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    wire(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     return lm_finish(material, "M_LandmarkFabric")
 
 
@@ -2249,6 +2250,88 @@ def lm_ground_material():
     mel.connect_material_property(shade, "N", unreal.MaterialProperty.MP_NORMAL)
     mel.connect_material_property(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
     return lm_finish(material, name)
+
+
+# Surfaces painted for one building (Tools/textures/postoffice.py): texture, metres a
+# tile (along u, v), metallic, normal strength.
+LM_SURFACES = {"Marble": ("PinkMarble", (2.0, 2.0), 0.0, 1.0), "Coral": ("Coral", (1.2, 1.2), 0.0, 1.0),
+               "Tile": ("RoofTile", (1.2, 1.25), 0.0, 1.0), "Bronze": ("Bronze", (1.0, 1.0), 0.35, 0.8)}
+
+
+def lm_surface_material(kind):
+    """A painted surface: its texture tinted by the vertex colour (white: as it
+    is), roughness from the colour's alpha."""
+    name = "M_Landmark" + kind
+    material = lm_material(name)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    texture, (u, v), metal, bump = LM_SURFACES[kind]
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs = scan_inputs(material, (texture,)) + [("VC", colour),
+                                                  ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120))]
+    code = (
+        "float2 uv = UV.xy / float2(%g, %g);\n"
+        "float4 c = %sC.Sample(%sCSampler, uv);\n"
+        "float2 n = (%sN.Sample(%sNSampler, uv).rg * 2 - 1) * %g;\n"
+        "N = normalize(float3(n, 1));\n"
+        "Roughness = c.a;\n"
+        "return c.rgb * VC.rgb;\n" % (u, v, texture, texture, texture, texture, bump))
+    shade = custom(material, -450, 0, kind, code, inputs, f3, [("N", f3), ("Roughness", f1)])
+    metallic = node(material, unreal.MaterialExpressionConstant, -300, 300, r=metal)
+    mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(shade, "N", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(metallic, "", unreal.MaterialProperty.MP_METALLIC)
+    return lm_finish(material, name)
+
+
+def lm_window_material(name, title, code):
+    """A window the game lights at night (its name holds "Glass": Glow, Day)."""
+    material = lm_material(name)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs = [("VC", colour), ("VA", (colour, "A")),
+              ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120)),
+              ("Glow", param(material, "scalar", "Glow", 0.0, -900, 260)),
+              ("Day", param(material, "scalar", "Day", 0.0, -900, 340))]
+    shade = custom(material, -450, 0, title, code, inputs, f3, [("N", f3), ("Emit", f3), ("Roughness", f1)])
+    spec = node(material, unreal.MaterialExpressionConstant, -300, 300, r=0.9)
+    mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(shade, "N", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(shade, "Emit", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    return lm_finish(material, name)
+
+
+def lm_block_material():
+    """Glass blocks: each its own tone (alpha), a pressed waffle that breaks up
+    the sky's reflection, the lobby's warm light through them at night."""
+    return lm_window_material("M_LandmarkBlockGlass", "Glass block", (
+        "float2 uv = UV.xy;\n"
+        "float fade = saturate(1 - max(fwidth(uv.x), fwidth(uv.y)) / 0.012);\n"
+        "float2 w = sin(uv * 6.2832 / 0.028);\n"
+        "N = normalize(float3(w * 0.28 * fade, 1));\n"
+        "float tone = lerp(0.78, 1.12, VA);\n"
+        "float waffle = 1 + 0.16 * (abs(w.x * w.y) - 0.4) * fade;\n"
+        "float3 warm = float3(1.0, 0.64, 0.32) * lerp(0.2, 1.1, frac(VA * 7.7));\n"
+        "Emit = VC.rgb * waffle * Day * 0.05 + warm * waffle * waffle * Glow * 0.45;\n"
+        "Roughness = 0.07;\n"
+        "return VC.rgb * tone * waffle * 0.38;\n"))
+
+
+def lm_casement_material():
+    """A steel casement's glass with pale venetian blinds behind; some rooms lit
+    at night (alpha picks, as M_LandmarkGlass does)."""
+    return lm_window_material("M_LandmarkCasementGlass", "Casement", (
+        "float s = frac(UV.y / 0.05);\n"
+        "float fade = saturate(1 - fwidth(UV.y) / 0.03);\n"
+        "float slat = lerp(0.84, 0.62 + 0.38 * smoothstep(0.05, 0.45, s) * smoothstep(1.0, 0.65, s), fade);\n"
+        "float3 blind = float3(0.40, 0.42, 0.38) * slat;\n"
+        "float lit = step(0.45, frac(VA * 7.31 + 0.17));\n"
+        "Emit = float3(1.0, 0.72, 0.44) * slat * lit * Glow * 0.9;\n"
+        "N = float3(0, 0, 1);\n"
+        "Roughness = 0.06;\n"
+        "return lerp(VC.rgb * 0.08, blind, 0.55);\n"))
 
 
 def lm_leaf_material():
@@ -2405,11 +2488,12 @@ def lm_foliage_material():
 
 
 def import_landmarks():
-    road_textures(LM_SCANS + ["Lawn", "Pavers", "Walk", "Wild"])
+    road_textures(LM_SCANS + ["Lawn", "Pavers", "Walk", "Wild"] + [t for t, *_ in LM_SURFACES.values()])
     mats = {"Stucco": lm_wall_material("Stucco"), "Stone": lm_wall_material("Stone"), "Paint": lm_paint_material(),
             "Glass": lm_glass_material(), "Neon": lm_neon_material(), "Fabric": lm_fabric_material(),
             "Ground": lm_ground_material(), "Curtain": lm_curtain_material(),
-            "Leaf": lm_leaf_material(), "Enamel": lm_enamel_material()}
+            "Block": lm_block_material(), "Casement": lm_casement_material(), "Leaf": lm_leaf_material(), "Enamel": lm_enamel_material()}
+    mats.update({kind: lm_surface_material(kind) for kind in LM_SURFACES})
     mats.update({"Shop": lm_shop_material(), "Plaster": lm_plaster_material(), "Foliage": lm_foliage_material()})
     source = os.path.join(LANDMARKS, "models")
     only = os.environ.get("SHIPSIM_LANDMARKS", "").split()

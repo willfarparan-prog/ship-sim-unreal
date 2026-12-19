@@ -2,6 +2,8 @@
 
 #include "ShipData.h"
 #include "ShipLandmarks.h"
+#include "ShipWorld.h"
+#include "Roads.h"
 #include "SimJson.h"
 #include "Surf.h"
 #include "World.h"
@@ -13,6 +15,7 @@
 #include "Async/Async.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -23,6 +26,7 @@ constexpr double kRadius = 3300;  // tiles whose centre is this near the camera 
 constexpr double kDrop = 3900;    // and cleared beyond this
 constexpr int32 kBusy = 6;        // tiles being worked out at once
 constexpr int32 kSquares = 4;     // each tile's plants split kSquares x kSquares, for shadows by distance
+constexpr double kTrunk = 0.3;    // a plant's foot stays this far (m) off a carriageway or sidewalk
 
 // The models, and how far off each is still drawn (m).
 enum EKind : uint8 { Coconut, Date, Tree1, Tree2, Tree3, Bush1, Bush2, Bush3, Bush4, KindCount };
@@ -98,6 +102,13 @@ struct AShipPlants::FPlace
 	TArray<FBlock> Blocks;
 	TMap<FIntPoint, TArray<int32>> BlockAt;  // the buildings round each 50 m cell
 	bool Have[KindCount] = {};
+	/** A stretch of road on land (not bridges): its half carriageway, and the verge and sidewalk either side (0 left, 1 right). */
+	struct FStretch
+	{
+		double AX, AZ, BX, BZ, Half, Verge[2], Walk[2];
+	};
+	TArray<FStretch> Stretches;
+	TMap<FIntPoint, TArray<int32>> RoadAt;  // the stretches round each 50 m cell
 
 	static FIntPoint Cell(double X, double Z, double Size)
 	{
@@ -113,6 +124,23 @@ struct AShipPlants::FPlace
 			const FBlock& B = Blocks[I];
 			const double DX = X - B.X, DZ = Z - B.Z;
 			if (FMath::Abs(DX * B.C + DZ * B.S) < B.HW + Margin && FMath::Abs(-DX * B.S + DZ * B.C) < B.HD + Margin) return true;
+		}
+		return false;
+	}
+	/** On a road's carriageway or sidewalk, or within Margin of one. The verge between them is not. */
+	bool Paved(double X, double Z, double Margin) const
+	{
+		const TArray<int32>* Near = RoadAt.Find(Cell(X, Z, 50));
+		if (!Near) return false;
+		for (int32 I : *Near)
+		{
+			const FStretch& R = Stretches[I];
+			const double DX = R.BX - R.AX, DZ = R.BZ - R.AZ, L2 = DX * DX + DZ * DZ;
+			const double T = L2 > 0 ? FMath::Clamp(((X - R.AX) * DX + (Z - R.AZ) * DZ) / L2, 0.0, 1.0) : 0;
+			const double D = FMath::Sqrt(FMath::Square(X - R.AX - DX * T) + FMath::Square(Z - R.AZ - DZ * T));
+			const int32 Side = (Z - R.AZ) * DX - (X - R.AX) * DZ > 0 ? 1 : 0;  // right of the way of travel
+			const double Walk = R.Half + R.Verge[Side];
+			if (D < R.Half + Margin || (R.Walk[Side] > 0 && D > Walk - Margin && D < Walk + R.Walk[Side] + Margin)) return true;
 		}
 		return false;
 	}
@@ -135,6 +163,7 @@ struct AShipPlants::FPlace
 //  - Behind a beach in town, a row of date palms every 14 m.
 //  - On the land, trees and bushes in patches, thickest near the coast (a
 //    green fringe along sheltered shores), thin among the buildings.
+// None stands on a carriageway or a sidewalk (a road's verge it may).
 TArray<AShipPlants::FPlant> AShipPlants::FPlace::Make(int32 TX, int32 TZ) const
 {
 	TArray<FPlant> Out;
@@ -149,7 +178,7 @@ TArray<AShipPlants::FPlant> AShipPlants::FPlace::Make(int32 TX, int32 TZ) const
 	const auto Clear = [&](double X, double Z, double D) {
 		double Near, Wt;
 		// (A real building modelled, Tools/landmarks, brings its own trees: its lot and the sidewalk in front stay clear.)
-		return W.IsLand(X, Z) && !W.CoastInfo(X, Z, D * 0.7, Near, Wt) && !Built(X, Z, 4) && !ShipLandmarks::Covers(X, Z, 1, 1);
+		return W.IsLand(X, Z) && !W.CoastInfo(X, Z, D * 0.7, Near, Wt) && !Built(X, Z, 4) && !Paved(X, Z, kTrunk) && !ShipLandmarks::Covers(X, Z, 1, 1);
 	};
 
 	if (const TArray<int32>* Segs = Shore.Find(FIntPoint(TX, TZ)))
@@ -229,6 +258,7 @@ TArray<AShipPlants::FPlant> AShipPlants::FPlace::Make(int32 TX, int32 TZ) const
 			if (D < From + 40 && Wt < 0.3) Dense = FMath::Max(Dense, 0.8);
 			if (D >= 300) Dense *= 0.5;
 			if (Built(X, Z, 5)) continue;
+			if (Paved(X, Z, kTrunk)) continue;
 			if (ShipLandmarks::Covers(X, Z, 1, 1)) continue;  // a real place modelled (Tools/landmarks) brings its own
 			if (City(X, Z, 40)) Dense *= 0.3;
 			if (Pick > Dense * 0.55) continue;
@@ -285,6 +315,32 @@ void AShipPlants::BeginPlay()
 		for (int32 X = A.X; X <= B.X; X++)
 			for (int32 Z = A.Y; Z <= B.Y; Z++) P.Shore.FindOrAdd(FIntPoint(X, Z)).Add(I);
 	}
+	// The roads, as the coast's actor fitted them (as ShipProps takes them).
+	std::shared_ptr<const ss::RoadSet> Roads;
+	std::shared_ptr<const ss::roads::Fitted> Fit;
+	for (TActorIterator<AShipWorld> It(GetWorld()); It; ++It)
+	{
+		Roads = It->GetRoads();
+		Fit = It->GetRoadFit();
+	}
+	if (Roads && Fit)
+		for (const ss::RoadSet::Road& Road : Roads->roads)
+		{
+			if (Road.flags & ss::RoadSet::Bridge) continue;
+			for (int32 I = Road.first; I + 1 < Road.first + Road.count; I++)
+			{
+				const auto Drawn = [&](int32 Q) { return Fit->fit[Q] != ss::roads::Fit::Dropped && Fit->fit[Q] != ss::roads::Fit::Far; };
+				if (!Drawn(I) || !Drawn(I + 1)) continue;
+				const FPlace::FStretch S = {Fit->x[I], Fit->z[I], Fit->x[I + 1], Fit->z[I + 1], Road.half,
+											{Road.verge[0], Road.verge[1]}, {Road.walk[0], Road.walk[1]}};
+				const int32 Index = P.Stretches.Add(S);
+				const double R = Road.Outer() + kTrunk;
+				const FIntPoint A = FPlace::Cell(FMath::Min(S.AX, S.BX) - R, FMath::Min(S.AZ, S.BZ) - R, 50);
+				const FIntPoint B = FPlace::Cell(FMath::Max(S.AX, S.BX) + R, FMath::Max(S.AZ, S.BZ) + R, 50);
+				for (int32 X = A.X; X <= B.X; X++)
+					for (int32 Z = A.Y; Z <= B.Y; Z++) P.RoadAt.FindOrAdd(FIntPoint(X, Z)).Add(Index);
+			}
+		}
 	// The buildings, and the marinas' sheds and houses (Content/Data/marinas.json "keepout": x, z, hw, hd, angle).
 	std::vector<ss::Footprint> Keep = W.footprints;
 	TArray<uint8> Bytes;

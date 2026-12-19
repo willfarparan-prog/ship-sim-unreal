@@ -92,6 +92,20 @@ ShipLandmarks::FLot LotOf(const FLandmarkFrame& F, double X0, double Y0, double 
 	Lot.S = F.XZ / L;
 	return Lot;
 }
+
+/** A landmark's rectangles under `Many` ("lots", "footprints", "clears"; a
+ *  block of buildings has one a building), or else its single `One`. */
+std::vector<ShipLandmarks::FLot> RectsOf(const ss::Json& L, const char* Many, const char* One)
+{
+	std::vector<ShipLandmarks::FLot> Out;
+	const FLandmarkFrame F = FrameOf(L);
+	const auto Add = [&](const ss::Json& R) {
+		if (R.Size() >= 4) Out.push_back(LotOf(F, R.At(0).Num(), R.At(1).Num(), R.At(2).Num(), R.At(3).Num()));
+	};
+	for (const ss::Json& R : L[Many].items) Add(R);
+	if (Out.empty() && One) Add(L[One]);
+	return Out;
+}
 } // namespace
 
 bool ShipLandmarks::FLot::Covers(double PX, double PZ, double HX, double HZ) const
@@ -107,10 +121,7 @@ const std::vector<ShipLandmarks::FLot>& ShipLandmarks::Lots()
 	static const std::vector<FLot> Out = [] {
 		std::vector<FLot> Lots;
 		for (const ss::Json& L : Doc()["landmarks"].items)
-		{
-			const ss::Json& R = L["lot"];
-			Lots.push_back(LotOf(FrameOf(L), R.At(0).Num(), R.At(1).Num(), R.At(2).Num(), R.At(3).Num()));
-		}
+			for (const FLot& Lot : RectsOf(L, "lots", "lot")) Lots.push_back(Lot);
 		return Lots;
 	}();
 	return Out;
@@ -123,21 +134,31 @@ bool ShipLandmarks::Covers(double X, double Z, double HX, double HZ)
 	return false;
 }
 
+bool ShipLandmarks::Replaces(double X, double Z)
+{
+	static const std::vector<FLot> Clears = [] {
+		std::vector<FLot> Out;
+		for (const ss::Json& L : Doc()["landmarks"].items)
+			for (const FLot& C : RectsOf(L, "clears", nullptr)) Out.push_back(C);
+		return Out;
+	}();
+	for (const FLot& C : Clears)
+		if (C.Covers(X, Z)) return true;
+	return Covers(X, Z);
+}
+
 void ShipLandmarks::Adjust(std::vector<ss::Footprint>& Footprints)
 {
 	if (Lots().empty()) return;
 	const size_t Was = Footprints.size();
-	std::erase_if(Footprints, [](const ss::Footprint& F) { return Covers(F.x, F.z); });
+	std::erase_if(Footprints, [](const ss::Footprint& F) { return Replaces(F.x, F.z); });
+	const size_t Cleared = Was - Footprints.size();
 	// Each landmark's own footprint: the building and its front terrace.
 	for (const ss::Json& L : Doc()["landmarks"].items)
-	{
-		const ss::Json& R = L["footprint"];
-		if (R.Size() < 4) continue;
-		const FLot Lot = LotOf(FrameOf(L), R.At(0).Num(), R.At(1).Num(), R.At(2).Num(), R.At(3).Num());
-		Footprints.push_back({Lot.X, Lot.Z, Lot.HW, Lot.HD, std::atan2(Lot.S, Lot.C)});
-	}
+		for (const FLot& Lot : RectsOf(L, "footprints", "footprint"))
+			Footprints.push_back({Lot.X, Lot.Z, Lot.HW, Lot.HD, std::atan2(Lot.S, Lot.C)});
 	UE_LOG(LogTemp, Display, TEXT("SHIPSIM landmarks: %d of the city's footprints cleared for %d landmarks"),
-		static_cast<int32>(Was + Lots().size() - Footprints.size()), static_cast<int32>(Lots().size()));
+		static_cast<int32>(Cleared), static_cast<int32>(Doc()["landmarks"].items.size()));
 }
 
 AShipLandmarks::AShipLandmarks()

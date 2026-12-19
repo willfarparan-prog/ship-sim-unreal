@@ -1181,6 +1181,34 @@ glazed lower cubes show. In December 2026 the top is still being clad.
   deep. The lobby, the canopy and the pool are placed, not surveyed, and so
   are which corners carry the balconies and which faces the monogram.
 
+The United States Post Office, 1300 Washington Avenue (1937, Howard Lovewell
+Cheney), stands on the corner of 13th Street as it is today: the round lobby
+with its lantern, the eagle over the marble doorway, UNITED STATES POST OFFICE
+round the frieze, the two wings and the tiled arcade on Washington Avenue.
+- **Plan:** OpenStreetMap way 316984493 set against the aerial view: the drum
+  14.3 m across at its cornice, the south wing 18.8 m along 13th Street.
+- **Heights and entrance:** a pinhole camera fitted to four Google Street View
+  views (August 2026) from known points of that plan: wing coping 8.05 m, drum
+  cornice 11.45 m, lantern rail 17.25 m, doors 1.07-3.5 m, 6 x 11 glass
+  blocks. Nothing from Google is kept in the project.
+- **Details:** those views and Wikimedia Commons photographs: the eagle, the
+  lettering, the lantern's grilles, the roof's six tile medallions, the pink
+  veined marble, the coral stone, the iron gates and rails.
+- **Surfaces:** pink marble, coral limestone, blue-green Ludowici tile and
+  bronze are painted by `Tools/textures/postoffice.py` (our own work, not
+  scans). Glass blocks, steel casements with blinds, and palm leaves have their
+  own materials. Its painted parts use `Enamel`: the shared `Paint` material
+  has no colour connected and renders black.
+- **Night:** no neon, since the building has none. Floodlights in the planters
+  wash the drum, the lantern windows, glass blocks, doors and some offices
+  glow, and there are lamps under the arcade, by the ramp and on the flag.
+- **Estimates:** how far things stand out from their walls, the north pavilion,
+  the back of the building, the flagpole's height, and the palms and planting.
+  The lobby inside (the murals and the gold post boxes) is not modelled.
+
+Run `Tools/textures/postoffice.py` once before importing it (its textures are
+not in git).
+
 `Tools/landmarks/<name>.py` builds each one from `kit.py` (boxes, extruded
 outlines, tubes), `letters.py` (channel letters with neon tubes inside
 each stroke) and `parts.py` (windows set in a wall, café umbrellas); `build.py` writes the glTF and `Content/Data/landmarks.json`
@@ -1190,7 +1218,7 @@ engine:
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py [--preview]
     SHIPSIM_STEPS=landmarks "$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py"
 
-The import makes `/Game/Landmarks/SM_<Name>` and eight materials, chosen by the
+The import makes `/Game/Landmarks/SM_<Name>` and its `M_Landmark*` materials, chosen by the
 mesh's slot names; each vertex's alpha tells the material more. Ground (parks,
 plazas) uses the game's own ground scans, picked by alpha: lawn, pavers,
 concrete slabs, coral flagstone (keystone grain in Voronoi stones with mortar
@@ -1232,6 +1260,18 @@ aims the camera that high above `-ShipLookAt`):
     Tools/landmarks/shots.sh beacon-night -1425.12,-1586.42 0.976,0.218 1.45 21.0 -ShipLookUp=8
     Tools/landmarks/shots.sh celino-night -1444.88,-1503.56 0.975,0.222 2.0 21.0 -ShipLookUp=11
     Tools/landmarks/shots.sh waldorf-night -7154.9,-1720.2 0.94,0.34 18 21.5 -ShipLookUp=160
+    Tools/landmarks/shots.sh postoffice-night -1507,-2396 0.73,0.68 1.5 21.0 -ShipLookUp=9
+
+**The Marlin Hotel**, 1200 Collins Avenue at 12th Street (L. Murray Dixon, 1939),
+`Tools/landmarks/marlin.py`, as it is today. Footprint from OpenStreetMap (way
+255402268, 13.67 x 40.7 m); front measured from Wikimedia Commons photos, the
+12th Street side from street-level imagery of August 2026 (looked at, not copied;
+no textures or models taken). Rounded corners, the stepped tower with carved
+panels and flag, MARLIN and OSTERIA POSITANO lettering, blue awnings, the
+coral-rock terrace with tables and flowers, palms. At night: a magenta roofline,
+violet floods and ledge strips, lit windows, warm lamps under the awning.
+Estimates: depths and projections, corner radius (1.6 m), the north side, the
+back and the roof.
 
 **The Plymouth Hotel**, 336 21st Street at Park Avenue (Anton Skislewicz, 1940),
 `Tools/landmarks/plymouth.py`, as it is today: the fluted 22 m pylon and round
@@ -1249,6 +1289,61 @@ and awnings, the pool glowing. Estimates: depths and projections, the court side
 the pool, the roof; the lighting's colours (from a dusk photograph).
 
     Tools/landmarks/shots.sh plymouth-night -1318.9,-3785.0 -0.385,-0.923 2.1 21.2 -ShipLookUp=10
+
+**The blocks round The Marlin** (Collins Avenue and 12th Street),
+`Tools/landmarks/collins_12th.py`: every building OpenStreetMap has there, at its
+real footprint, in one model (`facades.py`: recessed windows, eyebrows,
+balconies, shopfronts, awnings, parapets, roofs), with paving between them, the
+1240 Collins car park and palms. They replace the city's scattered stand-in boxes
+there; nowhere else yet. Heights are OpenStreetMap's where it has them, else
+Miami-Dade County's roof heights (`blocks/collins_12th_heights.json`, from its
+BuildingFootprint_UBIDFolio layer, where its outline fits the building),
+else storeys counted on street-level imagery of August 2026, else a typical two
+or three (the run prints how many of each). Fronts, colours and signs are
+simplified: these are neighbours, not landmarks. `osm_block.py` reads them from
+the local extract into `blocks/collins_12th.json` ((c) OpenStreetMap
+contributors, ODbL). For another block, add it to `BLOCKS` there.
+
+    Tools/roads/.venv/bin/python -I Tools/landmarks/osm_block.py collins_12th
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py collins_12th
+
+**The Cardozo Hotel**, 1300 Ocean Drive at 13th Street (Henry Hohauser, 1939),
+`Tools/landmarks/cardozo.py`, as it is today: the white Streamline front with its
+rounded corners and wrapping windows, eyebrows, the pink keystone bays, cream
+medallions, the three flagpoles on their fluted brackets, CARDOZO HOTEL over the
+porch, the canopy slab on pink columns, the stone rail, salmon awnings, the café
+under white umbrellas, the pink barrel awning into the court, palms, white pots
+and the sea grape at the north end. Footprint from OpenStreetMap (way
+380861903); both street faces measured off Google Street View of August 2026 and
+checked by rendering the model from the same viewpoints; the ground floor's
+layout also from the 1980 HABS photograph (FL-322, public domain); details from
+Wikimedia Commons and the hotel's own pictures (all looked at, not copied; no
+textures or models taken). At night, as in the hotel's photographs: rose light up
+the piers of both faces, white letters, lit windows, porch lamps, strings of
+bulbs on the rail. Estimates: depths and projections, the back wing and court,
+the roof.
+
+    Tools/landmarks/shots.sh cardozo-night -1275.0,-2361.0 0.70,0.71 1.5 21.2 -ShipLookUp=7
+
+**The Breakwater Hotel**, 940 Ocean Drive (Anton Skislewicz, 1939),
+`Tools/landmarks/breakwater.py`, as it is today: the three white floors banded in
+blue, casements that turn the front corners, the striped bars and roof shades
+beside the tower, the stepped white shoulders, the two angled blue fins with
+BREAKWATER in silver letters and neon, the prow of V-shaped ledges below them,
+the standing BREAKWATER over the middle awning, the porch with its blue
+balustrade, and the café under coloured umbrellas. Footprint from OpenStreetMap
+(way 380875541: a 25.9 m front, 37.9 m deep). Measured off Google Street View of
+August 2026 (looked at, not copied; no textures or models taken): three cameras
+fitted to points on the front, the front view unwarped into an elevation and the
+tower triangulated. Storeys are 3.1 m, the fins reach 21.3 m, the front is
+symmetric to about 0.1 m. Tower detail after a 2003 Commons photograph. At
+night, after "Ocean drive - miami beach - florida.jpg" (alyssa BLACK, CC BY-SA
+2.0, looked at): blue neon letters, amber strips up the fins, white lines up the
+tower, blue ledge strips, lit windows and the café's colours. Estimates: depths
+and projections, the side and back walls, the roof, the porch behind the
+umbrellas.
+
+    Tools/landmarks/shots.sh breakwater-night -1360,-1902.2 0.976,0.219 1.55 21.0 -ShipLookUp=9
 
 **The Webster**, 1220 Collins Avenue (the 1939 Hotel Webster by Henry Hohauser),
 `Tools/landmarks/webster.py`, as it is today, and the first landmark modelled in

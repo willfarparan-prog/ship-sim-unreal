@@ -64,6 +64,15 @@ def glyph(ch, sw, wide=0.78):
     if ch == "U":
         cy = 0.34
         return w, [([(l, t), (l, cy)] + ellipse(w / 2, cy, w / 2 - h, cy - h, 180, 360)[1:] + [(r, t)], False)]
+    if ch == "D":
+        x = w * 0.42
+        return w, [([(l, b), (l, t), (x, t)] + ellipse(x, m, r - x, m - h, 90, -90)[1:-1] + [(x, b)], True)]
+    if ch == "F":
+        w = wide * 0.76
+        return w, [([(w - h, t), (l, t), (l, b)], False), ([(l, 0.52), (w - h - 0.05, 0.52)], False)]
+    if ch == "W":
+        w = wide * 1.36
+        return w, [([(h, t), (w * 0.28, b), (w / 2, 0.7), (w * 0.72, b), (w - h, t)], False)]
     if ch == " ":
         return wide * 0.45, []
     if ch == "B":
@@ -73,6 +82,9 @@ def glyph(ch, sw, wide=0.78):
         return w, [([(l, b), (l, t)], False), (top, False), (bot, False)]
     if ch == "V":
         return w, [([(h, t), (w / 2, b), (w - h, t)], False)]
+    if ch == "Z":
+        w = wide * 0.9
+        return w, [([(h, t), (w - h, t), (h, b), (w - h, b)], False)]
     # Script lower case, for signs like "The": an x-height of 0.62, rounded, slanted a little.
     if ch == "h":
         w = wide * 0.86

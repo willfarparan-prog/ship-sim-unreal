@@ -31,6 +31,9 @@ namespace ShipLandmarks
 	/** Every landmark's lot (Content/Data/landmarks.json; empty without it). */
 	const std::vector<FLot>& Lots();
 	bool Covers(double X, double Z, double HX = 0, double HZ = 0);
+	/** Whether the city's stand-in box at (X, Z) gives way: it stands on a lot, or
+	 *  in a block modelled whole (landmarks.json's "clears"). */
+	bool Replaces(double X, double Z);
 	/** The world's building footprints with the landmarks' lots cleared and each
 	 *  landmark's own footprint put in (for the chart, the plants and the props). */
 	void Adjust(std::vector<ss::Footprint>& Footprints);

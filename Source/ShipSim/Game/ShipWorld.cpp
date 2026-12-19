@@ -189,7 +189,7 @@ void AShipWorld::Build()
 					continue;
 				}
 				// A real building modelled (Tools/landmarks) stands here instead.
-				if (ShipLandmarks::Covers(Origin[0] + (MinX + MaxX) / 2, Origin[1] + (MinZ + MaxZ) / 2))
+				if (ShipLandmarks::Replaces(Origin[0] + (MinX + MaxX) / 2, Origin[1] + (MinZ + MaxZ) / 2))
 				{
 					Landmarked++;
 					continue;

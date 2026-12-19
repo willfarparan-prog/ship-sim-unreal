@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 
 from kit import lin  # noqa: E402
 
-LANDMARKS = ["colony", "carlyle", "beacon", "celino", "miami_circle", "waldorf", "plymouth", "webster"]
+LANDMARKS = ["colony", "carlyle", "beacon", "celino", "miami_circle", "waldorf", "marlin", "post_office", "plymouth", "collins_12th", "cardozo", "breakwater", "webster"]
 OUT = os.path.join(HERE, "models")
 DATA = os.path.join(PROJECT, "Content", "Data", "landmarks.json")
 PREVIEW = os.path.join(PROJECT, "Saved", "Landmarks")
@@ -66,6 +66,11 @@ def main():
             "lights": mesh.lights,
             "props": mesh.props,
         }
+        # A block of buildings (collins_12th.py) has one of each per building, and
+        # "clears": where only the city's stand-in boxes give way.
+        for key in ("lots", "footprints", "clears"):
+            if getattr(mod, key.upper(), None):
+                keep[name][key] = getattr(mod, key.upper())
         if preview:
             render_previews(name, mesh)
     data["landmarks"] = [keep[k] for k in sorted(keep)]
@@ -137,9 +142,15 @@ def render(mesh, eye, at, fov, night, size=(900, 1100)):
         if mat == "Ground":
             # The lawn takes the grass scan's own colour in the game (white vertex colour): green here.
             base = np.where(C[:, 0, 3:4] < 0.15, base * np.array([0.22, 0.38, 0.12]), base)
+        # Textured in the game (white vertex colour): their textures' own colours here.
+        textured = {"Marble": (0.66, 0.37, 0.27), "Coral": (0.55, 0.47, 0.35), "Tile": (0.07, 0.29, 0.39), "Bronze": (0.07, 0.05, 0.035)}
+        if mat in textured:
+            base = base * np.array(textured[mat])
         if mat == "Neon":
             colour = base * (6.0 if night else 0.9) + (0.6 if night else 0.2)
-        elif mat in ("Glass", "Curtain"):
+        elif mat == "Block":
+            colour = base * 0.55 + (np.array([0.8, 0.6, 0.35]) if night else 0)
+        elif mat in ("Glass", "Curtain", "Casement"):
             # lit as M_LandmarkGlass lights them (Lit 0.55)
             colour = base * 0.35 + (np.array([1.0, 0.75, 0.45]) * ((C[:, 0, 3:4] * 7.31 + 0.17) % 1.0 >= 0.45) * 0.8 if night else 0)
         else:
