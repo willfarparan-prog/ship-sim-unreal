@@ -532,8 +532,8 @@ void UShipMenu::DrawGraphics(AShipGameMode& Game, float X, float Y, float W)
 		Game.Settings.Apply(Game);
 		Game.Settings.Save();
 	};
-	// One row more than the page holds at full height: each a little shorter.
-	TGuardValue<float> Short(RowTrim, 6.f);
+	// Two rows more than the page holds at full height: each a little shorter.
+	TGuardValue<float> Short(RowTrim, 9.f);
 	TArray<FString> Labels;
 	for (const FString& P : FShipSettings::Presets()) Labels.Add(Capital(P));
 	Y = Row(X, Y, W, TEXT("Quality"), FString(), Labels, FShipSettings::Presets().IndexOfByKey(G.Preset), [&Game](int32 I) {
@@ -546,6 +546,12 @@ void UShipMenu::DrawGraphics(AShipGameMode& Game, float X, float Y, float W)
 			Game.Settings.Lighting = FShipSettings::LightingLevels()[I];
 			Changed();
 		});
+	Labels.Reset();
+	for (const FString& Wl : FShipSettings::WaterLevels()) Labels.Add(Capital(Wl));
+	Y = Row(X, Y, W, TEXT("Water"), TEXT("High and Ultra are for a strong graphics card"), Labels, FShipSettings::WaterLevels().IndexOfByKey(G.Water), [&Game, Changed](int32 I) {
+		Game.Settings.Water = FShipSettings::WaterLevels()[I];
+		Changed();
+	});
 	Labels.Reset();
 	for (const int32 Km : FShipSettings::DrawKms()) Labels.Add(FString::Printf(TEXT("%d km"), Km));
 	Y = Row(X, Y, W, TEXT("Draw distance"), FString(), Labels, FShipSettings::DrawKms().IndexOfByKey(G.DrawKm), [&Game, Changed](int32 I) {

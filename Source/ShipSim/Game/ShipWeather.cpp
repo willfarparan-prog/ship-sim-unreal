@@ -3,6 +3,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
 
+#include "CloudField.h"
 #include "ShipData.h"
 #include "ShipOcean.h"
 
@@ -11,15 +12,27 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
+
+namespace
+{
+	// The engine's fog fades as 2 to the minus (density x distance), not e to
+	// the minus: a density meant as an extinction (3 / visibility) is divided
+	// by ln 2.
+	constexpr double kLn2 = 0.69314718055994531;
+	// Fog lies in a layer this deep (its scale height, m), rain reaches up to the cloud.
+	constexpr double kFogLayer = 250;
+}
 
 AShipWeather::AShipWeather()
 {
@@ -45,8 +58,23 @@ void AShipWeather::Find()
 		if (It) Exposure = *It;
 	}
 	{
+		TActorIterator<ASkyAtmosphere> It(World);
+		if (It) SkyAir = *It;
+		// Testing: -ShipAerosol=<optical depth>[,<Angstrom exponent>,<asymmetry>] fixes the
+		// sky's haze (otherwise it follows the visibility; see Air).
+		FString Text;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ShipAerosol="), Text, false))
+		{
+			TArray<FString> Parts;
+			Text.ParseIntoArray(Parts, TEXT(","));
+			for (int32 I = 0; I < FMath::Min(Parts.Num(), 3); I++) AerosolForced[I] = FCString::Atof(*Parts[I]);
+		}
+	}
+	{
 		float Wanted = 0;  // testing: -ShipTwilight=<stops of extra exposure at dusk>
 		if (FParse::Value(FCommandLine::Get(), TEXT("ShipTwilight="), Wanted)) TwilightStops = Wanted;
+		// testing: -ShipOvercast=<stops of extra exposure under a full overcast>
+		if (FParse::Value(FCommandLine::Get(), TEXT("ShipOvercast="), Wanted)) OvercastStops = Wanted;
 	}
 	if (Sun)
 	{
@@ -75,12 +103,12 @@ void AShipWeather::Show(const FShipSession& Session, const ss::Vec3& Camera, ACa
 {
 	if (!bFound) Find();
 	Clock = FMath::Fmod(Clock + Dt, 3600.0);
+	Clouds(Session, Camera, Ocean, Dt);  // first: what the layer hides, the sun's light need not be dimmed for
 	Light(Session, Ocean);
 	Air(Session);
 	Rain(Session, View);
 	Shafts(Session, Camera);
 	Stars(Session, Camera);
-	Clouds(Session, Camera, Dt);
 }
 
 UProceduralMeshComponent* AShipWeather::MakeMesh(const TCHAR* Name)
@@ -103,8 +131,12 @@ void AShipWeather::Light(const FShipSession& Session, AShipOcean* Ocean)
 	const double Clouds = Session.Here.clouds;
 	const ss::Vec3 SunDir = ss::SunDirection(Hour);
 	const ss::Vec3 MoonDir = ss::MoonDirection(Hour);
-	const double Dim = ss::CloudDim(Clouds);
-	const double MoonLight = ss::MoonLight(MoonDir.y, Clouds);
+	// Cloud that is drawn casts its own shadows (the light function and the
+	// water's own), so the light above it is the clear sky's. What is not
+	// drawn dims it evenly.
+	const double Dim = FMath::Lerp(ss::CloudDim(Clouds), 1.0, CloudShow);
+	const double MoonLight = ss::MoonLight(MoonDir.y, Clouds);  // (the moon's has no light function)
+	const double MoonOnWater = FMath::Lerp(MoonLight, ss::MoonLight(MoonDir.y, 0), CloudShow);
 	// The moon takes over as the sun goes (the browser's applySun: at -0.03).
 	const double ByMoon = 1 - ss::SmoothStep(SunDir.y, -0.1, 0.05);
 
@@ -129,9 +161,18 @@ void AShipWeather::Light(const FShipSession& Session, AShipOcean* Ocean)
 		// The browser's sun colour for the water, scaled to this material.
 		double Rgb[3];
 		ss::SunColour(SunDir.y, Rgb);
-		const double K = 0.3 * Dim;
+		// A fog bank dims the beam on its way down (Beer-Lambert): the fog's
+		// extinction times its depth, along the slant (the Earth's curve
+		// bounds it at the horizon). Sea fog 4 km thick lets through about
+		// 0.6 of the beam with the sun 25 degrees up, 2 km 0.4. What it takes
+		// lights the fog, which the water mirrors and is lit by through the sky
+		// light. (Only the water's: the engine's sun also lights the sky and
+		// the clouds above the fog.)
+		const double FogUp = Session.Here.fogVis < 1e8 ? 3.0 / Session.Here.fogVis * kFogLayer : 0;
+		const auto Beam = [FogUp](double Up) { return FMath::Exp(-FogUp / FMath::Sqrt(Up * Up + 2 * kFogLayer / 6.371e6)); };
+		const double K = 0.3 * Dim * Beam(SunDir.y);
 		FLinearColor Day(Rgb[0] * K, Rgb[1] * K, Rgb[2] * K);
-		const float Cold = 0.14f * 0.3f * static_cast<float>(MoonLight);
+		const float Cold = 0.14f * 0.3f * static_cast<float>(MoonOnWater * Beam(MoonDir.y));
 		const FLinearColor Night(0.6f * Cold, 0.65f * Cold, 0.78f * Cold);
 		const bool bMoon = SunDir.y <= -0.03;
 		Ocean->SetSun(ShipData::DirToUE(bMoon ? MoonDir : SunDir), bMoon ? Night : Day);
@@ -144,7 +185,14 @@ void AShipWeather::Light(const FShipSession& Session, AShipOcean* Ocean)
 		// and the sky is far dimmer at dusk and dawn than at noon, which a fixed exposure
 		// would draw black: open up through twilight, most as the sun slips under.
 		const double Twilight = ss::SmoothStep(SunDir.y, 0.1, -0.03) * (1 - ss::SmoothStep(SunDir.y, -0.1, -0.2));
-		Stops = 0.77 * ss::NightDark(SunDir.y) + TwilightStops * Twilight;
+		// Under cloud by day, as a camera or the eye would: the sun is off the
+		// sea, and with the exposure fixed an overcast sea came out about half
+		// as bright as photographs of one (Docs/sea-look.md). Less under the
+		// heavy sky of a storm, which is dark and should stay so: half as much
+		// by full cover, as the gale photograph is.
+		const double Day = ss::SmoothStep(SunDir.y, 0.05, 0.2);
+		const double Overcast = ss::SmoothStep(Clouds, 0.3, 0.7) * (1 - 0.57 * ss::SmoothStep(Clouds, 0.7, 0.95));
+		Stops = 0.77 * ss::NightDark(SunDir.y) + TwilightStops * Twilight + OvercastStops * Day * Overcast;
 		Exposure->Settings.AutoExposureBias = static_cast<float>(Stops);
 	}
 }
@@ -159,29 +207,75 @@ void AShipWeather::Air(const FShipSession& Session)
 	// Contrast falls to 5% at the visibility: 3 / V a metre. The engine's
 	// density is a thousandth of that a centimetre.
 	const double Sigma = 3.0 / V;
-	Fog->SetFogDensity(static_cast<float>(Sigma * 10));
-	// Fog lies low, rain reaches up to the cloud.
+	// The haze is the sky's own: aerosol in its air (SkyAtmosphere's Mie
+	// scattering, 1.2 km deep), which lights the sky as well as veiling what is
+	// far off. Its optical depth from the haze's visibility, less what clean air
+	// scatters (Rayleigh, 0.0136 a km in green): 0.10 at 30 km, about Miami's in
+	// winter (sun photometers; 0.05 to 0.15 over the sea). The engine's default air
+	// held almost none (0.005): its sky darkened two to four times faster above the
+	// horizon than the CIE clear sky, and the far sea mirrored that dark blue. Sea
+	// air's aerosol scatters blue more than red (Angstrom exponent about 0.8) and
+	// less sharply forward than the engine's (asymmetry 0.7, not 0.8, whose glare
+	// round the sun was twice the CIE sky's). The fog keeps only the fog and rain.
+	const double HazeV = FMath::Clamp(Here.hazeVis, 1000.0, 200000.0);
+	const double HazeKm = FMath::Max(3000.0 / HazeV - 0.0136, 0.0);  // aerosol extinction, a km
+	const float Aerosol = AerosolForced.X >= 0 ? AerosolForced.X : static_cast<float>(FMath::Clamp(HazeKm * 1.2, 0.03, 0.6));
+	if (SkyAir && FMath::Abs(Aerosol - AerosolSet) > 0.002f)
+	{
+		AerosolSet = Aerosol;
+		USkyAtmosphereComponent* Air = SkyAir->GetComponent();
+		// Red, green and blue as about 680, 550 and 440 nm, scaled to green.
+		const float Alpha = AerosolForced.Y;
+		const FLinearColor Tint(FMath::Pow(550.f / 680.f, Alpha), 1.f, FMath::Pow(550.f / 440.f, Alpha));
+		Air->SetMieScattering(Tint / Tint.B);
+		Air->SetMieScatteringScale(Aerosol / 1.2f * 0.97f * Tint.B);
+		Air->SetMieAbsorptionScale(Aerosol / 1.2f * 0.03f);
+		Air->SetMieAnisotropy(AerosolForced.Z);
+	}
+	// (The air's own share of the visibility is drawn by the sky; the fog draws the rest.)
+	// Without the ln 2 the fog left 12.5% of the contrast at the visibility,
+	// not 5%: 1.44 times thinner than the weather's.
+	const double FogSigma = FMath::Max(Sigma - 3.0 / HazeV, 0.0);
+	Fog->SetFogDensity(static_cast<float>(FogSigma / kLn2 * 10));
 	const double SFog = Here.fogVis < 1e8 ? 3.0 / Here.fogVis : 0;
 	const double SAll = FMath::Max(0.0, Sigma - 3.0 / 30000);
 	const double SRain = FMath::Max(0.0, SAll - SFog);
-	const double Layer = SAll > 0 ? (FMath::Min(SFog, SAll) * 250 + SRain * 1500) / SAll : 300;
+	const double Layer = SAll > 0 ? (FMath::Min(SFog, SAll) * kFogLayer + SRain * 1500) / SAll : 300;
 	Fog->SetFogHeightFalloff(static_cast<float>(FMath::Clamp(10.0 / (Layer * 0.7), 0.006, 0.12)));
 	// Nothing hides the near water, until the air is thick.
 	Fog->SetStartDistance(static_cast<float>(30000 * ss::SmoothStep(V, 1500, 10000)));
 	Fog->SetFogMaxOpacity(static_cast<float>(1 - 0.15 * ss::SmoothStep(V, 5000, 20000)));
+
+	// In a gale the wind tears spray off the crests and carries it along the
+	// sea: a white layer some metres deep that thickens into a storm's murk
+	// (Beaufort: "spray affects visibility" from force 9).
+	const double SprayKt = Session.Sea.windSpeed / 0.5144;
+	const double Spume = ss::SmoothStep(SprayKt, 34, 62);
+	Fog->SetSecondFogDensity(static_cast<float>(Spume * 3.0 / FMath::Lerp(25000.0, 5000.0, Spume) / kLn2 * 10));
+	Fog->SetSecondFogHeightFalloff(static_cast<float>(10.0 / (FMath::Lerp(8.0, 25.0, Spume) * 0.7)));
+	Fog->SetSecondFogHeightOffset(0.f);
 
 	// Fog is white in daylight, darker under rain cloud, all but black at night
 	// (the browser's veil colour). Clear air keeps the sky's own blue haze.
 	const double Thick = 1 - ss::SmoothStep(V, 3000, 15000);
 	const double Dark = 1 - 0.35 * Here.clouds - 0.25 * FMath::Min(Here.rain / 30, 1.0);
 	const double Lit = (Session.Daylight * Dark + 0.012) * (SunLux / 9.0) * Thick;
-	Fog->SetFogInscatteringColor(FLinearColor(static_cast<float>(3.0 * Lit), static_cast<float>(3.15 * Lit), static_cast<float>(3.35 * Lit)));
-	const float Sky = static_cast<float>(1 - Thick);
+	// Under a cloud layer clear air's haze is lit by the grey ceiling, not by blue sky.
+	// (The clouds in three dimensions are veiled by it out to the horizon: it must
+	// match the pale sky there under any cover, or they speckle against it.)
+	const bool bFar = CloudVolume && CloudVolume->FindComponentByClass<UVolumetricCloudComponent>()->IsVisible();
+	const double Grey = CloudShow * FMath::Lerp(bFar ? 0.65 : 0.0, 1.0, ss::SmoothStep(Here.clouds, 0.2, 0.95)) * (1 - Thick);
+	// It warms and dims as the sun goes down.
+	const double High = ss::SmoothStep(ss::SunDirection(Session.Hour()).y, 0.05, 0.4), Veil = 1.3 * Grey * Session.Daylight * (SunLux / 9.0) * FMath::Lerp(0.45, 1.0, High);
+	Fog->SetFogInscatteringColor(FLinearColor(static_cast<float>(3.0 * Lit + Veil), static_cast<float>(3.15 * Lit + Veil * FMath::Lerp(0.86, 1.04, High)),
+		static_cast<float>(3.35 * Lit + Veil * FMath::Lerp(0.78, 1.1, High))));
+	const float Sky = static_cast<float>((1 - Thick) * (1 - 0.8 * Grey));
 	Fog->SkyAtmosphereAmbientContributionColorScale = FLinearColor(Sky, Sky, Sky);
 	// In clear air the sky has its own haze, and the fog drawn over it was a
 	// dark band along the horizon: stop it beyond the sea's edge (40 km). In
 	// thick weather it veils the sky too, from where its colour matches.
-	Fog->SetFogCutoffDistance(Thick < 0.12 ? 6.0e6f : 0.f);
+	// (The clouds in three dimensions run on past 60 km, and are veiled as far as they go.)
+	Fog->SetFogCutoffDistance(Thick < 0.12 ? (bFar ? 4.0e7f : 6.0e6f) : 0.f);
 }
 
 // Rain falling past the lens: streaks on a quad that rides the camera, slanted
@@ -343,40 +437,89 @@ UStaticMeshComponent* AShipWeather::MakeDome(const TCHAR* Name, const TCHAR* Mat
 	return Dome;
 }
 
-// Cloud: a layer of cumulus that drifts with the wind, thicker as the cover grows,
-// lit from the sun's side, dark where it is thick and grey under rain.
-void AShipWeather::Clouds(const FShipSession& Session, const ss::Vec3& Camera, double Dt)
+// The cloud layer (Tools/unreal/clouds.hlsl): drifts with the wind and covers as
+// much of the sky as the weather says. The same map is drawn on the sky, mirrored
+// in the water, and shades the sun on the sea, the land and the boats.
+void AShipWeather::Clouds(const FShipSession& Session, const ss::Vec3& Camera, AShipOcean* Ocean, double Dt)
 {
-	if (!bClouds) return;  // off: no dome is made, so it costs nothing
 	const ss::WxLocal& Here = Session.Here;
-	const double Fade = 1 - ss::SmoothStep(Here.visibility, 3000, 15000);  // none left in thick fog
-	const bool bOn = Here.clouds > 0.03 && Fade < 0.99;
-	if (!CloudDome)
+	UTexture* Map = Ocean ? Ocean->CloudFieldTexture() : nullptr;
+	// Thick fog hides it; the last wisps fade out as the sky clears.
+	CloudShow = bClouds && Map ? ss::SmoothStep(Here.visibility, 3000, 15000) * ss::SmoothStep(Here.clouds, 0.02, 0.06) : 0;
+	const bool bOn = CloudShow > 0.01;
+	if (!bOn) CloudShow = 0;
+	if (bOn && !CloudDome)
 	{
-		if (!bOn) return;
 		CloudDome = MakeDome(TEXT("Clouds"), TEXT("/Game/Materials/M_Clouds.M_Clouds"), CloudMat);
+		CloudDome->SetWorldScale3D(FVector(1e6));  // 500 km: behind the stars
+		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_CloudShadow.M_CloudShadow")))
+			CloudShadowMat = UMaterialInstanceDynamic::Create(Base, this);
 	}
-	CloudDome->SetVisibility(bOn);
-	if (!bOn || !CloudMat) return;
-	CloudDome->SetWorldLocation(ShipData::ToUE(Camera));
+	// Testing: -ShipCloudVolume=0/1, the flat layer or the volumetric clouds whatever the water quality.
+	static const int32 Forced = [] { int32 V = -1; FParse::Value(FCommandLine::Get(), TEXT("ShipCloudVolume="), V); return V; }();
+	const bool bVolume = bOn && (Forced >= 0 ? Forced > 0 : Ocean->QualityLevel() >= 2);
+	if (bVolume && !CloudVolume)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		CloudVolume = GetWorld()->SpawnActor<AVolumetricCloud>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
+		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_CloudVolume.M_CloudVolume"));
+		if (CloudVolume && Base)
+		{
+			CloudVolumeMat = UMaterialInstanceDynamic::Create(Base, this);
+			UVolumetricCloudComponent* Layer = CloudVolume->FindComponentByClass<UVolumetricCloudComponent>();
+			Layer->SetLayerBottomAltitude(1.2f);
+			Layer->SetLayerHeight(2.4f);
+			Layer->SetTracingMaxDistance(15.f);  // from where the eye enters the layer
+			Layer->SetViewSampleCountScale(2.f);
+			Layer->SetTracingStartMaxDistance(350.f);
+			Layer->SetMaterial(CloudVolumeMat);
+		}
+	}
+	if (CloudVolume) CloudVolume->FindComponentByClass<UVolumetricCloudComponent>()->SetVisibility(bVolume);
+	if (CloudDome) CloudDome->SetVisibility(bOn && !bVolume);
+	if (Sun)
+	{
+		ULightComponent* Light = Sun->GetLightComponent();
+		UMaterialInterface* Wanted = bOn ? CloudShadowMat : nullptr;
+		if (Light->LightFunctionMaterial != Wanted)
+		{
+			Light->SetLightFunctionFadeDistance(1e8f);
+			Light->SetLightFunctionDisabledBrightness(1.f);
+			Light->SetLightFunctionMaterial(Wanted);
+		}
+	}
 
-	// Drifting downwind (the air's own speed, a thousand times smaller in km).
+	// Drifting downwind, in squares of the map.
 	const double Th = FMath::DegreesToRadians(Here.windFrom);
-	CloudX += -FMath::Cos(Th) * Here.windSpeed * 0.001 * Dt;
-	CloudY += -FMath::Sin(Th) * Here.windSpeed * 0.001 * Dt;
+	const double Step = Here.windSpeed * 0.001 * Dt / ss::kCloudTileKm;
+	CloudX = FMath::Fmod(CloudX + FMath::Cos(Th) * Step, 1.0);
+	CloudY = FMath::Fmod(CloudY + FMath::Sin(Th) * Step, 1.0);
+	const FLinearColor P(CloudX, CloudY, Here.clouds, CloudShow);
 
 	const ss::Vec3 SunDir = ss::SunDirection(Session.Hour());
-	const FVector ToSun = ShipData::DirToUE(SunDir);
 	double Rgb[3];
 	ss::SunColour(SunDir.y, Rgb);
 	const double Peak = FMath::Max(FMath::Max(Rgb[0], Rgb[1]), FMath::Max(Rgb[2], 1e-3));
 	const double Wet = 1 - 0.35 * FMath::Min(Here.rain / 30, 1.0);
-	CloudMat->SetScalarParameterValue(TEXT("Cover"), static_cast<float>(Here.clouds));
-	CloudMat->SetScalarParameterValue(TEXT("OffsetX"), static_cast<float>(FMath::Fmod(CloudX, 400.0)));
-	CloudMat->SetScalarParameterValue(TEXT("OffsetY"), static_cast<float>(FMath::Fmod(CloudY, 400.0)));
-	CloudMat->SetScalarParameterValue(TEXT("SunX"), static_cast<float>(ToSun.X));
-	CloudMat->SetScalarParameterValue(TEXT("SunY"), static_cast<float>(ToSun.Y));
-	CloudMat->SetScalarParameterValue(TEXT("Light"), static_cast<float>(2.6 * (SunLux / 9.0) * (Session.Daylight * Wet + 0.02)));
-	CloudMat->SetScalarParameterValue(TEXT("Fade"), static_cast<float>(1 - Fade));
-	CloudMat->SetVectorParameterValue(TEXT("Tint"), FLinearColor(static_cast<float>(Rgb[0] / Peak), static_cast<float>(Rgb[1] / Peak), static_cast<float>(Rgb[2] / Peak)));
+	// Testing: -ShipCloudLight=<strength>, how bright the clouds are beside the blue sky.
+	static const double Strength = [] { double V = 1.5; FParse::Value(FCommandLine::Get(), TEXT("ShipCloudLight="), V); return V; }();
+	const double Bright = Strength * (SunLux / 9.0) * (ss::DaylightFor(SunDir.y, 0) * Wet + 0.012) / Peak;
+	// Cloud scatters the sky's blue as well as the sun: by day nearly white, warm only toward sunset.
+	const double White = 0.75 * ss::SmoothStep(SunDir.y, 0.1, 0.4);
+	const FLinearColor L(FMath::Lerp(Rgb[0], Peak, White) * Bright, FMath::Lerp(Rgb[1], Peak, White) * Bright, FMath::Lerp(Rgb[2], Peak, White) * Bright, 0);
+	if (Ocean) Ocean->SetClouds(P, L);
+	if (!bOn) return;
+
+	CloudDome->SetWorldLocation(ShipData::ToUE(Camera));
+	const FVector Eye = ShipData::ToUE(Camera), ToSun = ShipData::DirToUE(SunDir);
+	for (UMaterialInstanceDynamic* M : {CloudMat.Get(), CloudShadowMat.Get(), CloudVolumeMat.Get()})
+	{
+		if (!M) continue;
+		M->SetTextureParameterValue(TEXT("Clouds"), Map);
+		M->SetVectorParameterValue(TEXT("CloudP"), P);
+		M->SetVectorParameterValue(TEXT("CloudL"), L);
+		M->SetVectorParameterValue(TEXT("CloudSun"), FLinearColor(ToSun.X, ToSun.Y, ToSun.Z, 0));
+		M->SetVectorParameterValue(TEXT("Eye"), FLinearColor(Eye.X, Eye.Y, Eye.Z, 0));
+	}
 }

@@ -358,6 +358,7 @@ void Weather::At(double x, double z, WxLocal& out) const
 	}
 	out.fogVis = fogVis;
 	const double haze = base.v[kHaze] != 0 ? base.v[kHaze] : 30000;
+	out.hazeVis = haze;
 	const double ext = 1 / haze + 1 / fogVis + 1 / RainVisibility(rain);
 	out.visibility = 1 / ext;
 }

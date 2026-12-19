@@ -256,7 +256,13 @@ void WakeSim::Update(double dt, const Vessel& v)
 		}
 		s.speed = speed;
 		s.thrust = v.engine * Clamp(v.propWater + 1, 0, 1);
-		s.gain = 0.35 * (1 - 0.7 * smoothPlane);
+		// Planing, she rides on her after part: her whole weight on a third of
+		// her length, a pressure about 1.5 times her draft at rest on average,
+		// deepest at the transom. (Spread over all of her at a quarter of her
+		// draft, as before, it made waves of 2 to 3 cm behind a boat at 70 kt.)
+		s.gain = 0.35;
+		s.plane = smoothPlane;
+		s.draft = v.def->T;
 		if (i == 1)
 		{
 			s.splashes = static_cast<int>(std::min<size_t>(splashes.size(), 8));
@@ -385,6 +391,9 @@ void WakeSim::StepOnce(const StepIn& in)
 	const float fx = static_cast<float>(in.now.fx), fz = static_cast<float>(in.now.fz);
 	const float depthNow = static_cast<float>(in.now.depth);
 	const float speed = static_cast<float>(in.speed), thrust = static_cast<float>(in.thrust);
+	// Planing: wet only from the spray root (wetFront, in halves of her length
+	// from the middle) back to the transom, deepening toward it.
+	const float plane = static_cast<float>(in.plane), wetFront = 1 - 1.3f * plane;
 	const float churnAmt = std::fabs(thrust);
 	const float washLen = 0.6f + 0.08f * speed;
 
@@ -494,6 +503,11 @@ void WakeSim::StepOnce(const StepIn& in)
 					const float across = Cl(1 - (v / hw) * (v / hw), 0.f, 1.f);
 					const float ends = Smooth(1.f, 0.85f, t) * Smooth(-1.f, -0.97f, t);
 					fN = depthNow * Smooth(0.f, 1.f, across) * ends;
+					if (plane > 0)
+					{
+						const float wedge = static_cast<float>(in.draft) * 3.0f * Cl((wetFront - t) / (wetFront + 1), 0.f, 1.f) * Smooth(0.f, 1.f, across) * ends;
+						fN += (wedge - fN) * plane;
+					}
 				}
 				const float delta = fN - as;
 				const float rel = fN / std::max(depthNow, 1e-3f);

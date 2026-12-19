@@ -101,7 +101,7 @@ are a few hundred triangles each.
   own character onto it (see Walking about).
 - `Tools/unreal/setup.py` - rebuilds the boat meshes, materials and level
   (`SHIPSIM_STEPS=ocean` rebuilds only the water material, `wakes` only the
-  bow-wave and trail materials).
+  bow-wave and trail materials, `wakefield` only the graphics card's wake grids).
 
 ## Walking about
 
@@ -407,7 +407,9 @@ is in `Docs/ROADMAP_AUDIT.md`, section "M1 done".
 The game caps itself at 60 frames a second and by default draws at 70%
 resolution and upscales, to go easy on a fanless MacBook Air. The pause menu's
 **Graphics** page sets it (`Game/ShipSettings`, kept in GameUserSettings.ini):
-Quality presets (low, medium, high, ultra) or custom, draw distance (2-30 km;
+Quality presets (low, medium, high, ultra) or custom, water quality (low and
+medium for the Air; high and ultra, a finer sea mesh and both ripple sizes drawn
+every frame, may assume a stronger graphics card: about 29 fps on the Air), draw distance (2-30 km;
 farther land, buildings and traffic are not drawn), resolution (auto = 70%, or
 50/75/100%), shadows, tree shadows and sway (near = within 300 m, the
 low and medium presets; far = 1.5 km, high; all, ultra), AI traffic, sound
@@ -418,7 +420,8 @@ chart.
 ### The sea
 
 Built on the browser's sea: a Tessendorf FFT ocean, three cascades of 256 x
-256 (tiles about 1 km, 185 m and 30 m across in a moderate sea, larger in a storm), a JONSWAP wind sea
+256 (tiles about 1 km, 185 m and 30 m across in a moderate sea; in a big sea the first grows
+with the swell, but the other two stop at 300 m and 45 m so the chop and its whitecaps stay sharp), a JONSWAP wind sea
 (peak 3.3, the North Sea's: the energy bunches round the peak, so the big waves
 come in sets, scaled back to the same height as the browser's) with directional
 spreading plus swell, choppy waves that lean and break, foam
@@ -442,66 +445,124 @@ The browser still scales each tile in a straight line, so the two games' seas
 differ in sheltered water (open water is unchanged except for the peak).
 Testing flags: `-ShipPeak=1` (plain Pierson-Moskowitz, as the browser),
 `-ShipSeaFilm=<n>` (n chase pictures half a second apart from 12 s, then quit).
+`Tools/sea/shots.sh` takes the same views of open water each time, to set beside
+photographs of the real sea; `Docs/sea-look.md` has the targets for each wind
+force and what the photographs show.
 
 **Water colour** (`ocean_colour.hlsl`). The water is mostly what it reflects:
-deep water sends back very little (dark blue; the bay's silt, greener), and the
-sky light's reflection does the rest, by Fresnel. A face that would reflect
-downward or barely above the flat reflects the next wave instead of the sky,
-which is what draws the waves' shapes. The reflection's blur is capped and
-lifted with roughness, because the sky light's lower half is black and distant
-water went dark. Testing flags: `-ShipWaterDebug=n` (1 reflection, 2 water
-colour, 3 Fresnel, 4 roughness), `-ShipWaterTune=blur,lift,colour,reflection`.
+deep open water sends back very little, nearly all blue (about 3 % of the blue
+light, 0.5 % of the green, almost no red: navy from a ship's deck; the bay's
+silt, more and greener), and the sky light's reflection does the rest, by
+Fresnel. A face that reflects steeply downward mirrors the next wave instead of
+the sky, which is what draws the waves' shapes; one only a little below the flat
+bounces off the next wave at a glancing angle, up to the sky, and stays bright.
+The chop tiles are drawn steeper in the shading, to their share of the slope Cox
+and Munk measured (x1.1 in a moderate sea, x1.7 rough; logged as "Sea slope"). The reflection's blur is capped, because
+the sky light's lower half is black; far off the reflection is lifted only by
+the lean of the facets you can see, from the slope finer than the pixel (Cox
+and Munk's whole variance, once everything is finer than it). Testing flags: `-ShipWaterDebug=n` (1 reflection, 2 water
+colour, 3 Fresnel, 4 roughness, 5 the wake's foam, bubbles and boil as red,
+green and blue, 6 the slopes), `-ShipChopSlope=<factor>` (fixes the chop's
+steepening), `-ShipOvercast=<stops>` (the exposure's lift under cloud by
+day, 0.6 by default), `-ShipWaterTune=blur,lift,colour,reflection`,
+`-ShipClouds=<0..1>` (cloud cover in fixed weather), `-ShipAerosol=<optical
+depth>[,<Angstrom exponent>,<asymmetry>]` (fixes the sky's haze, which otherwise
+follows the visibility).
 
 **Against the hulls and behind them.** The bow-wave strips and the wake's foam
 are drawn with the foam detail texture at real foam sizes, so they read as
 threads and holes rather than haze, and each spray sprite is a burst of
 droplets rather than a soft disc.
 
-Old foam opens into a web of bubble walls with water in the holes, and the wind
-draws it into lines only from near gale strength; below that it lies in patches.
-About 3.5-4 % of the view is white at 30 kt.
+Once the prop wash eases, the wake's foam is the same lace as the whitecaps
+leave (below), covering less of the water as it ages; only the freshest churn
+at the stern stays dense.
 
-**Sun glitter** (`ocean_colour.hlsl`). A smooth lobe, part of it broken into
-small dots fixed to the sea that wink on their own, about three pixels apart.
+**Sun glitter** (`ocean_colour.hlsl`). From the sea's slope statistics (Cox and
+Munk, as Bruneton 2010): a lobe only where facets finer than a pixel can turn the
+sun to the eye. Near the camera it breaks into flashes, as many as facets catch
+the sun in each pixel and each brighter the rarer they are; far off it is a sheen.
+The waves the FFT cannot draw at a pixel's size (slope lost to distance) widen
+it. **Gusts**: moving patches tens to hundreds of metres across roughen the
+ripples more or less (cat's paws), strongest in light air.
 `-ShipLook=<degrees>` swings the film camera round (about 140 faces the
 afternoon sun on the yacht's default heading).
 
 **Crests.** Looking toward the sun, the wave tops facing you glow turquoise
 (`ocean_colour.hlsl`). From a fresh breeze up, `FShipSession::Spindrift` puffs
-spray off high, sharp crests round you. It is faint.
+spray off high, sharp crests round you. From force 7, spindrift
+(`Game/ShipSpindrift`, drawn on the graphics card from the foam map by
+`Tools/unreal/spindrift.hlsl` and M_Spindrift) smokes off every breaking crest
+out to about 380 m on high and 480 m on ultra (none on low), and a low spray
+haze thickens over the sea. In a gale the crests' faces down the wind are
+steeper than their backs (shading only; the boats float on the even waves). `-ShipSpindrift=0` turns the
+spindrift off, for timing.
 
-**Horizon.** In clear air the weather fog stops short of the sky (which has its
-own haze); in thick weather it veils the sky too.
+**Horizon.** The haze is the sky's own: aerosol in its air (Mie scattering,
+1.2 km deep), its optical depth from the weather's haze visibility less clean
+air's share (0.10 at the default 30 km, about Miami's in winter), bluer than
+grey (Angstrom exponent 0.8) and less sharply forward than the engine's
+(asymmetry 0.7). It brightens the sky above the horizon as the CIE clear sky
+does and veils what is far off; the weather fog carries only the fog and rain,
+stops short of the sky in clear air and veils it too in thick weather.
 
 **Ripples** (`SimCore/RippleDetail`). Waves finer than the FFT tiles: a
-repeating 512 x 512 square of 220 waves (slopes, slope squared) laid four times
-(11 m and 3.1 m across, turned either side of the wind and sliding), as strong as
-Cox and Munk's slope variance for the wind. Mips smooth them with distance and
-the slope lost widens the reflection's blur. Testing: `-ShipRipples=<gain>`.
+repeating square of 220 waves (slopes, slope squared) laid four times (11 m and
+3.1 m across, turned either side of the wind), as strong as Cox and Munk's slope
+variance for the wind. They are drawn on the graphics card each frame
+(`M_Ripple`, `Tools/unreal/ripple.hlsl`, 256 or 512 square by water quality), each
+wave at its own speed, sqrt(g k + 7.4e-5 k^3) with surface tension, so they never
+slide as a block; the phases are worked out on the CPU in doubles. Below ultra the
+two sizes take turns a frame (about 0.2 ms to draw on the Air at medium; the fps did not change). Mips smooth them with
+distance and the slope lost widens the reflection's blur. Testing:
+`-ShipRipples=<gain>`, `-ShipLiveRipples=0` (the old still square).
 
-**Foam** (`Tools/unreal/foam_accum.hlsl`, `M_FoamAccum`, `AShipOcean::StepFoam`).
-A crest breaks where the Jacobian of the waves' sideways motion (J, tiles 0 and
-1) falls below a threshold set by the wind: Monahan's whitecap cover, about 5%
-of the sea at 30 knots. J is measured against the sea at that spot, not the
-open ocean's, so a sheltered harbour in a blow still breaks. A **foam map**
-1 km square round the camera (1 m texels, two half-float render targets drawn
-one from the other each frame) remembers it:
-- **R:** whitecap foam left behind: fading with a time constant from the wave period, plus what a breaking crest lays down while it passes. (Keeping the most seen instead filled the whole sea in a storm.)
+**Foam** (`Tools/unreal/foam_accum.hlsl`, `M_FoamAccum`, `AShipOcean::StepFoam`;
+drawn in `ocean_colour.hlsl`). Foam is bubbles, and it is drawn as three
+layers of them, each tied to the waves that made it.
+
+*Where a crest breaks.* A crest breaks where the Jacobian of the waves'
+sideways motion (J, tiles 0 and 1) falls below a threshold. The threshold is
+measured, not assumed: each new squeeze copy, `SimCore/Whitecaps` samples J
+over the sea (each tile scaled by the shelter there, as the shader scales it)
+and takes the value below which Monahan's breaking share lies (0.44 of his
+whitecap cover, 3.84e-6 U^3.41, at most 9%). A normal distribution put it far
+off: about a fifth of the sea broke off South Beach in a 30 knot blow, almost
+none in a storm. A crest breaks only while it crosses one of the **breaking
+zones**, about half the sea, some 20 m across, fixed to the water and
+drifting slowly (`JParts.w` is their clock), so a break lasts a second or two
+and its foam is left on the water behind the crest instead of travelling with
+it. (The share measured is doubled to make up for the zones.)
+
+*The foam map.* A square 1 km round the camera (1 m texels, two half-float
+render targets drawn one from the other each frame), fixed to the water:
+- **R:** foam left behind: fading with a time constant of 0.7 wave periods (3-12 s), plus what a breaking crest lays down while it passes, by the same strict test the shader draws the crest with. (Any looser edge let about six times as much through and the map filled up.)
 - **G:** its age.
 - **B:** a separate **hull-contact mask**: a band along each hull's waterline (the eight nearest boats and traffic ships, fine at the bow, full to the transom), stronger with speed through the water and sea state, fading in about 2.5 s, so a moving hull leaves foam down its sides.
 
-The map is fixed to the water. Each frame it drifts down the wind at 3% of
-the wind speed and is smeared half a texel either way along it, so old foam
-draws out into **wind streaks**. Beyond the map the whitecaps fall back to
-three snapshots of J from a few seconds ago. Foam is drawn with a **detail
-texture** (`SimCore/FoamDetail`, 512 x 512, repeating, with mips): R bubble
-froth, G lumps, B streaks stretched 8:1, A speckle. Bubble size follows
-distance, big patches are torn where the lumps thin and holed so water shows
-through, they are shaded with the wave they lie on, and the streak channel
-lies down the wind; in a gale thin broken lines of foam run downwind too.
-`-ShipPitch=<degrees>` and `-ShipZoom=<times>` aim the film camera. Testing flags: `-ShipFoamMap=0` (no map: history
-whitecaps, no hull foam), `-ShipFoamDebug` (paints the map: whitecap foam red,
-hull foam blue).
+Each frame the map drifts down the wind at 3% of the wind speed and is
+smeared half a texel either way along it. Beyond it the whitecaps fall back
+to three snapshots of J from a few seconds ago.
+
+*The layers.*
+- **A, the breaking crest:** a band along the top of the wave, spilling down its downwind face, with a sharp front edge and a frayed back. Below a gale it is a spill of fine lace; only from about 45 knots does the most squeezed tip heap up solid white.
+- **B, the lace it leaves:** a net of foam threads round holes of every size (the contours of FoamDetail's lumps), drawn out down the wind about three times their width, with a thin see-through film of small bubbles round the threads and loose bubbles off their edges. It covers about 60% of the water where the foam is fresh, down to a quarter as it ages (the threshold is that share of the net's measured values, so there are holes however fresh it is), lies mostly on the backs of the wave tops, bunches up where a passing wave squeezes the surface and thins where it stretches, and fades over ten seconds or so to a few threads. Far off it is marbled, not a flat sheet. Between the breaks, faint fine threads gather where the waves squeeze the surface together, so they ride the wave pattern.
+- **C, the bubble cloud:** under the foam, from a lower threshold on R (so it lasts about twice as long and spreads a little wider), light bouncing round the bubbles glows turquoise, in plumes drawn down the wind.
+
+About 0.2% of the view is white at 18 kt, 4% at 30 kt and 15% at 50 kt
+(`Tools/sea/shots.sh` with `-ShipSea=1..3`, the deck view). The **detail
+texture** (`SimCore/FoamDetail`, 512 x 512, repeating, with mips, made in C++
+at start-up in about a quarter of a second so it tiles exactly and packs four
+patterns in one) holds: R bubble froth (dart-thrown bubbles in twelve sizes,
+some pressed into their neighbours, walls of varying thickness, some burst),
+G lumps (warped noise), B streaks stretched 8:1, A speckle (bright rings). It
+also draws the bow waves, wakes, hull foam and surf.
+`-ShipPitch=<degrees>` and `-ShipZoom=<times>` aim the film camera. Testing
+flags: `-ShipFoamMap=0` (no map: history whitecaps, no hull foam),
+`-ShipFoamDebug` (the layers: the crest breaking now red, the foam it left
+green, the bubble cloud blue, hull foam adding to blue). The log line
+`SHIPSIM whitecaps:` gives the wind, the breaking share, the shelter and the
+measured and normal-spread thresholds.
 
 ### Beaches and surf
 
@@ -722,7 +783,25 @@ Testing: `-ShipNoRoads` leaves the roads out.
   pushes the water aside, so the Kelvin V and the transverse waves appear
   without being drawn. The same waves lift and tilt the boats and the water
   material, and a hard slam by the bow lays white water down. It costs about
-  5 ms a step, 30 steps a second: 15% of one core.
+  5 ms a step, 30 steps a second: 15% of one core. A planing hull presses only
+  with its after part, deepest at the transom, as a wedge about three times her
+  draft at rest, so a fast speedboat still leaves a V.
+- **Every boat's wake** (`Game/ShipWakeField`, `Tools/unreal/wake_*.hlsl`): the
+  same wave equation, on the graphics card, on two square grids round your
+  boat (or round the camera when it is more than 700 m from her): a fine one of
+  0.7 m cells and a coarse one of 2.8 m cells. Each of up to 16 boats nearest
+  the camera, yours and the traffic, presses her hull into them as she goes, so
+  every one leaves a Kelvin V of diverging and transverse waves that cross and
+  add up with the others' and run on long after she has passed; the hulls and
+  screws churn foam into it that fades over half a minute. Each grid steps 30
+  times a second in two passes (`M_WakeSrc` the hulls, `M_WakeStep` the waves
+  and foam). With it on, the water draws its heights, slopes and foam, while
+  your boat still floats on its own simulation and keeps its bubbles and boils.
+  Water quality High: 768 cells each (about 540 m and 2.2 km across), Ultra
+  1024, Medium the coarse grid alone (512 cells, 1.4 km), Low off as before.
+  Cost on the Air (High): about 1.0 ms of GPU a frame (2.2 ms on a frame that
+  takes two steps) and 0.05 ms on the game thread. `-ShipWakeField=0..3`
+  forces a level for tests, `-ShipWakeFieldLog` logs what is in the grids.
 - **Prop wash**: the screws beat a jet of bubbles into the water behind the
   boat (in front of the propeller when you go astern), growing with throttle:
   white churned water at the stern, a milky turquoise cloud that lasts half a
@@ -806,13 +885,37 @@ with a gust front ahead of them, and fog banks that drift with the wind.
   curtain of rain you can watch coming. All of it is a few draws and a few
   hundred shader operations a pixel, and none of it costs the processor anything
   worth measuring.
-- **Clouds are switched off** for now, to spare the MacBook Air (measured on and
-  off in the chase view, the difference was too small to see: under about half a
-  millisecond). On a faster computer, or to try them, set `Clouds=True` under
-  `[ShipSim]` in `Config/DefaultGame.ini`: a procedural layer 2 km up that
-  drifts with the wind and thickens with the cover. With them off the weather is
-  unchanged (cloud cover still dims the sun and hides the stars); only the
-  drawn clouds are gone.
+- **Clouds** come from one map (`SimCore/CloudField`: 512 by 512, 20 km square,
+  repeating, made at start-up in about a tenth of a second) that drifts with the
+  wind. Its values are ranked, so the weather's cover is exactly the share of
+  sky that is cloud. Everything that shows a cloud reads the same map, so the
+  cloud overhead is the one mirrored in the water and the one whose shadow
+  crosses the sea:
+  - **The sky.** With high or ultra water they are Unreal's volumetric clouds
+    (`M_CloudVolume`, `Tools/unreal/cloud_volume.hlsl`): a layer 1.2 km up and
+    2.4 km deep, each cloud with a flat base and a top as high as it is wide,
+    carved by the engine's 3D noise; an overcast is an even grey sheet. On low
+    and medium (the MacBook Air) they are a flat layer 2 km up drawn on the sky
+    dome (`M_Clouds`, `Tools/unreal/clouds.hlsl`), lit toward the sun and grey
+    in its thick middle.
+  - **The water's reflection.** The sky light captures the sky with its clouds,
+    so the water reflects a broad average of that capture, takes out the
+    clouds' share and puts back the cloud from the map where each wave looks,
+    blurred as much as the waves' slopes spread it (`ocean_colour.hlsl`).
+  - **Shadows.** The sun's light function (`M_CloudShadow`) takes the sun off
+    land and boats under a cloud, the water takes it off its glitter, and the
+    boats' bow waves dim with the same lookup on the processor
+    (`AShipOcean::SunAt`).
+  - **Light.** Under an overcast the sky light captures the grey ceiling, so
+    everything is lit grey and flat; the haze turns grey with it, warmer and
+    dimmer as the sun goes down.
+
+  With clouds off (`Clouds=False` under `[ShipSim]` in
+  `Config/DefaultGame.ini`) the weather is unchanged: cloud cover still dims
+  the sun and hides the stars, only the drawn clouds are gone. Testing flags:
+  `-ShipClouds=<0..1>` (cover in fixed weather), `-ShipCloudVolume=0/1` (the
+  flat layer or the volumetric clouds, whatever the water quality),
+  `-ShipCloudLight=<strength>` (how bright the flat clouds are; 1.5).
 - **Keys**: Y changes the story (fixed weather, then each story), U the
   clock (real time, 10x, 60x, stopped), O jumps to dawn, morning, afternoon,
   dusk or night. K and , . go back to fixed weather and the sea states. The

@@ -77,6 +77,8 @@ private:
 	{
 		Pose now, prev;
 		double speed = 0, thrust = 0, gain = 0.35;
+		double plane = 0;  // 0 displacement .. 1 fully planing (only the after part is wet)
+		double draft = 1;  // her draft at rest (m)
 		int shiftX = 0, shiftZ = 0;
 		int splashes = 0;
 		Splashed splash[8];

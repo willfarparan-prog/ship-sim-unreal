@@ -225,7 +225,9 @@ void FShipSession::StepWeather(double Dt)
 		Here = ss::WxLocal();
 		Here.windSpeed = Sea.windSpeed;
 		Here.windFrom = Sea.windFrom;
-		Here.clouds = 0.25;
+		// Testing: -ShipClouds=<0..1>, the cloud cover of fixed weather (to set the sea beside photographs).
+		static const double FixedClouds = [] { double V = 0.25; FParse::Value(FCommandLine::Get(), TEXT("ShipClouds="), V); return FMath::Clamp(V, 0.0, 1.0); }();
+		Here.clouds = FixedClouds;
 	}
 	bWxDriving = bWxChanging;
 	Daylight = ss::DaylightFor(ss::SunDirection(Wx.Hour()).y, Here.clouds);

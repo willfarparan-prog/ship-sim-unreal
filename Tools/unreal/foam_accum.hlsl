@@ -89,9 +89,18 @@ J = 1 + (J - 1) / jScale;
 float2 gp = float2(-(rel.y + BoxWrap.y), rel.x + BoxWrap.x);
 float rag = f.Value(gp * 0.75) * 0.6 + f.Value(gp * 2.25 + 9.0) * 0.4;
 float thr = FoamP.x + (rag - 0.5) * FoamP.y * 3.0;
-// Only crests that really break: a generous edge (as the three-moment history
-// needs) would whiten the whole sea.
-float now = FoamP.x > -0.5 ? smoothstep(thr + FoamP.y * 0.5, thr - FoamP.y, J) : 0;
+// Only crests that really break, by the same test M_Ocean draws them with: the
+// threshold leaves Monahan's share of the sea breaking, and any looser edge
+// (this had half a step more) lets about six times as much through, so the
+// remembered foam piled up until the map was white nearly everywhere.
+// A crest breaks in bursts, not all the way across the sea: only while it
+// crosses one of the breaking zones (about half the sea, some 20 m across,
+// fixed to the water and drifting slowly with JParts.w, a clock), so each
+// break lasts a second or two and the foam it throws is left behind on the
+// water as the crest runs on, not carried along with it.
+float zone = f.Value(gp / 16.0 + float2(JParts.w * 0.011, JParts.w * 0.007)) * 0.7 + f.Value(gp / 8.0 + 5.0 - float2(JParts.w * 0.009, 0)) * 0.3;
+float gate = smoothstep(0.47, 0.53, zone);
+float now = FoamP.x > -0.5 ? smoothstep(thr, thr - FoamP.y, J) * gate : 0;
 
 float faded = prev.r * exp(-dt / max(FoamP.z, 0.5));
 float foam = saturate(faded + now * dt * 2.6);

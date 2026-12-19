@@ -1,6 +1,7 @@
 #include "ShipSettings.h"
 
 #include "ShipGameMode.h"
+#include "ShipOcean.h"
 #include "ShipPlants.h"
 #include "ShipTraffic.h"
 #include "ShipWorld.h"
@@ -16,12 +17,12 @@ namespace
 	const TCHAR* kGraphics = TEXT("ShipSim.Graphics");
 	const TCHAR* kWeather = TEXT("ShipSim.Weather");
 
-	struct FPresetRows { const TCHAR* Name; int32 DrawKm; const TCHAR* Resolution; const TCHAR* Shadows; const TCHAR* Trees; bool bWakeSim, bSpray, bBowWaves, bUnderwater, bBuildings; };
+	struct FPresetRows { const TCHAR* Name; int32 DrawKm; const TCHAR* Resolution; const TCHAR* Shadows; const TCHAR* Trees; const TCHAR* Water; bool bWakeSim, bSpray, bBowWaves, bUnderwater, bBuildings; };
 	const FPresetRows kPresets[] = {
-		{TEXT("low"), 4, TEXT("auto"), TEXT("off"), TEXT("near"), false, false, false, false, true},
-		{TEXT("medium"), 8, TEXT("auto"), TEXT("low"), TEXT("near"), true, true, true, true, true},
-		{TEXT("high"), 15, TEXT("auto"), TEXT("high"), TEXT("far"), true, true, true, true, true},
-		{TEXT("ultra"), 30, TEXT("100"), TEXT("high"), TEXT("all"), true, true, true, true, true},
+		{TEXT("low"), 4, TEXT("auto"), TEXT("off"), TEXT("near"), TEXT("low"), false, false, false, false, true},
+		{TEXT("medium"), 8, TEXT("auto"), TEXT("low"), TEXT("near"), TEXT("medium"), true, true, true, true, true},
+		{TEXT("high"), 15, TEXT("auto"), TEXT("high"), TEXT("far"), TEXT("high"), true, true, true, true, true},
+		{TEXT("ultra"), 30, TEXT("100"), TEXT("high"), TEXT("all"), TEXT("ultra"), true, true, true, true, true},
 	};
 }
 
@@ -31,6 +32,7 @@ const TArray<FString>& FShipSettings::Resolutions() { static const TArray<FStrin
 const TArray<FString>& FShipSettings::ShadowLevels() { static const TArray<FString> L = {TEXT("off"), TEXT("low"), TEXT("high")}; return L; }
 const TArray<FString>& FShipSettings::TreeLevels() { static const TArray<FString> L = {TEXT("near"), TEXT("far"), TEXT("all")}; return L; }
 const TArray<FString>& FShipSettings::LightingLevels() { static const TArray<FString> L = {TEXT("standard"), TEXT("shadows"), TEXT("realistic")}; return L; }
+const TArray<FString>& FShipSettings::WaterLevels() { static const TArray<FString> L = {TEXT("low"), TEXT("medium"), TEXT("high"), TEXT("ultra")}; return L; }
 
 double FShipSettings::TreeDistance(const FString& Level)
 {
@@ -46,6 +48,19 @@ void FShipSettings::Load(bool bKeep)
 	FString Wanted;
 	const bool bWanted = FParse::Value(FCommandLine::Get(), TEXT("ShipLighting="), Wanted) && LightingLevels().Contains(Wanted);
 	if (bWanted) Lighting = Wanted;
+	// Testing: -ShipWater=<level>, over the saved choice (and a test run's medium).
+	FString WaterWanted;
+	const bool bWaterWanted = FParse::Value(FCommandLine::Get(), TEXT("ShipWater="), WaterWanted) && WaterLevels().Contains(WaterWanted);
+	if (bWaterWanted) Water = WaterWanted;
+	// Testing: -ShipQuality=<preset> (low, medium, high, ultra), over the saved choice.
+	FString QualityWanted;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ShipQuality="), QualityWanted) && Presets().Contains(QualityWanted))
+	{
+		SetPreset(QualityWanted);
+		if (bWaterWanted) Water = WaterWanted;
+		Preset = Match();
+		return;
+	}
 	if (!bKeep) return;
 	GConfig->GetString(kGraphics, TEXT("Preset"), Preset, GGameUserSettingsIni);
 	GConfig->GetInt(kGraphics, TEXT("DrawKm"), DrawKm, GGameUserSettingsIni);
@@ -53,6 +68,8 @@ void FShipSettings::Load(bool bKeep)
 	GConfig->GetString(kGraphics, TEXT("Shadows"), Shadows, GGameUserSettingsIni);
 	GConfig->GetString(kGraphics, TEXT("Trees"), Trees, GGameUserSettingsIni);
 	if (!TreeLevels().Contains(Trees)) Trees = TEXT("near");
+	if (!bWaterWanted) GConfig->GetString(kGraphics, TEXT("Water"), Water, GGameUserSettingsIni);
+	if (!WaterLevels().Contains(Water)) Water = FShipSettings().Water;
 	if (!bWanted) GConfig->GetString(kGraphics, TEXT("Lighting"), Lighting, GGameUserSettingsIni);
 	if (!LightingLevels().Contains(Lighting)) Lighting = FShipSettings().Lighting;
 	GConfig->GetBool(kGraphics, TEXT("WakeSim"), bWakeSim, GGameUserSettingsIni);
@@ -62,7 +79,15 @@ void FShipSettings::Load(bool bKeep)
 	GConfig->GetBool(kGraphics, TEXT("Buildings"), bBuildings, GGameUserSettingsIni);
 	GConfig->GetBool(kGraphics, TEXT("Minimap"), bMinimap, GGameUserSettingsIni);
 	// A saved preset takes that preset's current values, so retuning a preset reaches people who picked it.
-	if (Presets().Contains(Preset)) SetPreset(Preset);
+	if (Presets().Contains(Preset))
+	{
+		SetPreset(Preset);
+		if (bWaterWanted)
+		{
+			Water = WaterWanted;
+			Preset = Match();
+		}
+	}
 }
 
 void FShipSettings::Save() const
@@ -72,6 +97,7 @@ void FShipSettings::Save() const
 	GConfig->SetString(kGraphics, TEXT("Resolution"), *Resolution, GGameUserSettingsIni);
 	GConfig->SetString(kGraphics, TEXT("Shadows"), *Shadows, GGameUserSettingsIni);
 	GConfig->SetString(kGraphics, TEXT("Trees"), *Trees, GGameUserSettingsIni);
+	GConfig->SetString(kGraphics, TEXT("Water"), *Water, GGameUserSettingsIni);
 	GConfig->SetString(kGraphics, TEXT("Lighting"), *Lighting, GGameUserSettingsIni);
 	GConfig->SetBool(kGraphics, TEXT("WakeSim"), bWakeSim, GGameUserSettingsIni);
 	GConfig->SetBool(kGraphics, TEXT("BowWaves"), bBowWaves, GGameUserSettingsIni);
@@ -91,6 +117,7 @@ void FShipSettings::SetPreset(const FString& Name)
 			Resolution = P.Resolution;
 			Shadows = P.Shadows;
 			Trees = P.Trees;
+			Water = P.Water;
 			bWakeSim = P.bWakeSim;
 			bSpray = P.bSpray;
 			bBowWaves = P.bBowWaves;
@@ -103,7 +130,7 @@ void FShipSettings::SetPreset(const FString& Name)
 FString FShipSettings::Match() const
 {
 	for (const FPresetRows& P : kPresets)
-		if (DrawKm == P.DrawKm && Resolution == P.Resolution && Shadows == P.Shadows && Trees == P.Trees && bWakeSim == P.bWakeSim && bSpray == P.bSpray &&
+		if (DrawKm == P.DrawKm && Resolution == P.Resolution && Shadows == P.Shadows && Trees == P.Trees && Water == P.Water && bWakeSim == P.bWakeSim && bSpray == P.bSpray &&
 			bBowWaves == P.bBowWaves && bUnderwater == P.bUnderwater && bBuildings == P.bBuildings)
 			return P.Name;
 	return TEXT("custom");
@@ -158,6 +185,7 @@ void FShipSettings::Apply(AShipGameMode& Game) const
 	for (TActorIterator<AShipWorld> It(World); It; ++It) It->SetLook(DrawKm * 1000.0, bBuildings);
 	if (Game.TrafficActor) Game.TrafficActor->DrawDistance = DrawKm * 1000.0;
 	if (Game.PlantsActor) Game.PlantsActor->SetDetailDistance(TreeDistance(Trees));
+	if (Game.Ocean) Game.Ocean->SetQuality(WaterLevels().IndexOfByKey(Water));
 	Game.Session.bWakeSim = bWakeSim;
 	Game.Session.bSpray = bSpray;
 	Game.Session.bBowWaves = bBowWaves;

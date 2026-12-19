@@ -21,6 +21,8 @@ class AShipOcean;
 class AShipPier;
 class AShipSound;
 class AShipSpray;
+class AShipSpindrift;
+class AShipWakeField;
 class AShipTraffic;
 class AShipWeather;
 
@@ -179,6 +181,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<AShipSpray> SprayActor;
+	UPROPERTY(Transient)
+	TObjectPtr<AShipSpindrift> SpindriftActor;
+	UPROPERTY(Transient)
+	TObjectPtr<AShipWakeField> WakeField;
 	UPROPERTY(Transient)
 	TObjectPtr<class AShipWakes> WakesActor;
 	UPROPERTY(Transient)

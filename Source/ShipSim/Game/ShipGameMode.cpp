@@ -19,6 +19,8 @@
 #include "ShipRocks.h"
 #include "ShipProfile.h"
 #include "ShipSound.h"
+#include "ShipWakeField.h"
+#include "ShipSpindrift.h"
 #include "ShipSpray.h"
 #include "ShipTraffic.h"
 #include "ShipWeather.h"
@@ -157,6 +159,8 @@ void AShipGameMode::BeginPlay()
 	RocksActor = World->SpawnActor<AShipRocks>();
 	LandmarksActor = World->SpawnActor<AShipLandmarks>();
 	SprayActor = World->SpawnActor<AShipSpray>();
+	SpindriftActor = World->SpawnActor<AShipSpindrift>();
+	WakeField = World->SpawnActor<AShipWakeField>();
 	WakesActor = World->SpawnActor<AShipWakes>();
 	UnderwaterActor = World->SpawnActor<AShipUnderwater>();
 	WeatherActor = World->SpawnActor<AShipWeather>();
@@ -1023,6 +1027,53 @@ void AShipGameMode::PlaceCamera(float Dt)
 		SHIP_SCOPE(Ocean);
 		Ocean->Show(Sea, CameraPos.x, CameraPos.z, Boat.Shelter, Session.bWakeSim ? &Session.Wake : nullptr);
 	}
+	// Every boat's wake, on the graphics card (Game/ShipWakeField): each hull
+	// near the camera pressing on the water as it goes.
+	if (WakeField && Ocean)
+	{
+		SHIP_SCOPE(WakeField);
+		// Testing: -ShipWakeField=0..3 over the water quality's choice.
+		static const int32 Forced = [] { int32 V = -1; FParse::Value(FCommandLine::Get(), TEXT("ShipWakeField="), V); return V; }();
+		WakeField->SetQuality(!Session.bWakeSim ? 0 : Forced >= 0 ? Forced : Ocean->QualityLevel());
+		TArray<FWakeHull> WakeHulls;
+		for (const auto& Each : Session.Boats)
+		{
+			if (!Each.bLive) continue;
+			const ss::Vessel& Hv = *Each.Vessel;
+			FWakeHull H;
+			H.X = Hv.pos.x;
+			H.Z = Hv.pos.z;
+			H.Heading = Hv.Heading();
+			H.HalfLength = Hv.def->L / 2;
+			H.HalfBeam = Hv.def->B / 2;
+			H.Draft = Hv.def->T;
+			H.Depth = Hv.def->T * FMath::Clamp(Hv.wetFrac / FMath::Max(Hv.wetFrac0, 1e-3), 0.25, 1.3);
+			H.Speed = FMath::Abs(Hv.speed);
+			// (as SimCore/WakeSim: planing from 6 m/s, fully by 16)
+			H.Plane = Hv.def->physics.planing != 0 ? FMath::SmoothStep(0.0, 1.0, FMath::Clamp((H.Speed - 6) / 10, 0.0, 1.0)) : 0;
+			H.Churn = FMath::Abs(Hv.engine) * FMath::Clamp(Hv.propWater + 1, 0.0, 1.0);
+			WakeHulls.Add(H);
+		}
+		for (const auto& Ship : Session.Traffic.ships)
+			if (Ship && Ship->T)
+			{
+				FWakeHull H;
+				H.X = Ship->x;
+				H.Z = Ship->z;
+				H.Heading = Ship->heading;
+				H.HalfLength = Ship->T->L / 2;
+				H.HalfBeam = Ship->T->B / 2;
+				H.Depth = H.Draft = Ship->T->draft;
+				H.Speed = FMath::Abs(Ship->speed);
+				H.Churn = FMath::Clamp(H.Speed / 4, 0.0, 0.7);
+				WakeHulls.Add(H);
+			}
+		// The grids lie round your boat (what you look at), or round the
+		// camera when it is far from her.
+		const ss::Vec3 BoatAt = Boat.Vessel->pos;
+		const bool bNear = FMath::Square(CameraPos.x - BoatAt.x) + FMath::Square(CameraPos.z - BoatAt.z) < 700.0 * 700.0;
+		WakeField->Show(Ocean->WaterMaterial(), WakeHulls, bNear ? BoatAt.x : CameraPos.x, bNear ? BoatAt.z : CameraPos.z, Dt);
+	}
 	if (PlantsActor)
 	{
 		SHIP_SCOPE(Plants);
@@ -1043,6 +1094,7 @@ void AShipGameMode::PlaceCamera(float Dt)
 		SHIP_SCOPE(SprayDraw);
 		SprayActor->Show(Session.Spray, CameraPos);
 	}
+	if (SpindriftActor) SpindriftActor->Show(Ocean, Session.Sea.windSpeed, Session.bSpray);
 	if (WeatherActor)
 	{
 		SHIP_SCOPE(WeatherDraw);
@@ -1054,7 +1106,7 @@ void AShipGameMode::PlaceCamera(float Dt)
 		Session.FlyWakes(Dt, CameraPos);
 	}
 	SHIP_SCOPE(Overlays);
-	if (WakesActor && Ocean) WakesActor->Show(Session, Ocean->SunToward, Ocean->SunColour, Ocean->FoamDetailTexture());
+	if (WakesActor && Ocean) WakesActor->Show(Session, Ocean->SunToward, Ocean->SunAt(ShipData::ToUE(CameraPos)), Ocean->FoamDetailTexture());
 	// The hulls under the surface, for the boats within a mile or so.
 	if (UnderwaterActor)
 	{

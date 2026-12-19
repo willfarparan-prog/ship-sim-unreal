@@ -210,8 +210,12 @@ std::shared_ptr<const FftSpectrum> BuildSpectrum(const FftParams& p, uint32_t ge
 	const double L0 = p.tile > 0 ? p.tile : Clamp(std::max(8 * lp, 6 * ls), 1000, 5000);
 	double* L = sp->L;
 	L[0] = L0;
-	L[1] = L0 / 6.13;
-	L[2] = L0 / 6.13 / 6.29;
+	// The smaller tiles keep their size in a big sea (from about 33 knots): scaled
+	// with the swell, the storm's chop and the crests that break (tiles 0 and 1's
+	// squeeze, 3 m a texel at 50 knots) were smeared away, and its whitecaps came
+	// out as blocks. Each still reaches back to twice the last one's edge (1/32 of it).
+	L[1] = std::max(L0 / 16, std::min(L0 / 6.13, 300.0));
+	L[2] = std::max(L[1] / 16, std::min(L[1] / 6.29, 45.0));
 	// Band edges in |k|: the big tile holds waves down to 1/32 of its size, the
 	// middle one down to 1/32 of its own, the small one to 1/100.
 	const double kEdge[4] = {0, (kTau * 32) / L[0], (kTau * 32) / L[1], (kTau * 100) / L[2]};
