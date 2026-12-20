@@ -1933,7 +1933,7 @@ LANDMARKS = os.path.join(PROJECT, "Tools", "landmarks")
 LM = "/Game/Landmarks"
 LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground",
             "Marble", "Coral", "Tile", "Bronze", "Block", "Casement", "Leaf", "Enamel",
-            "Shop", "Plaster", "Foliage"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
+            "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
 
 
 def lm_material(name):
@@ -2487,6 +2487,98 @@ def lm_foliage_material():
     return lm_finish(material, name)
 
 
+# The Dyer Federal Building's textures (Tools/textures/dyer_maps.py).
+DYER_TEX = os.path.join(LANDMARKS, "models", "dyer_tex")
+
+
+def dyer_texture(name, srgb, clamp):
+    """Bring in one of the Dyer building's textures as /Game/Textures/Landmarks/T_Dyer_<name>."""
+    target = "T_Dyer_" + name
+    source = os.path.join(DYER_TEX, name + ".png")
+    path = "/Game/Textures/Landmarks/" + target
+    saved = os.path.join(PROJECT, "Content", "Textures", "Landmarks", target + ".uasset")
+    if library.does_asset_exist(path) and os.path.exists(saved) and os.path.getmtime(saved) > os.path.getmtime(source):
+        return library.load_asset(path)
+    task = unreal.AssetImportTask()
+    task.filename = source
+    task.destination_path = "/Game/Textures/Landmarks"
+    task.destination_name = target
+    task.automated = True
+    task.replace_existing = True
+    task.save = False
+    assets.import_asset_tasks([task])
+    texture = library.load_asset(path)
+    texture.set_editor_property("srgb", srgb)
+    texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
+    texture.set_editor_property("never_stream", True)
+    if clamp:
+        texture.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
+        texture.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+    library.save_asset(path)
+    return texture
+
+
+def lm_ashlar_material():
+    """Cut keystone (the Dyer building): the stone, its joints where the vertex
+    alpha says (1 on walls, 0 on carving and columns), weathering by place. UV
+    in metres: u as it is across the east front, 100 + y along the north and
+    south fronts, 200 + x on tops and 300 + x looking west (no weathering)."""
+    name = "M_LandmarkAshlar"
+    material = lm_material(name)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs = [texture_input(material, "StoneC", dyer_texture("stone_c", True, False), -500),
+              texture_input(material, "StoneN", dyer_texture("stone_n", False, False), -400, True),
+              texture_input(material, "JointsC", dyer_texture("joints_c", True, False), -300),
+              texture_input(material, "JointsN", dyer_texture("joints_n", False, False), -200, True),
+              texture_input(material, "WearFront", dyer_texture("wear_front", False, True), 100, True),
+              texture_input(material, "WearSide", dyer_texture("wear_side", False, True), 200, True),
+              ("VC", colour), ("VA", (colour, "A")),
+              ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120))]
+    code = (
+        "float2 uv = UV.xy;\n"
+        "float z = -uv.y;\n"
+        "float4 s = StoneC.Sample(StoneCSampler, uv / 2.44);\n"
+        "float3 j = JointsC.Sample(JointsCSampler, uv / float2(4.88, 2.44)).rgb;\n"
+        "float3 front = WearFront.Sample(WearFrontSampler, float2((uv.x + 0.5) / 78.66, 1 - z / 20)).rgb;\n"
+        "float3 side = WearSide.Sample(WearSideSampler, float2((uv.x - 100) / 68, 1 - z / 20)).rgb;\n"
+        "float3 wear = uv.x > 190 ? float3(1, 1, 1) : (uv.x > 83 ? side : front);\n"
+        "float2 n = StoneN.Sample(StoneNSampler, uv / 2.44).rg * 2 - 1;\n"
+        "n += (JointsN.Sample(JointsNSampler, uv / float2(4.88, 2.44)).rg * 2 - 1) * VA;\n"
+        "N = normalize(float3(n, 1));\n"
+        "Roughness = s.a;\n"
+        "return VC.rgb * s.rgb * lerp(1, j, VA) * wear;\n")
+    shade = custom(material, -450, 0, "Ashlar", code, inputs, f3, [("N", f3), ("Roughness", f1)])
+    wire(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    wire(shade, "N", unreal.MaterialProperty.MP_NORMAL)
+    wire(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    return lm_finish(material, name)
+
+
+def lm_terracotta_material():
+    """Barrel roof tile (the Dyer building), laid along the eave: UV in metres
+    along it and down the slope; the vertex colour tints it."""
+    name = "M_LandmarkTerracotta"
+    material = lm_material(name)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs = [texture_input(material, "TileC", dyer_texture("tile_c", True, False), -300),
+              texture_input(material, "TileN", dyer_texture("tile_n", False, False), -200, True),
+              ("VC", colour), ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120))]
+    code = (
+        "float2 uv = UV.xy / float2(1.2, 1.25);\n"
+        "float4 c = TileC.Sample(TileCSampler, uv);\n"
+        "float2 n = TileN.Sample(TileNSampler, uv).rg * 2 - 1;\n"
+        "N = normalize(float3(n, 1));\n"
+        "Roughness = c.a;\n"
+        "return VC.rgb * c.rgb;\n")
+    shade = custom(material, -450, 0, "Terracotta", code, inputs, f3, [("N", f3), ("Roughness", f1)])
+    wire(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    wire(shade, "N", unreal.MaterialProperty.MP_NORMAL)
+    wire(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    return lm_finish(material, name)
+
+
 def import_landmarks():
     road_textures(LM_SCANS + ["Lawn", "Pavers", "Walk", "Wild"] + [t for t, *_ in LM_SURFACES.values()])
     mats = {"Stucco": lm_wall_material("Stucco"), "Stone": lm_wall_material("Stone"), "Paint": lm_paint_material(),
@@ -2495,6 +2587,7 @@ def import_landmarks():
             "Block": lm_block_material(), "Casement": lm_casement_material(), "Leaf": lm_leaf_material(), "Enamel": lm_enamel_material()}
     mats.update({kind: lm_surface_material(kind) for kind in LM_SURFACES})
     mats.update({"Shop": lm_shop_material(), "Plaster": lm_plaster_material(), "Foliage": lm_foliage_material()})
+    mats.update({"Ashlar": lm_ashlar_material(), "Terracotta": lm_terracotta_material()})
     source = os.path.join(LANDMARKS, "models")
     only = os.environ.get("SHIPSIM_LANDMARKS", "").split()
     for file in sorted(os.listdir(source)):

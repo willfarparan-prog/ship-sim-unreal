@@ -1377,6 +1377,39 @@ into the game as `M_LandmarkShopGlass`, `M_LandmarkPlaster` and
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py webster
     Tools/landmarks/shots.sh webster-night -1392.81,-2271.35 0.987,0.159 1.0 21.2 -ShipLookUp=9.5
 
+**The Dyer Federal Building**, 300 NE 1st Avenue, downtown Miami (the 1931-33
+U.S. Post Office and Courthouse by Phineas E. Paist and Harold D. Steward, later
+the David W. Dyer Federal Building and Courthouse), `Tools/landmarks/dyer.py`,
+modelled in Blender (`Tools/landmarks/dyer_blender.py`) as it is today: empty
+since 2008, its keystone grey with weather. Twelve Corinthian columns with carved
+capitals before arched windows and carved panels, the entablature and the attic
+with its windows, the carved crest with the eagle, shields and pelicans over the
+middle bays, the pilastered end blocks, the two entrance pavilions with their
+steps, lanterns, bronze doors and gates, the north and south fronts, the back,
+the tile roofs, flagpoles, palms and planting (about 880,000 triangles). Soft
+shadow is baked into the vertex colours. Footprint from OpenStreetMap (way
+435378449: 77.7 m on NE 1st Avenue, 68 m deep). Measured off Google Street View
+of October 2026 (looked at, not copied; no textures taken), a straight-on
+Wikimedia Commons photograph of 2022, Paist and Steward's perspective of about
+1930 and the HABS FL-523 photographs; the model was rendered from the Street
+View camera and laid over the frame to check it. At night: warm uplights at the
+columns' feet and on the crest and attic (added for the game; the empty building
+is not lit like this today), the entrance lanterns and the doorways. The windows
+stay dark. Left out: the construction hoarding along the sidewalk, and the
+inscription on the frieze (its letters are gone; a dark band is left). Estimates:
+every depth behind the front, the north and south fronts' bays, the back, the
+courtyard, and the carvings' detail.
+
+Its textures are painted by `Tools/textures/dyer_maps.py`: cut keystone with its
+fossil pits and course joints, rain streaks and grime by place, and barrel roof
+tile. They come into the game as `M_LandmarkAshlar` (the joints where the vertex
+alpha says, none on carving) and `M_LandmarkTerracotta`:
+
+    Tools/roads/.venv/bin/python -I Tools/textures/dyer_maps.py
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/dyer_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py dyer
+    Tools/landmarks/shots.sh dyer-day -7505.14,-1731.17 0.9999,-0.016 2.4 8.3 -ShipLookUp=10
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time
