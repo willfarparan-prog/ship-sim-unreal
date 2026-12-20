@@ -1410,6 +1410,32 @@ alpha says, none on carving) and `M_LandmarkTerracotta`:
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py dyer
     Tools/landmarks/shots.sh dyer-day -7505.14,-1731.17 0.9999,-0.016 2.4 8.3 -ShipLookUp=10
 
+**The Southeast Financial Center**, 200 S Biscayne Boulevard, downtown Miami (1984,
+Skidmore, Owings and Merrill's tower for the Southeast Banking Corporation, 233 m,
+55 storeys), `Tools/landmarks/sefc.py`, modelled in Blender
+(`Tools/landmarks/sefc_blender.py`). Its plan is a grid of 15 ft (4.572 m) bays:
+7 on the east (Biscayne) face, 8 on the south, 14 on the west and the tower nine
+deep, with the south-east notch and a six-step diagonal staircase at the north-east
+corner. The crown steps down a bay every two floors toward the south-east corner,
+with terraces and parapets. Two 6.1 m lobby storeys, then 53 floors of 4.11 m; every
+bay has a granite pier and spandrel round a 2x2 bronze-mullioned window set 0.30 m
+deep; the west face has a two-bay blank granite spine; the lobby has dark granite
+piers, a plinth and band and three glass panes per bay. The garage ("the Cube")
+stands behind it, with its glazed banking hall. About 107,000 triangles. At night
+about 30% of the rooms are lit (the game's Curtain glass rule) with warm light
+along the lobby; no crown lighting was found in any photograph, so there is none.
+Footprint from OpenStreetMap (way 398246359). Measured from Wikipedia and
+Wikimedia Commons photographs, ESRI imagery, CBRE floor plans and Google Earth 3D
+views of 2025 (looked at, not copied; no textures taken); the crown was checked
+against Earth from the east and south. Estimates: the garage's size, grid and
+window pitch, the granite colour, the lobby glazing, roof equipment and terrace
+parapets. Left out: the plaza's glass canopy (removed 2020-21), the garage roof
+mural, the plaza's triangular paving, granite panel joints.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/sefc_blender.py -- --render day night street plaza
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py sefc
+    Tools/landmarks/shots.sh sefc-close -7038.4,-1117.7 1,0.4 5 9 -ShipLookUp=60
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time
