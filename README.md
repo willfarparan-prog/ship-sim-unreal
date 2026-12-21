@@ -1435,6 +1435,30 @@ corners (required for a tower this tall, not seen in the photographs). Left out:
 plaza's glass canopy (removed 2020-21), the garage roof mural, the plaza's
 triangular paving.
 
+**Gesù Catholic Church**, 118 NE 2nd Street, downtown Miami (parish of 1896; this
+church laid 1920, dedicated 1925; Mediterranean Revival; National Register 1974),
+`Tools/landmarks/gesu.py`, modelled in Blender (`Tools/landmarks/gesu_blender.py`).
+The plan is OpenStreetMap way 435520111 (its 43.1 m is the cross): a three-arch
+portico 22.44 m wide on NE 1st Avenue (steps, round columns, a panelled parapet over a
+dark deep cornice), a 29 x 43 m nave with seven tall round-arched windows a side
+(white archivolts, roundels, a red base band with barred basement windows, a side door
+with a hood), two corner towers with paired belfry arches and hipped clay-tile roofs,
+the central tower in four stages (three small windows, a triple belfry, a clock, a lantern
+and the cross), the tile roof with its octagonal skylight and dormers, and the
+three-storey rectory at the east end with a gable to NE 2nd Street, an iron-gated arched
+door, brass lanterns and a balcony. About 36,000 triangles; the roofs use the Dyer
+building's clay-tile texture (`Terracotta`). At night the windows glow (the game's Glass
+rule) and the front, towers and north side are floodlit warm. Measured from Wikimedia
+Commons photographs (including the NW-corner view the model was matched to by eye),
+Wikipedia, ESRI imagery and Google Earth 3D views (looked at, not copied; no textures
+taken). Estimates: every height but the cross tip (eaves 11.8 m, ridge 18.2 m, corner
+towers 24 m, central tower stages), window and arch sizes, the portico's depth, the
+roof pitch, the rectory's back and east sides, and the floodlights (assumed). Wall
+colours are set paler than the photographs because the game's Stucco reads warmer than
+Blender's. Left out: the street trees, the traffic signal and pole, the lettering on the
+rectory's sign, the lattice panels on the towers (plain squares instead), and any
+interior.
+
 **The Olympia Theater**, 174 E Flagler Street, downtown Miami (1926, Kiehnel and
 Elliott; the Gusman Center's office tower), `Tools/landmarks/olympia.py`, modelled in
 Blender (`Tools/landmarks/olympia_blender.py`). The tower faces north onto Flagler,
