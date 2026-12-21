@@ -1482,6 +1482,30 @@ crown fascia has a white LED line, and the retail has warm lights on the sidewal
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py paramount
     Tools/landmarks/shots.sh paramount-day -7452,-2271 -0.9,0.42 11 12.5 -ShipLookUp=100
 
+**New World Center**, 500 17th Street, Miami Beach (Frank Gehry, built 2008-2010,
+opened January 2011, home of the New World Symphony), `Tools/landmarks/newworld.py`,
+modelled in Blender (`Tools/landmarks/newworld_blender.py`, previews in
+`newworld_pictures.py`). Sources: OpenStreetMap way 277037894 (concert hall, about
+91 x 43.5 m, its front on the park to the east), Esri World Imagery at zoom 20 (looked
+at and measured for the roof plan, entrance and wallcast wall, no texture taken),
+Wikipedia and ArchDaily (the glass wall is 80 ft, the wallcast screen 7,000 sq ft), and
+Wikimedia Commons photographs (the east-face panorama, the lobby, night views of the
+glass wall and canopy, and the wallcast). The east face is a 24.4 m glass wall of 2 m
+panes in steel mullions with slim blades standing proud every 4 m and heavy round steel
+columns at the foot, the sign NEW WORLD CENTER on the glass about 16 m up, a wavy white
+canopy and folded white box at the doors, then the 17.6 m blank white wallcast wall; the
+roof carries white vessels, a tilted box, the atrium skylight and plant, with a roof
+garden on the lower north block. The plaza, lawn, paths, palms and lamp posts of
+SoundScape Park in front are included. Roof forms, the canopy and folded box sizes,
+column spacing, the west and north walls and the lamps are estimates (no drawings are
+public). No textures or models are taken from elsewhere. At night the glass wall's rooms
+glow, the wallcast shows a blue-white projection that lights the lawn, and the canopy,
+columns and lamp posts are lit.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/newworld_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py newworld
+    Tools/landmarks/shots.sh nw-day -1577.3,-3210.4 0.93,-0.37 3.4 9 -ShipLookUp=11
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time
