@@ -107,8 +107,8 @@ LED = (170, 205, 255)
 # the frame stays right-handed with y into the lot (the east).
 SITE = {"front_south": [-7479.34, -2316.95], "front_north": [-7478.23, -2224.57],
         "back_hint": [-7433.18, -2272.12]}
-LOT = [-9.0, -9.0, D + 3.0, W + 9.0]
-FOOTPRINT = [0.0, 0.0, D, W]
+LOT = [-9.0, -9.0, W + 9.0, D + 3.0]
+FOOTPRINT = [0.0, 0.0, W, D]
 NEON_BRIGHTNESS = 6.0
 PREVIEWS = {
     "front": dict(eye=(W / 2 + 10, -420.0, 105.0), at=(W / 2 + 10, 0, 105.0), fov=30, night=False),
