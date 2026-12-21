@@ -1932,8 +1932,8 @@ def import_marinas():
 LANDMARKS = os.path.join(PROJECT, "Tools", "landmarks")
 LM = "/Game/Landmarks"
 LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground",
-            "Marble", "Coral", "Tile", "Bronze", "Block", "Casement", "Leaf", "Enamel",
-            "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
+            "Marble", "Coral", "Tile", "Bronze", "BlockDim", "Block", "Casement", "Leaf", "Enamel",
+            "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
 
 
 def lm_material(name):
@@ -2304,17 +2304,20 @@ def lm_window_material(name, title, code):
     return lm_finish(material, name)
 
 
-def lm_block_material():
+def lm_block_material(dim=False):
     """Glass blocks: each its own tone (alpha), a pressed waffle that breaks up
-    the sky's reflection, the lobby's warm light through them at night."""
-    return lm_window_material("M_LandmarkBlockGlass", "Glass block", (
+    the sky's reflection, the lobby's warm light through them at night. `dim`
+    (M_LandmarkBlockDimGlass, kind BlockDim): a shut store's windows, dark but
+    for the odd lit room (the blocks whose frac(alpha * 7.7) is high)."""
+    glow = "lerp(0.2, 1.1, frac(VA * 7.7))" if not dim else "(0.02 + 0.9 * pow(frac(VA * 7.7), 4))"
+    return lm_window_material("M_LandmarkBlockDimGlass" if dim else "M_LandmarkBlockGlass", "Glass block", (
         "float2 uv = UV.xy;\n"
         "float fade = saturate(1 - max(fwidth(uv.x), fwidth(uv.y)) / 0.012);\n"
         "float2 w = sin(uv * 6.2832 / 0.028);\n"
         "N = normalize(float3(w * 0.28 * fade, 1));\n"
         "float tone = lerp(0.78, 1.12, VA);\n"
         "float waffle = 1 + 0.16 * (abs(w.x * w.y) - 0.4) * fade;\n"
-        "float3 warm = float3(1.0, 0.64, 0.32) * lerp(0.2, 1.1, frac(VA * 7.7));\n"
+        "float3 warm = float3(1.0, 0.64, 0.32) * " + glow + ";\n"
         "Emit = VC.rgb * waffle * Day * 0.05 + warm * waffle * waffle * Glow * 0.45;\n"
         "Roughness = 0.07;\n"
         "return VC.rgb * tone * waffle * 0.38;\n"))
@@ -2556,6 +2559,67 @@ def lm_ashlar_material():
     return lm_finish(material, name)
 
 
+# The Bass Museum's textures (Tools/textures/bass_maps.py).
+BASS_TEX = os.path.join(LANDMARKS, "models", "bass_tex")
+
+
+def bass_texture(name, srgb, clamp):
+    """Bring in one of the Bass Museum's textures as /Game/Textures/Landmarks/T_Bass_<name>."""
+    target = "T_Bass_" + name
+    source = os.path.join(BASS_TEX, name + ".png")
+    path = "/Game/Textures/Landmarks/" + target
+    saved = os.path.join(PROJECT, "Content", "Textures", "Landmarks", target + ".uasset")
+    if library.does_asset_exist(path) and os.path.exists(saved) and os.path.getmtime(saved) > os.path.getmtime(source):
+        return library.load_asset(path)
+    task = unreal.AssetImportTask()
+    task.filename = source
+    task.destination_path = "/Game/Textures/Landmarks"
+    task.destination_name = target
+    task.automated = True
+    task.replace_existing = True
+    task.save = False
+    assets.import_asset_tasks([task])
+    texture = library.load_asset(path)
+    texture.set_editor_property("srgb", srgb)
+    texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
+    texture.set_editor_property("never_stream", True)
+    if clamp:
+        texture.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
+        texture.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+    library.save_asset(path)
+    return texture
+
+
+def lm_coursed_material():
+    """Coursed keystone (the Bass Museum): the stone on a 2 m tile, its 0.4 m courses
+    (a 3.76 x 1.64 m tile) where the vertex alpha says (1 on walls, 0 on carving). The
+    weathering is in the vertex colour. UV in metres."""
+    name = "M_LandmarkCoursed"
+    material = lm_material(name)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs = [texture_input(material, "StoneC", bass_texture("stone_c", True, False), -500),
+              texture_input(material, "StoneN", bass_texture("stone_n", False, False), -400, True),
+              texture_input(material, "JointsC", bass_texture("joints_c", True, False), -300),
+              texture_input(material, "JointsN", bass_texture("joints_n", False, False), -200, True),
+              ("VC", colour), ("VA", (colour, "A")),
+              ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120))]
+    code = (
+        "float2 uv = UV.xy;\n"
+        "float4 s = StoneC.Sample(StoneCSampler, uv / 2.0);\n"
+        "float3 j = JointsC.Sample(JointsCSampler, uv / float2(3.76, 1.64)).rgb;\n"
+        "float2 n = StoneN.Sample(StoneNSampler, uv / 2.0).rg * 2 - 1;\n"
+        "n += (JointsN.Sample(JointsNSampler, uv / float2(3.76, 1.64)).rg * 2 - 1) * VA;\n"
+        "N = normalize(float3(n, 1));\n"
+        "Roughness = s.a;\n"
+        "return VC.rgb * s.rgb * lerp(1, j, VA);\n")
+    shade = custom(material, -450, 0, "Coursed", code, inputs, f3, [("N", f3), ("Roughness", f1)])
+    wire(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    wire(shade, "N", unreal.MaterialProperty.MP_NORMAL)
+    wire(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    return lm_finish(material, name)
+
+
 def lm_terracotta_material():
     """Barrel roof tile (the Dyer building), laid along the eave: UV in metres
     along it and down the slope; the vertex colour tints it."""
@@ -2581,21 +2645,56 @@ def lm_terracotta_material():
 
 
 def import_landmarks():
+    only = os.environ.get("SHIPSIM_LANDMARKS", "").split()
+    casa = "SM_CasaCasuarina"
+    clevelander = "SM_Clevelander"
+    if (not only or casa in only) and os.path.exists(os.path.join(LANDMARKS, "models", casa + ".glb")):
+        import runpy
+        install = runpy.run_path(os.path.join(PROJECT, "Tools", "unreal", "casa_casuarina_import.py"))["install"]
+        install(PROJECT, assets, library, mel, nav_import, nav_texture, node, link, wire, custom, log)
+    if (not only or clevelander in only) and os.path.exists(os.path.join(LANDMARKS, "models", clevelander + ".glb")):
+        import runpy
+        install = runpy.run_path(os.path.join(PROJECT, "Tools", "unreal", "clevelander_import.py"))["install"]
+        install(PROJECT, assets, library, mel, nav_import, nav_texture, node, link, wire, custom, log)
+    if only and all(name in (casa, clevelander) for name in only):
+        return
+    if os.environ.get("SHIPSIM_LANDMARKS_REUSE_MATERIALS") == "1":
+        if not only:
+            raise RuntimeError("Mesh-only landmark import requires SHIPSIM_LANDMARKS")
+        for name in only:
+            if name in (casa, clevelander):
+                continue
+            final = LM + "/" + name
+            prior = library.load_asset(final)
+            if not isinstance(prior, unreal.StaticMesh):
+                raise RuntimeError("No existing mesh or materials for " + final)
+            slots = {str(s.get_editor_property("material_slot_name")): s.get_editor_property("material_interface")
+                     for s in prior.get_editor_property("static_materials")}
+            mesh = nav_import(os.path.join(LANDMARKS, "models", name + ".glb"), final, True)
+            if not mesh:
+                raise RuntimeError("Mesh-only landmark import failed: " + final)
+            for i, s in enumerate(mesh.get_editor_property("static_materials")):
+                slot = str(s.get_editor_property("material_slot_name"))
+                if not slots.get(slot):
+                    raise RuntimeError("No existing material for " + final + " / " + slot)
+                mesh.set_material(i, slots[slot])
+            library.save_asset(final)
+            log("landmark %s: mesh refreshed with existing materials" % name)
+        return
     road_textures(LM_SCANS + ["Lawn", "Pavers", "Walk", "Wild"] + [t for t, *_ in LM_SURFACES.values()])
     mats = {"Stucco": lm_wall_material("Stucco"), "Stone": lm_wall_material("Stone"), "Paint": lm_paint_material(),
             "Glass": lm_glass_material(), "Neon": lm_neon_material(), "Fabric": lm_fabric_material(),
             "Ground": lm_ground_material(), "Curtain": lm_curtain_material(),
-            "Block": lm_block_material(), "Casement": lm_casement_material(), "Leaf": lm_leaf_material(), "Enamel": lm_enamel_material()}
+            "Block": lm_block_material(), "BlockDim": lm_block_material(True), "Casement": lm_casement_material(), "Leaf": lm_leaf_material(), "Enamel": lm_enamel_material()}
     mats.update({kind: lm_surface_material(kind) for kind in LM_SURFACES})
     mats.update({"Shop": lm_shop_material(), "Plaster": lm_plaster_material(), "Foliage": lm_foliage_material()})
-    mats.update({"Ashlar": lm_ashlar_material(), "Terracotta": lm_terracotta_material()})
+    mats.update({"Ashlar": lm_ashlar_material(), "Terracotta": lm_terracotta_material(), "Coursed": lm_coursed_material()})
     source = os.path.join(LANDMARKS, "models")
-    only = os.environ.get("SHIPSIM_LANDMARKS", "").split()
     for file in sorted(os.listdir(source)):
         if not file.endswith(".glb"):
             continue
         name = os.path.splitext(file)[0]
-        if only and name not in only:
+        if name in (casa, clevelander) or (only and name not in only):
             continue
         final = LM + "/" + name
         mesh = nav_import(os.path.join(source, file), final, True)

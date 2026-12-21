@@ -36,6 +36,8 @@ import numpy as np
 #           webster_interiors.py): alpha = how brightly it glows at night
 #   Ashlar  cut keystone blocks (dyer_maps.py): the stone, its joints by alpha (1 a wall,
 #           0 carving), weathering by place as Plaster's: colour = a tint over the stone
+#   Coursed keystone in 0.4 m courses (bass_maps.py), no weathering atlas (it is baked into the
+#           vertex colour): the stone, its joints by alpha (1 a wall, 0 carving): colour = a tint
 #   Terracotta  barrel roof tile (uv: metres along the eave, up the slope): colour = a tint
 #   Plaster painted stucco with its weathering painted by place (webster_maps.py):
 #           colour = paint; uv: metres (x, -z), side walls (100 + y, -z), flat tops (200 + x, y)
@@ -43,7 +45,7 @@ import numpy as np
 #   Foliage cards of scanned leaves, cut out (uv: into webster_maps.py's leaf.png)
 MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone", "Ground", "Curtain",
              "Marble", "Coral", "Tile", "Bronze", "Block", "Casement", "Leaf", "Enamel",
-             "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick"]
+             "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "BlockDim"]
 
 # Ground's alpha: which surface (Tools/unreal/setup.py's lm_ground_material).
 GROUND = {
@@ -301,13 +303,16 @@ class Mesh:
             return len(accessors) - 1
 
         total = 0
-        for m in MATERIALS:
-            P, N, U, C = self.parts[m]
-            if not P:
+        for m, (P, N, U, C) in self.parts.items():
+            if not len(P):
                 continue
             pos = gltf(np.array(P))
             nrm = gltf(np.array(N))
-            corners = np.round(np.concatenate([pos, nrm, np.array(U), np.array(C)], 1), 5)
+            uv1 = getattr(self, "extra_uv", {}).get(m)
+            channels = [pos, nrm, np.array(U), np.array(C)]
+            if uv1 is not None:
+                channels.append(np.asarray(uv1))
+            corners = np.round(np.concatenate(channels, 1), 5)
             unique, index = np.unique(corners, axis=0, return_inverse=True)
             index = index.reshape(-1)
             n = unique[:, 3:6]
@@ -318,6 +323,8 @@ class Mesh:
                 "TEXCOORD_0": accessor(unique[:, 6:8].astype("<f4"), "VEC2", 5126, 34962),
                 "COLOR_0": accessor(unique[:, 8:12].astype("<f4"), "VEC4", 5126, 34962),
             }
+            if uv1 is not None:
+                attributes["TEXCOORD_1"] = accessor(unique[:, 12:14].astype("<f4"), "VEC2", 5126, 34962)
             mats.append({"name": "M_Landmark" + m, "doubleSided": False,
                          "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.8}})
             prims.append({"attributes": attributes, "indices": accessor(index.astype("<u4"), "SCALAR", 5125, 34963),

@@ -1377,6 +1377,32 @@ into the game as `M_LandmarkShopGlass`, `M_LandmarkPlaster` and
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py webster
     Tools/landmarks/shots.sh webster-night -1392.81,-2271.35 0.987,0.159 1.0 21.2 -ShipLookUp=9.5
 
+**Casa Casuarina (Versace Mansion)**, 1116 Ocean Drive. Reconstructed in Blender
+from the hotel's exterior photographs, Wikimedia Commons detail photographs
+(Vadelmavene, Prayitno, and Daniel Di Palma), the exterior published by
+L'Est Republicain in December 2025, and the 2020–21 SKLARarchitecture survey.
+OpenStreetMap ways 380875533 and 380875537 anchor the placement and street
+heading; the estimated survey span (19.873 m) is preserved. Concealed elevations,
+fine ornament and the pool are approximate.
+
+The paired planter palms have curved, scarred trunks and staggered fronds
+modelled after the exterior photos, with separate taller ground palms. They
+are original geometry and use the packed project-authored bark map. Stucco and
+keystone grain use existing Poly Haven CC0 maps. The building retains its packed
+colour, normal, roughness and weathering maps on dedicated Casa materials in
+Unreal. At night: pink wall washes, warm portal and terrace lamps, occupied
+windows and warm bulbs around the front planters.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b Saved/Landmarks/casa_casuarina/casa_casuarina.blend -P Tools/landmarks/casa_casuarina_export.py
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py casa_casuarina
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py collins_12th
+
+The block refresh drops the two Casa placeholders after the landmark has been
+registered. Use `SHIPSIM_STEPS=landmarks`,
+`SHIPSIM_LANDMARKS="SM_CasaCasuarina SM_Collins12th"`, and
+`SHIPSIM_LANDMARKS_REUSE_MATERIALS=1` with the setup command to import the
+mansion and refresh the block mesh without rebuilding shared materials.
+
 **The Dyer Federal Building**, 300 NE 1st Avenue, downtown Miami (the 1931-33
 U.S. Post Office and Courthouse by Phineas E. Paist and Harold D. Steward, later
 the David W. Dyer Federal Building and Courthouse), `Tools/landmarks/dyer.py`,
@@ -1409,6 +1435,25 @@ alpha says, none on carving) and `M_LandmarkTerracotta`:
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/dyer_blender.py -- --render day night street match
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py dyer
     Tools/landmarks/shots.sh dyer-day -7505.14,-1731.17 0.9999,-0.016 2.4 8.3 -ShipLookUp=10
+
+**One Thousand Museum**, 1000 Biscayne Boulevard, downtown Miami (Zaha Hadid
+Architects with O'Donnell Dannwolf Partners, 2019, 62 storeys, 216 m),
+`Tools/landmarks/one_thousand_museum.py`, modelled in Blender
+(`Tools/landmarks/one_thousand_museum_blender.py`): a white glass-fibre-reinforced-concrete
+exoskeleton round dark blue curtain wall, 38 m square. On each face two ribs stand on splayed
+legs, cross in an X at 48% of the height and swing out to the corner columns at 72%; curved
+balconies fill the bays beside them, and the crown is a saddle with a 17 m helipad. The curved
+garage podium wraps its west and north sides. Place and podium from OpenStreetMap (ways
+992535455 and 1105396201); height and storeys from ZHA and Dezeen; the form from Wikimedia
+Commons photographs and Google's aerial view. Estimates (no drawings are public): the plan, each
+rib's curve, the podium's height, the balcony shapes and the arches (their fins, the entrance and
+the podium's perforated skin are not modelled). About 95,000 triangles, in `Enamel` (the exoskeleton),
+`Curtain` (the glass; the game lights its panes at night) and `Ground`; the roots of the legs are
+washed by LED lights at night. Notes in `Tools/landmarks/one_thousand_museum_notes.md`:
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/one_thousand_museum_blender.py -- --render bay night_bay street night_street base crown
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py one_thousand_museum
+    Tools/landmarks/shots.sh otm-east -7254.5,-2462.5 1,0 12 9 -ShipLookUp=105
 
 **The Southeast Financial Center**, 200 S Biscayne Boulevard, downtown Miami (1984,
 Skidmore, Owings and Merrill's tower for the Southeast Banking Corporation, 233 m,
@@ -1485,6 +1530,32 @@ with warm spill on the facade, and lamps sit under the shed.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py sefc
     Tools/landmarks/shots.sh sefc-close -7038.4,-1117.7 1,0.4 5 9 -ShipLookUp=60
 
+**The Burdines flagship (now Ross Dress for Less)**, 22 E Flagler Street, downtown Miami
+(rebuilt 1936-38 out of the Biscayne Hotel; opened 13 November 1938),
+`Tools/landmarks/burdines.py`, modelled in Blender (`Tools/landmarks/burdines_blender.py`).
+The Streamline Moderne department store faces north onto Flagler: a pale weathered
+concrete front 41.4 m wide (then a splayed corner to 44.4 m; OpenStreetMap way 467891287, a
+Bing trace) and seven storeys (21 m, 22.4 m over the left block), with five rows of
+ribbon bands of glass block (8 in blocks, a pair of white casement sashes in each,
+0.25 m reveals), a tall glass-block stair strip (11.8-17.8 m along, four columns), narrow
+slits at the east end, a flat cream canopy over a grey panelled ground storey (side entry,
+two pairs of glass doors round a white pier, a poster display), Ross's blue channel
+letters and oval signs, blue bollards, a double-globe lamp post, a bare street tree,
+planters and coconut palms. About 54,000 triangles. Measured with a camera solve on
+Street View panorama frames of August 2026 (looked at, not copied; no textures taken),
+with the panorama's own horizon offset (5 degrees) fitted to where the wall meets the
+pavement, then matched by rendering from the same camera. History from Learning from
+Miami, the Miami New Times and Wikipedia. Estimates: the walls' depth, the east, west
+and back walls and their windows, the low wing to SE 1st Street (17.5 m), the roof
+fittings, the canopy's projection (1.0 m), the door recesses, the posters, and where the
+street furniture stands. The rounded west corner is modelled as a chamfer. The blocks use
+the `BlockDim` kind (`M_LandmarkBlockDimGlass`: dark at night but for the odd lit room);
+the doors, the display and the sign light the sidewalk.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/burdines_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py burdines
+    Tools/landmarks/shots.sh burdines-day -7616.1,-1343.7 0.05,-1 1.5 12.5 -ShipLookUp=10
+
 **Paramount Miami Worldcenter**, 851 NE 1st Avenue, Miami (2019, Elkus Manfredi),
 `Tools/landmarks/paramount.py`, modelled in Blender (`Tools/landmarks/paramount_blender.py`).
 Sources: OpenStreetMap way 992535952 (the podium outline, 44 x 92 m; 210 m, 58 levels),
@@ -1505,6 +1576,73 @@ crown fascia has a white LED line, and the retail has warm lights on the sidewal
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/paramount_blender.py -- --render day night street match
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py paramount
     Tools/landmarks/shots.sh paramount-day -7452,-2271 -0.9,0.42 11 12.5 -ShipLookUp=100
+
+**1111 Lincoln Road**, Miami Beach (2010, Herzog & de Meuron for Robert Wennett),
+`Tools/landmarks/lincoln_1111.py`, modelled in Blender (`Tools/landmarks/lincoln_1111_blender.py`).
+Sources: OpenStreetMap way 297682282 (51.6 x 45.5 m, turned 1.2 degrees from east; 8 levels),
+Herzog & de Meuron's project page (37.8 m, floor heights 2.4 to 10.4 m, 300 cars),
+Architectural Record (June 2010), the architects' section and plan drawings, Wikimedia Commons
+("1111 Lincoln Road at night", "Parkhaus Lincoln Road") and Google Street View of Aug 2025 and
+Aug 2026, from which the deck levels were solved with a camera fit (to about 1 m) and the
+model checked from the same cameras. Five cast-concrete decks and the roof, with no outer
+walls, stand on tapered wedge columns that lean in the plane of each face, alone or in V
+pairs; ramps wind up between decks around an open stair; steel cable rails, parked cars on
+every deck, a glazed retail floor with mullions under a board-marked canopy, the blue-glass
+boutique set back between decks 3 and 4 on Alton Road, and a roof with a core, a penthouse
+and a planted oval. The column pattern, the ramps and stair, the boutique's depth, the
+roof layout (it can't be seen from the street), the north and east ground-floor walls, the
+sign's position and every colour are estimates. No textures or models are taken from
+elsewhere. At night the shops glow (Curtain, with rect lights under the canopy), the
+columns have warm uplights and the "1111" sign is red neon.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/lincoln_1111_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py lincoln_1111
+    Tools/landmarks/shots.sh lincoln-day -2338.2,-3102.6 0.03,1 2.6 12.5 -ShipLookUp=20
+
+**The Clevelander**, 1020 Ocean Drive, Miami Beach. The approved Blender model
+stands on the east frontage of OpenStreetMap way 688392280; the game uses its
+13.24 m frontage and 39.80 m depth with separate footprints for the main block
+and rear wing. The patio, saucer bar, pool and modelled palms are part of the
+landmark. Ocean Drive and the neighboring buildings come from the game. A
+tapered entrance apron continues the existing sidewalk to the frontage.
+A local map check identified one generic park box directly opposite the hotel
+with no corresponding building; its clearance leaves the actual Welcome
+Center footprint alone.
+
+References include the hotel's official photo gallery, P. Hughes's Wikimedia
+Commons photographs (2021, CC BY-SA 4.0; 2023, CC BY 4.0), and Urban Florida
+Photographer's February 2026 photograph. No reference photograph is used as
+a texture. The local CC0 Poly Haven scans are White Stucco (Amal Kumar),
+Terrazzo Tiles (Amal Kumar), and Rough Concrete (Dimitrios Savva); the
+remaining material maps and palm geometry are original. Crown height, window
+details, pool and patio measurements are estimates. The in-game materials use
+reflective tinted glazing with a room-light mask. At night the neon sign and
+palm wraps glow, with local violet and rose facade washes and warm bar lighting.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b Saved/Landmarks/clevelander/clevelander.blend --python-exit-code 1 -P Tools/landmarks/clevelander_export.py
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py clevelander
+
+Import with `SHIPSIM_STEPS=landmarks SHIPSIM_LANDMARKS=SM_Clevelander`.
+The Clevelander material bridge writes only its own Unreal assets.
+
+**Panorama Tower**, 1101 Brickell Bay Drive / 1100 Brickell Bay Dr, Miami (2018,
+Moshe Cosicher / FONS for Florida East Coast Realty), `Tools/landmarks/panorama.py`,
+modelled in Blender (`Tools/landmarks/panorama_blender.py`, previews in
+`panorama_pictures.py`). Sources: OpenStreetMap ways 918579004 (the 85-level tower,
+265 m) and 13333747 (the 18-level podium), Wikipedia (roof 252 m, mast 265 m), and
+Wikimedia Commons photos of the east, south and west faces. The tower plan is the OSM
+outline (about 69 x 33 m, chamfered, with a large cut at the north-east corner); the
+podium is a hotel arc along the bay with louvred garage walls behind it. The facade is
+blue curtain wall at the ends and corners and cream balcony bays between taupe piers on
+the wide faces, with a slim white double belt about 139 m up and a blind plant crown
+with glass tabs. Pier and bay positions, balcony depth, belt height, podium height and
+cladding, and the west face's layout are estimates from photos. No textures or models
+are taken from elsewhere. At night the rooms light (Curtain), the crown edge and glass
+tabs glow blue, and the base has warm lobby lights and green uplights.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/panorama_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py panorama
+    Tools/landmarks/shots.sh panorama-day -7330.6,-113.6 0.970,0.245 20 9 -ShipLookUp=125
 
 **New World Center**, 500 17th Street, Miami Beach (Frank Gehry, built 2008-2010,
 opened January 2011, home of the New World Symphony), `Tools/landmarks/newworld.py`,
@@ -1529,6 +1667,32 @@ columns and lamp posts are lit.
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/newworld_blender.py -- --render day night street match
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py newworld
     Tools/landmarks/shots.sh nw-day -1577.3,-3210.4 0.93,-0.37 3.4 9 -ShipLookUp=11
+
+**The Bass Museum of Art**, 2100 Collins Avenue / 2121 Park Avenue, Miami Beach (the
+1930 Art Deco library by Russell Pancoast, Collins Park; Arata Isozaki's 2001 addition
+to the north), `Tools/landmarks/bass.py`, modelled in Blender
+(`Tools/landmarks/bass_blender.py`). Sources: OpenStreetMap way 483322279 (the plan, at
+bearing 20.5 degrees, the front on the park to the east-south-east), Wikimedia Commons
+photographs of the front, entrance and relief panels, and Street View panoramas on Park
+Avenue (the north block's skewed west wall and its 14.2 m top). The front is cream
+coursed keystone: two low wings, two pylons with steel windows in reveals and carved
+bird finials, and the recessed entrance with two bays (banners), a deep door recess,
+three relief panels, BASS / MVSEVM / OF ART on the pier, terracotta wall lanterns, a
+six-riser stair and steel rails; behind it the stone stem, the white stucco gallery
+band, arm and west wing, and the tall white north block with its blue-green clerestory.
+The plaza, lawn, lamp posts, palms and Park Avenue's stone wall are included. The stone
+is the new `Coursed` material (0.4 m courses, `Tools/textures/bass_maps.py`, made here,
+no texture taken from elsewhere) with its weathering (salmon stains, streaks under every
+ledge and sill, grime at the foot) baked into the vertex colour. Every height on the
+front (pylons 9.4 m, the upper mass 9.9 m, the wings 5.6 m: about 0.5 m), the relief
+detail, the banners (they change), the wings' window positions, everything behind the
+front, the south-west wing's loggia, the roofs and the white blocks' windows are
+estimates. At night the entrance, pylons and relief are washed warm, the lanterns glow,
+and the lamp posts light the plaza.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/bass_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py bass
+    Tools/landmarks/shots.sh bass-front -1233.05,-3841.49 0.9367,0.3502 2.0 9.5 -ShipLookUp=7
 
 ### Street, beach and dock props
 

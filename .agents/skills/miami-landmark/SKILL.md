@@ -26,8 +26,10 @@ AAA game, extremely highly realistic. A shape with flat colour is not finished.
 - **Wear:** dirt under sills, rain streaks, grime at the base, uneven paint. Subtle.
 - **Surroundings:** planting, paving, furniture, lamps and street life where the real place
   has them.
-- **Judge it in the game too.** Cycles flatters: the game has no bounced light. If the game
-  shot falls short of the render, improve it or say plainly what the renderer can't do.
+- **Judge it in the game too.** Cycles flatters: Standard and Sharp shadows have no Lumen
+  bounced light on the development Air. The final game targets Realistic with Lumen on a
+  gaming PC. Make the lighting work in both; if a game shot falls short of the render,
+  improve it or say plainly what the selected renderer can't do.
 
 ## What the user expects
 
@@ -65,6 +67,11 @@ Standing rules:
 
 ## Steps
 
+Run shell commands from the project root. For Python tools outside Blender and Unreal,
+use `Tools/roads/.venv/bin/python -I`: it has NumPy, Pillow, mapbox_earcut and osmium.
+The default `python3` lacks the last three. Blender and Unreal use their own Python
+environments; do not run their scripts with the roads environment.
+
 1. **Sources.**
    - OSM: the building's way (footprint corners, `height`, levels). Find it on
      openstreetmap.org, or read the local extract `Tools/roads/osm/florida-latest.osm.pbf`.
@@ -88,16 +95,29 @@ Standing rules:
 5. **Show it and wait.** Render day, night, along the street and a match against the photo
    (`-- --render day night street match`), compare with the photos, and fix what's off. Send
    the renders and the `.blend` path, then wait for the user's OK before importing.
-6. **Import** (about 2 min; check for `LogPython: Error` and the `SHIPSIM landmark` line):
+6. **Package the approved model.** Replace `<name>` with the module name:
+   `Tools/roads/.venv/bin/python -I Tools/landmarks/build.py <name>`.
+   This reads the Blender geometry and writes `Tools/landmarks/models/SM_<Name>.glb`
+   and `Content/Data/landmarks.json` (placement, lots, lights and props). Run it again
+   after changing geometry or placement; the Unreal import does not run it for you.
+7. **Import** (about 2 min; check for `LogPython: Error` and the `SHIPSIM landmark` line):
    ```
    UE="$HOME/Desktop/Will Personal/Wills Game EXP/UE_5.8"
    SHIPSIM_STEPS=landmarks "$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/unreal/setup.py" -unattended -nosplash -stdout -FullStdOutLogOutput > Saved/Landmarks/import.log 2>&1
    ```
-   A new material or C++ change also needs a build:
+   By default this imports every landmark mesh and rebuilds the shared materials.
+   `SHIPSIM_LANDMARKS="SM_Webster"` limits mesh imports to those asset names, but shared
+   materials are still rebuilt. Check for other sessions before running it.
+   C++ changes also need a build (material-only changes are rebuilt by the import):
    `"$UE/Engine/Build/BatchFiles/Mac/Build.sh" ShipSimEditor Mac Development -project="$PWD/ShipSim.uproject"`
-7. **Shoot in game** (about 1 min each):
+8. **Shoot in game** (about 1 min each):
    `Tools/landmarks/shots.sh <label> <look x,z> <from dx,dz> <zoom> <hour> -ShipLookUp=<m>`.
    Read `Saved/Landmarks/shots/<label>/film-0.png`.
+   - Use a fresh label for each run: `shots.sh` deletes that label's existing output
+     folder, including its pictures and log, before starting Unreal.
+   - Set `-ShipLighting=shadows` for the Air's development check and
+     `-ShipLighting=realistic` for the final target check. Include the preset in the
+     label. Check both when hardware permits; report any preset not tested.
    - `<look>` is the front's middle in game metres.
    - `<from>` is the outward front normal for head-on; mix in the street direction for an
      along-the-street view.
@@ -106,7 +126,7 @@ Standing rules:
    - Hours: 8–8.5 lights an east front, 12.5 is noon, 21–21.5 is night.
    - Check: head-on by day and night, along the street by night, and a close-up of the street
      level.
-8. **Document** it in README.md's "### Landmarks" section: sources, credits for any texture
+9. **Document** it in README.md's "### Landmarks" section: sources, credits for any texture
    or model, and what lights there are.
 
 ## Toolkit (Tools/landmarks)
@@ -182,8 +202,11 @@ renders to `Saved/Landmarks/<name>/` with a `.blend` the user can open.
 
 ## Lighting values that work
 
-There is no Lumen GI and exposure is fixed. Emissive surfaces light nothing, so every glow
-needs a real light beside it.
+Standard and Sharp shadows have no Lumen GI; Realistic enables Lumen GI and reflections.
+Development on the Air uses the lower lighting modes, while the final gaming-PC target
+is Realistic. Every glow still needs a real light beside it so it reads correctly without
+Lumen; with Lumen, check that emissive spill plus those lights does not wash out the scene.
+The values below are the established starting points for the non-Lumen modes.
 
 - **Neon:** `NEON_BRIGHTNESS = 9`. Letter tubes white-blue (175,200,255); fin edges and
   parapet wave blue (60,100,255).
@@ -209,9 +232,9 @@ needs a real light beside it.
   letters so all of them fall between eyebrows; for the Colony, a 1.70 m pitch with the top
   at 15.42. Brute-force the pitch and top in a few lines of Python.
 - **Low sign spill.** Strong spill lights wash out white-fin letters at night (350 lm → 90).
-- **Dark canvas.** Its undersides go dark because there is no bounce light. The Fabric
-  material glows with `Day` on down faces (Through = 1.7) and a little on tops (0.30
-  baseline), or tops look grey.
+- **Dark canvas.** Without Lumen, its undersides go dark because there is no bounce light.
+  The Fabric material glows with `Day` on down faces (Through = 1.7) and a little on tops
+  (0.30 baseline), or tops look grey. Check this compensation in Realistic too.
 - **Walls hiding the street.** A tall terrace wall in front hid the café. Keep street level
   open, with the paving out to y = −9, where it meets the game's sidewalk.
 - **Palms.** Place them so they frame the front, not cover the sign; check from the street
@@ -226,7 +249,8 @@ needs a real light beside it.
 - **Recessed bays:** the body's front wall must sit behind the bay's glass, or the
   windows vanish (`back = BAY_Y + WALL_T + 0.05`, with side strips closing the gap).
 - **Another session using Unreal:** the import and the shots fail (or show "module could
-  not be found" while it compiles). Wait for `pgrep -f "UnrealEditor.*ShipSim.uproject"`
+  not be found" while it compiles). Wait for
+  `pgrep -f "Contents/MacOS/UnrealEditor(-Cmd)? .*ShipSim.uproject"`
   to clear, and retry a shot that leaves no film-0.png.
 - **Names in C++.** `FFrame` clashes with UE (it became `FLandmarkFrame`). macOS sed has no
   `\b`; use perl or Python for edits.
@@ -234,8 +258,10 @@ needs a real light beside it.
   corner (`back_hint` to the north). Set `LOT`, use `FOOTPRINT = None` (nothing to draw as a
   building) and `PREVIEWS`. Lawn, pavers, flagstone, rock and mulch use the `Ground` material
   (`kit.GROUND` alphas, the game's ground scans). Grass blades use `Fabric`.
-- **Check the game's coastline first.** It is coarse: the Miami River isn't there, and
-  Brickell's shore is about 300 m too far east. A waterfront site may stand on land.
+- **Check the game's coastline first.** The Miami River and Brickell shore now have
+  OpenStreetMap replacements (`Tools/coast/build.py`, added in commit `5096d01`). Other
+  stretches can still be coarse. Inspect the current site's land and water before
+  placing a waterfront landmark; do not assume the old Miami River/Brickell offset.
 - **`-ShipLookUp` is an absolute height.** The land is about 2.5 m up, so look at 3+ m or the
   camera ends up under the ground.
 - **Other sessions** may be building another landmark in the same folder. Edit `build.py`,
@@ -250,7 +276,8 @@ needs a real light beside it.
   - Glaze them with `Curtain` (`M_LandmarkCurtainGlass`). It reflects the sky in
     the shader; alpha picks the room as with Glass, and under 0.04 gives opaque
     coloured glass.
-  - Paint and Glass go nearly black in shade: there are no reflections and no GI.
+  - In non-Lumen modes, Paint and Glass can look nearly black in shade; do not rely on
+    Realistic's Lumen GI and reflections to make them readable. Check both modes.
   - Tip each pane's normal about 0.7 degrees so the reflection breaks up.
   - Choose which rooms are lit in Python (`waldorf.lit()`), since the material
     lights 55% of panes by its own rule.
@@ -278,11 +305,15 @@ needs a real light beside it.
 - **Textures read by a Custom node need `never_stream`.** The streamer cannot tell
   how large they are drawn and keeps a low mip: thin rain streaks vanished and
   shop interiors went soft (`webster_texture` in setup.py).
-- **The landmarks import step rebuilds every landmark** and its materials, so it
-  also rewrites other sessions' assets. Stage only your own building's files.
-- **`Paint` and `Fabric` render black:** setup.py connects the vertex colour's output
-  as "RGB", which does not exist, so neither has a base colour. Until that is fixed
-  use `Enamel` (post_office.py moves its Paint parts to it at the end of `build()`).
+- **The landmarks import step affects shared assets.** Without `SHIPSIM_LANDMARKS`, it
+  imports every landmark mesh. With that filter, it still rebuilds all shared landmark
+  materials, so another session's assets can change. Review the diff and stage only
+  intended files when committing is authorized.
+- **`Paint`/`Fabric` black-material bug: fixed in source, not yet confirmed in game.**
+  setup.py now uses the vertex colour's unnamed output with checked `wire()` calls,
+  rather than the invalid "RGB" output. Verify after reimport before treating the
+  imported materials as fixed. `Enamel` remains a usable Paint fallback;
+  post_office.py still moves its Paint parts to Enamel at the end of `build()`.
 - **Carvings, tile, marble, glass blocks** (`post_office.py`): painted textures from
   `Tools/textures/postoffice.py`; materials `Marble`, `Coral`, `Tile`, `Bronze`,
   `Block`, `Casement`, `Leaf`.

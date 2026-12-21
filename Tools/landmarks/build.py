@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 
 from kit import lin  # noqa: E402
 
-LANDMARKS = ["colony", "carlyle", "beacon", "celino", "miami_circle", "waldorf", "marlin", "post_office", "plymouth", "collins_12th", "cardozo", "breakwater", "webster", "dyer", "sefc", "paramount", "olympia", "newworld", "gesu"]
+LANDMARKS = ["colony", "carlyle", "beacon", "celino", "miami_circle", "waldorf", "marlin", "post_office", "plymouth", "collins_12th", "cardozo", "breakwater", "webster", "casa_casuarina", "dyer", "sefc", "clevelander", "olympia", "panorama", "one_thousand_museum", "paramount", "newworld", "gesu", "lincoln_1111", "burdines", "bass"]
 OUT = os.path.join(HERE, "models")
 DATA = os.path.join(PROJECT, "Content", "Data", "landmarks.json")
 PREVIEW = os.path.join(PROJECT, "Saved", "Landmarks")
@@ -45,7 +45,7 @@ def main():
         title = "SM_" + "".join(p.capitalize() for p in name.split("_"))
         path = os.path.join(OUT, title + ".glb")
         tris = mesh.write_glb(path, title)
-        by = {k: len(v[0]) // 3 for k, v in mesh.parts.items() if v[0]}
+        by = {k: len(v[0]) // 3 for k, v in mesh.parts.items() if len(v[0])}
         print("%s: %d triangles (%s), %d lights -> %s" % (name, tris, ", ".join("%s %d" % kv for kv in by.items()),
                                                           len(mesh.lights), os.path.relpath(path, PROJECT)))
         (sx, sz), (nx, nz) = mod.SITE["front_south"], mod.SITE["front_north"]
@@ -148,7 +148,7 @@ def render(mesh, eye, at, fov, night, size=(900, 1100)):
             base = base * np.array(textured[mat])
         if mat == "Neon":
             colour = base * (6.0 if night else 0.9) + (0.6 if night else 0.2)
-        elif mat == "Block":
+        elif mat in ("Block", "BlockDim"):
             colour = base * 0.55 + (np.array([0.8, 0.6, 0.35]) if night else 0)
         elif mat in ("Glass", "Curtain", "Casement"):
             # lit as M_LandmarkGlass lights them (Lit 0.55)
