@@ -175,7 +175,7 @@ def zcut(t):
     return PM.SHAFT_TOP_HIGH - PM.SWEEP * (1 - math.cos(t - T_HIGH)) / 2
 
 
-def vface(kind, i, off, z0, z1, colour, alpha, shade=1.0, smooth=True, tilt=0.0):
+def vface(kind, i, off, z0, z1, colour, alpha, shade=1.0, smooth=True, tilt=0.0, v=None):
     t0, t1 = TS[i], TS[i + 1]
     pts = [ept(t0, off, z0), ept(t1, off, z0), ept(t1, off, z1), ept(t0, off, z1)]
     n0, n1 = enorm(t0, off), enorm(t1, off)
@@ -184,8 +184,42 @@ def vface(kind, i, off, z0, z1, colour, alpha, shade=1.0, smooth=True, tilt=0.0)
         n1 = n1 + Z * RNG.uniform(-tilt, tilt)
         n0, n1 = n0 / np.linalg.norm(n0), n1 / np.linalg.norm(n1)
     want = enorm((t0 + t1) / 2, off)
-    uv = [(SS[i], z0), (SS[i + 1], z0), (SS[i + 1], z1), (SS[i], z1)]
+    v0, v1 = v if v else (z0, z1)
+    uv = [(SS[i], v0), (SS[i + 1], v0), (SS[i + 1], v1), (SS[i], v1)]
     G.quad(kind, pts, want, colour, alpha, shade, ns=[n0, n1, n1, n0] if smooth else None, uv=uv)
+
+
+def vstrip(t, off, z0, z1, w, kind, colour, alpha, out=0.03):
+    """A narrow vertical strip (a mullion) on the oval at parameter t, standing `out` proud of the glass."""
+    p, q = ept(t - 1e-3, off, 0), ept(t + 1e-3, off, 0)
+    tan = (q - p) / np.linalg.norm(q - p)
+    n = enorm(t, off)
+    c = ept(t, off, 0) + n * out
+    a, b = c - tan * w / 2, c + tan * w / 2
+    G.quad(kind, [a + Z * z0, b + Z * z0, b + Z * z1, a + Z * z1], n, colour, alpha, ns=[n] * 4, uv=[(0, z0), (w, z0), (w, z1), (0, z1)])
+
+
+def _h(a, b):
+    return (math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1.0
+
+
+_UNITS = {}
+
+
+def unit_alpha(i, f, zone):
+    """One room-light alpha for a whole unit (three segments wide, one storey), so a lit apartment
+    lights all its panes alike; some stacks and some floors are livelier than others."""
+    key = (zone, i // 3, f)
+    if key not in _UNITS:
+        p = 0.30 * (0.45 + 1.1 * _h(i // 3, 7 + zone)) * (0.55 + 0.9 * _h(f, 3))
+        _UNITS[key] = room(RNG.random() < min(0.7, max(0.04, p)))
+    return _UNITS[key]
+
+
+def storey_v(f, z0, zb, zt):
+    """The curtain wall's v: 3.2 m to a storey, so the shader's per-storey shading follows ours."""
+    k = 3.2 / PM.FL
+    return ((f - 1) * 3.2 + (zb - z0) * k, min(f * 3.2 - 0.002, (f - 1) * 3.2 + (zt - z0) * k))
 
 
 def hface(kind, i, off0, off1, z, colour, alpha, up=True, shade=1.0):
@@ -221,16 +255,23 @@ def tower():
                     box("Stucco", tuple(ept(t0, 0.15, z0) - [0.05, 0.05, 0]), tuple(ept(t0, 0.15, z0 + 1.1) + [0.05, 0.05, 0]),
                         PM.CONCRETE, 0.1, "xXyY")
                 # the glass wall
-                r = room(RNG.random() < 0.22)
-                vface("Curtain", i, off, z0, zt - (th if zt == z1 else 0), PM.GLASS, r, tilt=0.012)
+                ztop = zt - (th if zt == z1 else 0)
+                vface("Curtain", i, off, z0, ztop, jitter(PM.GLASS, 0.06), unit_alpha(i, f, 0), tilt=0.02,
+                      v=storey_v(f, z0, z0, ztop))
                 names["slab"] += 1
+                for tt in ((TS[i], True),) if i % 3 == 0 else ((TS[i], False),):
+                    vstrip(tt[0], off, z0, ztop, 0.14 if tt[1] else 0.06, "Stucco" if tt[1] else "Bronze",
+                           PM.CONCRETE if tt[1] else PM.LOUVRE, 0.1 if tt[1] else 1.0)
             else:
                 off = 0.35
                 eb = 0.55
                 vface("Stucco", i, 0.15, z0 - 0.2, z0 + eb - 0.2, jitter(PM.CONCRETE, 0.015), 0.10)
                 hface("Stucco", i, 0.15, off, z0 + eb - 0.2, PM.CONCRETE, 0.10)
-                r = room(RNG.random() < 0.20)
-                vface("Curtain", i, off, z0 + eb - 0.2, zt, PM.GLASS, r, tilt=0.012)
+                vface("Curtain", i, off, z0 + eb - 0.2, zt, jitter(PM.GLASS, 0.06), unit_alpha(i, f, 1), tilt=0.02,
+                      v=storey_v(f, z0, z0 + eb - 0.2, zt))
+                for tt in ((TS[i], True),) if i % 3 == 0 else ((TS[i], False),):
+                    vstrip(tt[0], off, z0 + eb - 0.2, zt, 0.14 if tt[1] else 0.06, "Stucco" if tt[1] else "Bronze",
+                           PM.CONCRETE if tt[1] else PM.LOUVRE, 0.1 if tt[1] else 1.0)
                 names["glass"] += 1
                 # cantilevered notch balconies in a checkerboard, three storeys tall and three segments wide
                 g = (f - 1) // 3
@@ -433,7 +474,8 @@ def podium():
                     g1 = a0 + (a1 - a0) * 0.64
                     h1 = b0 + (b1 - b0) * 0.64
                     G.quad("Curtain", [a0 + (a1 - a0) * 0.06 + Z * 0.2, g1 + Z * 0.2, h1 - Z * 0.2, b0 + (b1 - b0) * 0.06 - Z * 0.2],
-                           fn, PM.GLASS, room(RNG.random() < 0.35))
+                           fn, jitter(PM.GLASS, 0.06), room(_h(k, m * 3 + sty) < 0.3),
+                           uv=[(0, sty * 3.2 + 0.1), (1, sty * 3.2 + 0.1), (1, sty * 3.2 + 3.0), (0, sty * 3.2 + 3.0)])
                     G.quad("Bronze", [g1 + Z * 0.2, a1 - (a1 - a0) * 0.04 + Z * 0.2, b1 - (b1 - b0) * 0.04 - Z * 0.2, h1 - Z * 0.2],
                            fn, PM.LOUVRE, 1.0)
                     # white surround: sill, hood and the two cheeks
