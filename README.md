@@ -1435,6 +1435,28 @@ corners (required for a tower this tall, not seen in the photographs). Left out:
 plaza's glass canopy (removed 2020-21), the garage roof mural, the plaza's
 triangular paving.
 
+**The Olympia Theater**, 174 E Flagler Street, downtown Miami (1926, Kiehnel and
+Elliott; the Gusman Center's office tower), `Tools/landmarks/olympia.py`, modelled in
+Blender (`Tools/landmarks/olympia_blender.py`). The tower faces north onto Flagler,
+30.02 m wide (OpenStreetMap way 467892172, a Bing trace), ten storeys of buff-tan
+brick: eight window rows at 3.3 m (nine columns in three groups of three) between a
+belt course and a crown row under a dentilled terra-cotta cornice with a small
+pediment and two masts. Windows have maroon sashes, sills, lintels and 0.30 m
+reveals. The ground floor sits behind today's white Urban Umbrella shed (posts with
+curved arms), with the green-and-cream OLYMPIA marquee (a bulb chase, a warm tube
+round the sign and a lit end panel), the octagonal ticket kiosk (white base and coping,
+wood-framed windows with maroon blinds, slatted transoms, painted pilasters, a coral
+frieze with gold scrolls, a teal dentilled cornice, scrolled cresting and onion
+finials), a roll-down shutter, a grille, the film-festival poster case and the
+shopfronts (closed and dark at night). About 41,000 triangles; the brick is the tiling `T_Brick` set painted by
+`Tools/textures/olympia_maps.py` (material `Brick`). Measured with a camera solve on
+Street View panorama frames of October 2026 (looked at, not copied; no textures
+taken), then matched by rendering from the same camera. Estimates: the tower's depth
+(17.5 m), the side and back walls and roof, how far the marquee and shed project,
+the kiosk's depth, the carving on the cornice and pediment, and the ground floor
+behind the shed. At night about 55% of the rooms are lit, the marquee and sign glow
+with warm spill on the facade, and lamps sit under the shed.
+
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/sefc_blender.py -- --render day night street plaza
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py sefc
     Tools/landmarks/shots.sh sefc-close -7038.4,-1117.7 1,0.4 5 9 -ShipLookUp=60

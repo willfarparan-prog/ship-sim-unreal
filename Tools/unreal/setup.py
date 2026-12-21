@@ -1933,7 +1933,7 @@ LANDMARKS = os.path.join(PROJECT, "Tools", "landmarks")
 LM = "/Game/Landmarks"
 LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground",
             "Marble", "Coral", "Tile", "Bronze", "Block", "Casement", "Leaf", "Enamel",
-            "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
+            "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
 
 
 def lm_material(name):
@@ -2255,7 +2255,8 @@ def lm_ground_material():
 # Surfaces painted for one building (Tools/textures/postoffice.py): texture, metres a
 # tile (along u, v), metallic, normal strength.
 LM_SURFACES = {"Marble": ("PinkMarble", (2.0, 2.0), 0.0, 1.0), "Coral": ("Coral", (1.2, 1.2), 0.0, 1.0),
-               "Tile": ("RoofTile", (1.2, 1.25), 0.0, 1.0), "Bronze": ("Bronze", (1.0, 1.0), 0.35, 0.8)}
+               "Tile": ("RoofTile", (1.2, 1.25), 0.0, 1.0), "Bronze": ("Bronze", (1.0, 1.0), 0.35, 0.8),
+               "Brick": ("Brick", (1.26, 1.242), 0.0, 1.0)}
 
 
 def lm_surface_material(kind):
