@@ -1439,6 +1439,27 @@ triangular paving.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py sefc
     Tools/landmarks/shots.sh sefc-close -7038.4,-1117.7 1,0.4 5 9 -ShipLookUp=60
 
+**Paramount Miami Worldcenter**, 851 NE 1st Avenue, Miami (2019, Elkus Manfredi),
+`Tools/landmarks/paramount.py`, modelled in Blender (`Tools/landmarks/paramount_blender.py`).
+Sources: OpenStreetMap way 992535952 (the podium outline, 44 x 92 m; 210 m, 58 levels),
+Google Maps satellite imagery (the tower's oval plan, about 41 x 66 m), Wikipedia (700 ft),
+Phillip Pessar's Wikimedia Commons photographs (Dec 2021, Dec 2022, March 2019 and
+January 2020, CC BY 2.0) and Google Street View of Aug-Oct 2026, used to measure and to
+check the model from the same cameras. The podium (27.4 m) has glazed retail, a white
+garage wall with a louvre strip and faceted bay windows on its top three storeys; the
+tower is an oval of cobalt curtain wall (south and east) and stacked white balconies with
+glass balustrades (west and north), sparse cantilevered notch balconies, a white fascia
+that sweeps from low on the glass side to high on the balcony side, and a crown with a
+picket-fence rim, a plunge pool and a glass pavilion. Which sides carry balconies, the
+notch balconies, the crown's sweep and rooftop, storey height (3.52 m) and every depth are
+estimates; the tower's plan is read from satellite imagery that leans with height. No
+textures or models are taken from elsewhere. At night the rooms light (Curtain), the
+crown fascia has a white LED line, and the retail has warm lights on the sidewalk.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/paramount_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py paramount
+    Tools/landmarks/shots.sh paramount-day -7452,-2271 -0.9,0.42 11 12.5 -ShipLookUp=100
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time
