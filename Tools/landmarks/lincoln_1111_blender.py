@@ -581,8 +581,8 @@ def roof():
 
 # --- Ground --------------------------------------------------------------------------------------
 def ground():
-    x0, x1, y0, y1 = -9.0, W + 4.0, -12.0, D + 5.0
-    G.quad("Ground", [(x0, y0, 0.02), (x1, y0, 0.02), (x1, y1, 0.02), (x0, y1, 0.02)], Z, (240, 238, 232), 0.45)
+    x0, x1, y0, y1 = -8.5, W + 3.0, -9.0, D + 3.0
+    G.quad("Ground", [(x0, y0, 0.02), (x1, y0, 0.02), (x1, y1, 0.02), (x0, y1, 0.02)], Z, (212, 206, 194), 0.65)
     # the planters along Alton Road: grey concrete pots of red and green foliage
     for i in range(14):
         y = 1.5 + i * 3.4
