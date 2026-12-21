@@ -612,6 +612,8 @@ TArray<AShipProps::FProp> AShipProps::FPlace::Make(int32 TileX, int32 TileZ) con
 				double OX, OZ;
 				Spot(X, Z, -2, 0, OX, OZ);
 				if (!Sand(OX, OZ)) return;
+				// South Beach has its real towers (landmarks "lifeguard_NN"): no stand-ins there.
+				if (ShipLandmarks::NearNamed("lifeguard", OX, OZ, 250)) return;
 				Add(Pick(TEXT("lifeguard"), 0), OX, HeightAt(OX, OZ, Wt), OZ, Sea);
 				uint32 H = Hash(S.poly, K, 30);
 				Spot(X, Z, 3, 7, OX, OZ);

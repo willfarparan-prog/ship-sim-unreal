@@ -1694,6 +1694,29 @@ and the lamp posts light the plaza.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py bass
     Tools/landmarks/shots.sh bass-front -1233.05,-3841.49 0.9367,0.3502 2.0 9.5 -ShipLookUp=7
 
+**South Beach lifeguard towers**, the 17 stands from South Pointe to 24th Street,
+`Tools/landmarks/lifeguard.py`, modelled in Blender (`Tools/landmarks/lifeguard_blender.py`),
+one landmark each (`lifeguard_01` to `lifeguard_17`, `SM_Lifeguard01` to `17`; the module
+writes its own 17 GLBs and landmarks.json entries, `build.py` is not used). Positions:
+OpenStreetMap's `emergency=lifeguard` ways, each moved onto the real stand in ESRI imagery
+(the OSM points are off by up to 37 m; the result is good to about 1.5 m), facing the sea
+along the OSM footprint edge. Designs: the lighthouse at South Pointe, the lilac "100"
+stand south of 1st Street, 5th Street's sailboat, 6th Street's green barrel roof,
+8th Street's green, yellow and orange stripes, 10th Street's round pink, and 13th
+Street's red and white stripes with stars are matched to Wikimedia Commons photographs
+(looked at, not copied). The other ten (1st, 2nd, 4th, 12th, 14th, 15th, 16th, 17th, 21st
+and 24th Street) are guesses from their roof colours seen from above on the common cabin
+form; 4th and 17th Street's colours come from two photos of unknown location. Every
+dimension is an estimate (about 4.3 x 6.5 m with the stair, deck 1.8 m up, cabin walls
+2.25 m). Dark at night, as the real ones are. `ShipProps.cpp` skips its generic
+380 m stand within 250 m of a `lifeguard*` landmark (`ShipLandmarks::NearNamed`), so
+there are none but the real ones from South Pointe to 24th Street; the eight stands
+north of 24th Street (OSM 25.805 to 25.826 N) are not modelled yet.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/lifeguard_blender.py -- --render front_08 three_11 photo_09 row night_three_08
+    Tools/roads/.venv/bin/python -I Tools/landmarks/lifeguard.py
+    Tools/landmarks/shots.sh lg8 -1156.6,-1670.6 0.75,0.55 0.6 12.5 -ShipLookUp=4.5
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time

@@ -4,6 +4,8 @@
 #include "SimJson.h"
 #include "Roads.h"
 
+#include <cstring>
+
 #include "Components/PointLightComponent.h"
 #include "Components/RectLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -131,6 +133,19 @@ bool ShipLandmarks::Covers(double X, double Z, double HX, double HZ)
 {
 	for (const FLot& L : Lots())
 		if (L.Covers(X, Z, HX, HZ)) return true;
+	return false;
+}
+
+bool ShipLandmarks::NearNamed(const char* Prefix, double X, double Z, double Range)
+{
+	const size_t N = std::strlen(Prefix);
+	for (const ss::Json& L : Doc()["landmarks"].items)
+	{
+		const std::string Name = L["name"].Str();
+		if (Name.compare(0, N, Prefix) != 0) continue;
+		const ss::Json& O = L["origin"];
+		if (O.Size() >= 2 && std::hypot(O.At(0).Num() - X, O.At(1).Num() - Z) < Range) return true;
+	}
 	return false;
 }
 

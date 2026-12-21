@@ -31,6 +31,9 @@ namespace ShipLandmarks
 	/** Every landmark's lot (Content/Data/landmarks.json; empty without it). */
 	const std::vector<FLot>& Lots();
 	bool Covers(double X, double Z, double HX = 0, double HZ = 0);
+	/** Whether a landmark whose name starts with Prefix has its origin within Range metres of (X, Z)
+	 *  (the real lifeguard towers keep the generic ones off their stretch of beach). */
+	bool NearNamed(const char* Prefix, double X, double Z, double Range);
 	/** Whether the city's stand-in box at (X, Z) gives way: it stands on a lot, or
 	 *  in a block modelled whole (landmarks.json's "clears"). */
 	bool Replaces(double X, double Z);
