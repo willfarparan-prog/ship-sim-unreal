@@ -183,7 +183,8 @@ def window_bay(W, f, z0, z1, a, b, end_l, end_r, spine=False):
     hp = SF.PIER / 2
     d = SF.REVEAL
     col = jitter(SF.GRANITE)
-    s = stain(z0)
+    wear = 0.55 + 0.9 * RNG.random()             # how dirty this bay is: rain runs, bird lime, the odd stained panel
+    s = min(1.0, stain(z0) * wear + (0.10 if RNG.random() < 0.04 else 0.0))
     if spine:
         W.box("Stone", 0.0, M, 0.0, 0.1, z0, z1, jitter(SF.GRANITE, 0.02), s, faces="F" + ("L" if end_l else "") + ("R" if end_r else ""))
         return
@@ -194,6 +195,14 @@ def window_bay(W, f, z0, z1, a, b, end_l, end_r, spine=False):
     sp = SF.SPANDREL
     W.box("Stone", hp, M - hp, 0.0, d, z0, z0 + sp, jitter(SF.GRANITE), min(1.0, s + 0.1), faces="FU")
     W.box("Stone", hp, M - hp, 0.0, d, z1 - SF.HEAD, z1, jitter(SF.GRANITE), s, faces="FD", inner=0.5)
+    # panel joints: a vertical one down the middle of the spandrel, a horizontal one across each pier
+    jc = (92, 90, 86)
+    jw = 0.012
+    ju = M / 2
+    G.quad("Stone", [W.p(ju - jw, -0.003, z0), W.p(ju + jw, -0.003, z0), W.p(ju + jw, -0.003, z0 + sp), W.p(ju - jw, -0.003, z0 + sp)], W.n, jc, 0.12)
+    zj = (z0 + z1) / 2
+    for u0, u1 in ((0.0, hp), (M - hp, M)):
+        G.quad("Stone", [W.p(u0, -0.003, zj - jw), W.p(u1, -0.003, zj - jw), W.p(u1, -0.003, zj + jw), W.p(u0, -0.003, zj + jw)], W.n, jc, 0.12)
     # glass (which room is behind it)
     r = room(RNG.random() < 0.30)
     zg0, zg1 = z0 + sp, z1 - SF.HEAD
@@ -280,6 +289,9 @@ def roof_gear():
     for x in np.linspace(x0, x1, 6)[1:-1]:      # the steel inside
         box("Bronze", (x - 0.1, y0, z0 + 0.6), (x + 0.1, y1, z0 + 0.9), (96, 96, 98), 1.0, "xXyYzZ")
     box("Bronze", (27.0 - 0.14, 28.0 - 0.14, z0), (27.0 + 0.14, 28.0 + 0.14, SF.MAST_TOP), (150, 40, 40), 1.0, "xXyY")
+    # red aviation obstruction lights: the mast top and the screen's corners
+    for x, y, z in ((27.0, 28.0, SF.MAST_TOP + 0.25), (x0, y0, z1 + 0.3), (x1, y0, z1 + 0.3), (x0, y1, z1 + 0.3), (x1, y1, z1 + 0.3)):
+        box("Neon", (x - 0.22, y - 0.22, z - 0.2), (x + 0.22, y + 0.22, z + 0.2), (255, 30, 20), 1.0, "xXyYZ")
     for x, y, h in ((18.0, 26.0, 2.5), (36.0, 31.0, 2.0), (22.0, 31.0, 1.6)):
         box("Bronze", (x - 0.06, y - 0.06, z0), (x + 0.06, y + 0.06, z0 + h + 1.0), (180, 180, 182), 1.0, "xXyY")
 
@@ -463,6 +475,9 @@ def preview_material(kind, night):
             g.link(cool.outputs[0], mix.inputs[7])
             g.link(mix.outputs[2], b.inputs["Emission Color"])
             g.link(g.math("MULTIPLY", on, 2.2), b.inputs["Emission Strength"])
+    elif kind == "Neon":
+        b.inputs["Emission Strength"].default_value = 6.0 if night else 0.0
+        g.link(colour, b.inputs["Emission Color"])
     elif kind == "Bronze":
         b.inputs["Metallic"].default_value = 0.35
         b.inputs["Roughness"].default_value = 0.4

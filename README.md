@@ -1421,7 +1421,7 @@ with terraces and parapets. Two 6.1 m lobby storeys, then 53 floors of 4.11 m; e
 bay has a granite pier and spandrel round a 2x2 bronze-mullioned window set 0.30 m
 deep; the west face has a two-bay blank granite spine; the lobby has dark granite
 piers, a plinth and band and three glass panes per bay. The garage ("the Cube")
-stands behind it, with its glazed banking hall. About 107,000 triangles. At night
+stands behind it, with its glazed banking hall. About 121,000 triangles. At night
 about 30% of the rooms are lit (the game's Curtain glass rule) with warm light
 along the lobby; no crown lighting was found in any photograph, so there is none.
 Footprint from OpenStreetMap (way 398246359). Measured from Wikipedia and
@@ -1429,8 +1429,11 @@ Wikimedia Commons photographs, ESRI imagery, CBRE floor plans and Google Earth 3
 views of 2025 (looked at, not copied; no textures taken); the crown was checked
 against Earth from the east and south. Estimates: the garage's size, grid and
 window pitch, the granite colour, the lobby glazing, roof equipment and terrace
-parapets. Left out: the plaza's glass canopy (removed 2020-21), the garage roof
-mural, the plaza's triangular paving, granite panel joints.
+parapets. Each bay carries hairline panel joints in its granite, and the dirt varies bay by bay
+(heavier near the pavement); red aviation lights sit on the mast and the screen's
+corners (required for a tower this tall, not seen in the photographs). Left out: the
+plaza's glass canopy (removed 2020-21), the garage roof mural, the plaza's
+triangular paving.
 
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/sefc_blender.py -- --render day night street plaza
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py sefc
