@@ -369,7 +369,7 @@ def garage_face(W, L, H, col):
 def plaza():
     """Pale stone paving: round the tower's foot and across the plaza to the garage."""
     x0, x1, y0, y1 = -SF.M - 9.0, 13 * SF.M + 5.0, -7.0, SF.GARAGE[1] + 0.2
-    G.quad("Ground", [(x0, y0, 0.02), (x1, y0, 0.02), (x1, y1, 0.02), (x0, y1, 0.02)], Z, (170, 165, 156), 0.45)
+    G.quad("Ground", [(x0, y0, 0.02), (x1, y0, 0.02), (x1, y1, 0.02), (x0, y1, 0.02)], Z, (240, 240, 238), 0.45)
 
 
 def model():
