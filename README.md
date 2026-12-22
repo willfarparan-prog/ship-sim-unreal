@@ -1756,6 +1756,30 @@ the real roads and coast:
 - Where OpenStreetMap has them (`Content/Data/street.bin`, from
   `Tools/props/street.py`): the street lights, moved to the kerbside of the
   nearest road with the arm out over it; the wooden power poles along the power
+**Miami Beach City Hall**, 1700 Convention Center Drive (William Lane, 1977),
+`Tools/landmarks/city_hall.py`, modelled in Blender (`Tools/landmarks/city_hall_blender.py`).
+Sources: OpenStreetMap way 296949744 (the plan: a 48.2 m east front, the north-east
+corner a quarter-ellipse drum) and Street View panoramas on Convention Center Drive
+(Aug 2026), solved as cameras: two panoramas agree on the fascia top (15.1 m), the L4
+slab (12.35 m), the L3 and L2 window bands (8.8 to 10.5 and 4.95 to 6.5 m) and the 7.55 m
+pier pitch to about 0.3 m. Wikimedia Commons has no photograph of this building. White
+painted concrete tiers stepping out over a recessed ground floor, bronze-framed ribbon
+windows, the sailboat roundel on its raised wall over the glazed entrance lobby, the big
+square column, the double-height portico with its balconies, the mural on the drum, the
+circular skylight, the lawn berm with its ficus hedge, the herringbone-paver forecourt,
+the round MIAMI BEACH / CITY HALL agave planter, palms and lamp posts. All materials are
+the shared landmark ones (Stucco with the weathering baked in). Estimates: the plan's
+position (the OSM edge may be the wall or the roof edge; the model sits between, up to
+about 2 m off), the west and north faces and everything behind the front (copied from the
+east pattern), the ground floor behind the berm, the portico's depth and balconies, the
+roof, skylight and equipment, the berm, all planting, and the mural's drawing (a stand-in
+figure). At night the offices glow, the lobby and portico are lit, the roundel wall,
+column and mural are flooded, and hedge uplights wash the front.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/city_hall_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py city_hall
+    Tools/landmarks/shots.sh ch-front-day -1761.4,-3333.4 1,0 2.6 8.5 -ShipLookUp=8
+
   lines, each crossarm square to its line, strung pole to pole with three wires
   from the crossarm ends and the top and a cable lower down, sagging between
   (the engine's cylinder, stretched); the bus shelters, open side to the road
