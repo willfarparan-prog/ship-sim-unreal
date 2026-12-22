@@ -41133,6 +41133,7128 @@
     }
    ],
    "props": []
+  },
+  {
+   "name": "cultural_center",
+   "mesh": "/Game/Landmarks/SM_CulturalCenter",
+   "origin": [
+    -8051.06,
+    -1360.2
+   ],
+   "x": [
+    0.9998156897912504,
+    -0.0191986053463912
+   ],
+   "y": [
+    -0.0191986053463912,
+    -0.9998156897912504
+   ],
+   "scale_x": 1.0000024924863218,
+   "lot": [
+    -5.0,
+    -10.5,
+    152.0,
+    91.0
+   ],
+   "footprint": [
+    0.0,
+    0.0,
+    148.7,
+    86.0
+   ],
+   "neon_brightness": 5.0,
+   "lights": [
+    {
+     "kind": "point",
+     "at": [
+      3.48,
+      2.6,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      12.72,
+      2.6,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      21.96,
+      2.6,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      31.2,
+      2.6,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      40.44,
+      2.6,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      49.68,
+      2.6,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      58.92,
+      2.6,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      59.8,
+      12.78,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      59.8,
+      22.02,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      59.8,
+      31.26,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      59.8,
+      40.5,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      59.8,
+      49.74,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      59.8,
+      58.98,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      59.8,
+      68.22,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      59.8,
+      77.46,
+      7.9
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 70,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      66.9,
+      24.0,
+      8.2
+     ],
+     "colour": [
+      255,
+      214,
+      160
+     ],
+     "lumens": 130,
+     "reach": 13.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      66.9,
+      40.5,
+      8.2
+     ],
+     "colour": [
+      255,
+      214,
+      160
+     ],
+     "lumens": 130,
+     "reach": 13.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      66.9,
+      57.0,
+      8.2
+     ],
+     "colour": [
+      255,
+      214,
+      160
+     ],
+     "lumens": 130,
+     "reach": 13.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      78.6,
+      30.0,
+      8.2
+     ],
+     "colour": [
+      255,
+      214,
+      160
+     ],
+     "lumens": 130,
+     "reach": 13.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      78.6,
+      48.8,
+      8.2
+     ],
+     "colour": [
+      255,
+      214,
+      160
+     ],
+     "lumens": 130,
+     "reach": 13.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      78.6,
+      65.0,
+      8.2
+     ],
+     "colour": [
+      255,
+      214,
+      160
+     ],
+     "lumens": 130,
+     "reach": 13.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      91.0,
+      36.5,
+      8.2
+     ],
+     "colour": [
+      255,
+      214,
+      160
+     ],
+     "lumens": 130,
+     "reach": 13.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      91.0,
+      57.5,
+      8.2
+     ],
+     "colour": [
+      255,
+      214,
+      160
+     ],
+     "lumens": 130,
+     "reach": 13.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      105.0,
+      44.0,
+      8.2
+     ],
+     "colour": [
+      255,
+      214,
+      160
+     ],
+     "lumens": 130,
+     "reach": 13.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      104.0,
+      57.5,
+      8.2
+     ],
+     "colour": [
+      255,
+      214,
+      160
+     ],
+     "lumens": 130,
+     "reach": 13.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      71.5,
+      5.0,
+      7.3
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 55,
+     "reach": 6.5
+    },
+    {
+     "kind": "point",
+     "at": [
+      82.024,
+      5.0,
+      7.3
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 55,
+     "reach": 6.5
+    },
+    {
+     "kind": "point",
+     "at": [
+      92.548,
+      5.0,
+      7.076
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 55,
+     "reach": 6.5
+    },
+    {
+     "kind": "point",
+     "at": [
+      103.072,
+      5.0,
+      6.176
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 55,
+     "reach": 6.5
+    },
+    {
+     "kind": "point",
+     "at": [
+      113.596,
+      5.0,
+      5.275
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 55,
+     "reach": 6.5
+    },
+    {
+     "kind": "point",
+     "at": [
+      124.12,
+      5.0,
+      4.375
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 55,
+     "reach": 6.5
+    },
+    {
+     "kind": "point",
+     "at": [
+      134.644,
+      5.0,
+      3.475
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 55,
+     "reach": 6.5
+    },
+    {
+     "kind": "point",
+     "at": [
+      65.4,
+      3.0,
+      4.45
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 45,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      65.4,
+      9.5,
+      6.725
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 45,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      98.5,
+      28.6,
+      7.3
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 60,
+     "reach": 6.5
+    },
+    {
+     "kind": "point",
+     "at": [
+      109.0,
+      28.6,
+      7.3
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 60,
+     "reach": 6.5
+    },
+    {
+     "kind": "point",
+     "at": [
+      113.6,
+      34.0,
+      7.3
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 60,
+     "reach": 6.5
+    },
+    {
+     "kind": "point",
+     "at": [
+      104.1,
+      64.2,
+      7.8
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 80,
+     "reach": 7.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      73.0,
+      72.6,
+      7.2
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 50,
+     "reach": 6.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      81.5,
+      72.6,
+      7.2
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 50,
+     "reach": 6.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      75.0,
+      84.4,
+      7.0
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 50,
+     "reach": 6.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      88.0,
+      84.4,
+      7.0
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 50,
+     "reach": 6.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      101.0,
+      84.4,
+      5.6
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 50,
+     "reach": 6.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      114.0,
+      84.4,
+      3.4
+     ],
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 50,
+     "reach": 6.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      31.0,
+      -6.0,
+      9.1
+     ],
+     "aim": [
+      0.0,
+      0.15,
+      -1.0
+     ],
+     "width": 0.6,
+     "height": 0.3,
+     "colour": [
+      255,
+      226,
+      186
+     ],
+     "lumens": 260,
+     "reach": 14.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      75.4,
+      -6.0,
+      9.1
+     ],
+     "aim": [
+      0.0,
+      0.15,
+      -1.0
+     ],
+     "width": 0.6,
+     "height": 0.3,
+     "colour": [
+      255,
+      226,
+      186
+     ],
+     "lumens": 260,
+     "reach": 14.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      100.6,
+      -6.0,
+      9.1
+     ],
+     "aim": [
+      0.0,
+      0.15,
+      -1.0
+     ],
+     "width": 0.6,
+     "height": 0.3,
+     "colour": [
+      255,
+      226,
+      186
+     ],
+     "lumens": 260,
+     "reach": 14.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      133.0,
+      -6.0,
+      9.1
+     ],
+     "aim": [
+      0.0,
+      0.15,
+      -1.0
+     ],
+     "width": 0.6,
+     "height": 0.3,
+     "colour": [
+      255,
+      226,
+      186
+     ],
+     "lumens": 260,
+     "reach": 14.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      24.0,
+      87.6,
+      9.1
+     ],
+     "aim": [
+      0.0,
+      -0.15,
+      -1.0
+     ],
+     "width": 0.6,
+     "height": 0.3,
+     "colour": [
+      255,
+      226,
+      186
+     ],
+     "lumens": 260,
+     "reach": 14.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      60.0,
+      87.6,
+      9.1
+     ],
+     "aim": [
+      0.0,
+      -0.15,
+      -1.0
+     ],
+     "width": 0.6,
+     "height": 0.3,
+     "colour": [
+      255,
+      226,
+      186
+     ],
+     "lumens": 260,
+     "reach": 14.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      98.6,
+      87.6,
+      9.1
+     ],
+     "aim": [
+      0.0,
+      -0.15,
+      -1.0
+     ],
+     "width": 0.6,
+     "height": 0.3,
+     "colour": [
+      255,
+      226,
+      186
+     ],
+     "lumens": 260,
+     "reach": 14.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      140.0,
+      87.6,
+      9.1
+     ],
+     "aim": [
+      0.0,
+      -0.15,
+      -1.0
+     ],
+     "width": 0.6,
+     "height": 0.3,
+     "colour": [
+      255,
+      226,
+      186
+     ],
+     "lumens": 260,
+     "reach": 14.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      10.0,
+      -3.4,
+      0.4
+     ],
+     "aim": [
+      0.0,
+      0.42,
+      0.9
+     ],
+     "width": 2.4,
+     "height": 0.4,
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 150,
+     "reach": 24.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      31.2,
+      -3.4,
+      0.4
+     ],
+     "aim": [
+      0.0,
+      0.42,
+      0.9
+     ],
+     "width": 2.4,
+     "height": 0.4,
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 150,
+     "reach": 24.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      52.4,
+      -3.4,
+      0.4
+     ],
+     "aim": [
+      0.0,
+      0.42,
+      0.9
+     ],
+     "width": 2.4,
+     "height": 0.4,
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 150,
+     "reach": 24.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      -3.4,
+      14.0,
+      0.4
+     ],
+     "aim": [
+      0.42,
+      0.0,
+      0.9
+     ],
+     "width": 2.4,
+     "height": 0.4,
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 150,
+     "reach": 24.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      -3.4,
+      40.5,
+      0.4
+     ],
+     "aim": [
+      0.42,
+      0.0,
+      0.9
+     ],
+     "width": 2.4,
+     "height": 0.4,
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 150,
+     "reach": 24.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      -3.4,
+      67.0,
+      0.4
+     ],
+     "aim": [
+      0.42,
+      0.0,
+      0.9
+     ],
+     "width": 2.4,
+     "height": 0.4,
+     "colour": [
+      255,
+      206,
+      150
+     ],
+     "lumens": 150,
+     "reach": 24.0
+    }
+   ],
+   "props": [
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      11.735,
+      -7.383,
+      5.848
+     ],
+     "yaw": 165.8,
+     "scale": 2.085
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      11.288,
+      -5.876,
+      7.631
+     ],
+     "yaw": 299.7,
+     "scale": 2.043
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      12.079,
+      -4.696,
+      6.089
+     ],
+     "yaw": 55.4,
+     "scale": 1.654
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      10.651,
+      -5.793,
+      5.606
+     ],
+     "yaw": 297.4,
+     "scale": 1.62
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      11.246,
+      -2.77,
+      7.118
+     ],
+     "yaw": 220.1,
+     "scale": 1.627
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      10.127,
+      -2.988,
+      8.296
+     ],
+     "yaw": 334.7,
+     "scale": 1.72
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      9.337,
+      -1.896,
+      6.418
+     ],
+     "yaw": 138.6,
+     "scale": 1.996
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      9.952,
+      -3.691,
+      6.254
+     ],
+     "yaw": 38.8,
+     "scale": 1.62
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      7.138,
+      -4.54,
+      6.324
+     ],
+     "yaw": 345.0,
+     "scale": 1.928
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      7.399,
+      -5.3,
+      6.063
+     ],
+     "yaw": 85.0,
+     "scale": 1.792
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      7.157,
+      -6.197,
+      5.611
+     ],
+     "yaw": 340.8,
+     "scale": 1.589
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      8.303,
+      -5.458,
+      5.215
+     ],
+     "yaw": 306.9,
+     "scale": 1.62
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      7.704,
+      -8.239,
+      5.673
+     ],
+     "yaw": 92.2,
+     "scale": 1.822
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      8.81,
+      -7.994,
+      7.526
+     ],
+     "yaw": 131.6,
+     "scale": 1.957
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      9.376,
+      -8.975,
+      6.371
+     ],
+     "yaw": 347.4,
+     "scale": 1.655
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      8.945,
+      -7.318,
+      5.552
+     ],
+     "yaw": 204.9,
+     "scale": 1.62
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      9.471,
+      -5.222,
+      6.696
+     ],
+     "yaw": 6.5,
+     "scale": 2.16
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      11.735,
+      -7.383,
+      5.698
+     ],
+     "yaw": 302.8,
+     "scale": 1.835
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      11.288,
+      -5.876,
+      7.481
+     ],
+     "yaw": 436.7,
+     "scale": 1.798
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      12.079,
+      -4.696,
+      5.939
+     ],
+     "yaw": 192.4,
+     "scale": 1.455
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      10.651,
+      -5.793,
+      5.456
+     ],
+     "yaw": 434.4,
+     "scale": 1.426
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      11.246,
+      -2.77,
+      6.968
+     ],
+     "yaw": 357.1,
+     "scale": 1.431
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      10.127,
+      -2.988,
+      8.146
+     ],
+     "yaw": 471.7,
+     "scale": 1.514
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      9.337,
+      -1.896,
+      6.268
+     ],
+     "yaw": 275.6,
+     "scale": 1.757
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      9.952,
+      -3.691,
+      6.104
+     ],
+     "yaw": 175.8,
+     "scale": 1.426
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      7.138,
+      -4.54,
+      6.174
+     ],
+     "yaw": 482.0,
+     "scale": 1.697
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      7.399,
+      -5.3,
+      5.913
+     ],
+     "yaw": 222.0,
+     "scale": 1.577
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      7.157,
+      -6.197,
+      5.461
+     ],
+     "yaw": 477.8,
+     "scale": 1.398
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      8.303,
+      -5.458,
+      5.065
+     ],
+     "yaw": 443.9,
+     "scale": 1.426
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      7.704,
+      -8.239,
+      5.523
+     ],
+     "yaw": 229.2,
+     "scale": 1.604
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      8.81,
+      -7.994,
+      7.376
+     ],
+     "yaw": 268.6,
+     "scale": 1.722
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      9.376,
+      -8.975,
+      6.221
+     ],
+     "yaw": 484.4,
+     "scale": 1.456
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      8.945,
+      -7.318,
+      5.402
+     ],
+     "yaw": 341.9,
+     "scale": 1.426
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      9.471,
+      -5.222,
+      6.546
+     ],
+     "yaw": 143.5,
+     "scale": 1.901
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      15.71,
+      -6.706,
+      7.141
+     ],
+     "yaw": 53.9,
+     "scale": 2.047
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      16.649,
+      -7.199,
+      6.783
+     ],
+     "yaw": 312.1,
+     "scale": 2.114
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      16.886,
+      -8.469,
+      6.172
+     ],
+     "yaw": 328.8,
+     "scale": 2.028
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      17.36,
+      -6.58,
+      5.914
+     ],
+     "yaw": 19.3,
+     "scale": 1.695
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      18.985,
+      -8.815,
+      6.48
+     ],
+     "yaw": 238.8,
+     "scale": 1.917
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      19.331,
+      -8.017,
+      7.604
+     ],
+     "yaw": 268.0,
+     "scale": 1.943
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      20.371,
+      -8.056,
+      6.47
+     ],
+     "yaw": 310.5,
+     "scale": 2.133
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      19.173,
+      -7.257,
+      6.193
+     ],
+     "yaw": 39.4,
+     "scale": 1.695
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      21.076,
+      -4.834,
+      7.782
+     ],
+     "yaw": 157.5,
+     "scale": 2.053
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      20.308,
+      -4.331,
+      8.643
+     ],
+     "yaw": 247.0,
+     "scale": 1.795
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      20.372,
+      -2.873,
+      7.146
+     ],
+     "yaw": 263.5,
+     "scale": 1.76
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      19.615,
+      -4.828,
+      6.542
+     ],
+     "yaw": 11.2,
+     "scale": 1.695
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      18.714,
+      -2.405,
+      5.916
+     ],
+     "yaw": 359.1,
+     "scale": 1.977
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      17.881,
+      -2.943,
+      7.622
+     ],
+     "yaw": 10.7,
+     "scale": 1.972
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      16.882,
+      -2.844,
+      6.487
+     ],
+     "yaw": 282.1,
+     "scale": 1.679
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      18.138,
+      -3.86,
+      5.517
+     ],
+     "yaw": 214.3,
+     "scale": 1.695
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      18.517,
+      -5.869,
+      7.006
+     ],
+     "yaw": 126.7,
+     "scale": 2.26
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      15.71,
+      -6.706,
+      6.991
+     ],
+     "yaw": 190.9,
+     "scale": 1.801
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      16.649,
+      -7.199,
+      6.633
+     ],
+     "yaw": 449.1,
+     "scale": 1.86
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      16.886,
+      -8.469,
+      6.022
+     ],
+     "yaw": 465.8,
+     "scale": 1.784
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      17.36,
+      -6.58,
+      5.764
+     ],
+     "yaw": 156.3,
+     "scale": 1.492
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      18.985,
+      -8.815,
+      6.33
+     ],
+     "yaw": 375.8,
+     "scale": 1.687
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      19.331,
+      -8.017,
+      7.454
+     ],
+     "yaw": 405.0,
+     "scale": 1.71
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      20.371,
+      -8.056,
+      6.32
+     ],
+     "yaw": 447.5,
+     "scale": 1.877
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      19.173,
+      -7.257,
+      6.043
+     ],
+     "yaw": 176.4,
+     "scale": 1.492
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      21.076,
+      -4.834,
+      7.632
+     ],
+     "yaw": 294.5,
+     "scale": 1.807
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      20.308,
+      -4.331,
+      8.493
+     ],
+     "yaw": 384.0,
+     "scale": 1.58
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      20.372,
+      -2.873,
+      6.996
+     ],
+     "yaw": 400.5,
+     "scale": 1.548
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      19.615,
+      -4.828,
+      6.392
+     ],
+     "yaw": 148.2,
+     "scale": 1.492
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      18.714,
+      -2.405,
+      5.766
+     ],
+     "yaw": 496.1,
+     "scale": 1.74
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      17.881,
+      -2.943,
+      7.472
+     ],
+     "yaw": 147.7,
+     "scale": 1.735
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      16.882,
+      -2.844,
+      6.337
+     ],
+     "yaw": 419.1,
+     "scale": 1.478
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      18.138,
+      -3.86,
+      5.367
+     ],
+     "yaw": 351.3,
+     "scale": 1.492
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      18.517,
+      -5.869,
+      6.856
+     ],
+     "yaw": 263.7,
+     "scale": 1.989
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      26.822,
+      -9.105,
+      5.936
+     ],
+     "yaw": 196.2,
+     "scale": 1.841
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      27.906,
+      -8.428,
+      7.74
+     ],
+     "yaw": 56.0,
+     "scale": 2.276
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      28.456,
+      -8.943,
+      7.099
+     ],
+     "yaw": 262.7,
+     "scale": 2.027
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      27.834,
+      -7.683,
+      5.795
+     ],
+     "yaw": 136.3,
+     "scale": 1.77
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      30.559,
+      -6.522,
+      6.912
+     ],
+     "yaw": 83.8,
+     "scale": 1.771
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      30.379,
+      -5.728,
+      7.813
+     ],
+     "yaw": 337.2,
+     "scale": 2.093
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      31.157,
+      -4.795,
+      6.82
+     ],
+     "yaw": 230.4,
+     "scale": 2.04
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      29.564,
+      -5.714,
+      6.485
+     ],
+     "yaw": 303.4,
+     "scale": 1.77
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      28.847,
+      -2.239,
+      7.069
+     ],
+     "yaw": 142.4,
+     "scale": 2.251
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      27.689,
+      -3.186,
+      7.323
+     ],
+     "yaw": 323.2,
+     "scale": 1.947
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      26.495,
+      -2.843,
+      5.956
+     ],
+     "yaw": 225.9,
+     "scale": 2.178
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      27.695,
+      -4.061,
+      5.724
+     ],
+     "yaw": 22.9,
+     "scale": 1.77
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      24.87,
+      -3.628,
+      7.438
+     ],
+     "yaw": 230.7,
+     "scale": 1.777
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      24.872,
+      -5.045,
+      8.413
+     ],
+     "yaw": 64.3,
+     "scale": 2.249
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      24.366,
+      -6.025,
+      7.335
+     ],
+     "yaw": 194.2,
+     "scale": 2.17
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      25.938,
+      -5.258,
+      6.369
+     ],
+     "yaw": 0.2,
+     "scale": 1.77
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      27.898,
+      -6.075,
+      7.316
+     ],
+     "yaw": 116.7,
+     "scale": 2.36
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      26.822,
+      -9.105,
+      5.786
+     ],
+     "yaw": 333.2,
+     "scale": 1.62
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      27.906,
+      -8.428,
+      7.59
+     ],
+     "yaw": 193.0,
+     "scale": 2.003
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      28.456,
+      -8.943,
+      6.949
+     ],
+     "yaw": 399.7,
+     "scale": 1.784
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      27.834,
+      -7.683,
+      5.645
+     ],
+     "yaw": 273.3,
+     "scale": 1.558
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      30.559,
+      -6.522,
+      6.762
+     ],
+     "yaw": 220.8,
+     "scale": 1.558
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      30.379,
+      -5.728,
+      7.663
+     ],
+     "yaw": 474.2,
+     "scale": 1.842
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      31.157,
+      -4.795,
+      6.67
+     ],
+     "yaw": 367.4,
+     "scale": 1.795
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      29.564,
+      -5.714,
+      6.335
+     ],
+     "yaw": 440.4,
+     "scale": 1.558
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      28.847,
+      -2.239,
+      6.919
+     ],
+     "yaw": 279.4,
+     "scale": 1.981
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      27.689,
+      -3.186,
+      7.173
+     ],
+     "yaw": 460.2,
+     "scale": 1.713
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      26.495,
+      -2.843,
+      5.806
+     ],
+     "yaw": 362.9,
+     "scale": 1.917
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      27.695,
+      -4.061,
+      5.574
+     ],
+     "yaw": 159.9,
+     "scale": 1.558
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      24.87,
+      -3.628,
+      7.288
+     ],
+     "yaw": 367.7,
+     "scale": 1.564
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      24.872,
+      -5.045,
+      8.263
+     ],
+     "yaw": 201.3,
+     "scale": 1.98
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      24.366,
+      -6.025,
+      7.185
+     ],
+     "yaw": 331.2,
+     "scale": 1.91
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      25.938,
+      -5.258,
+      6.219
+     ],
+     "yaw": 137.2,
+     "scale": 1.558
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      27.898,
+      -6.075,
+      7.166
+     ],
+     "yaw": 253.7,
+     "scale": 2.077
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      35.34,
+      -8.21,
+      6.567
+     ],
+     "yaw": 63.4,
+     "scale": 2.025
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      36.549,
+      -7.783,
+      7.222
+     ],
+     "yaw": 215.0,
+     "scale": 1.84
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      37.062,
+      -8.34,
+      5.937
+     ],
+     "yaw": 106.6,
+     "scale": 2.046
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      36.77,
+      -7.1,
+      5.784
+     ],
+     "yaw": 37.1,
+     "scale": 1.62
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      39.689,
+      -7.53,
+      7.539
+     ],
+     "yaw": 252.4,
+     "scale": 1.656
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      39.204,
+      -6.203,
+      7.841
+     ],
+     "yaw": 217.6,
+     "scale": 2.089
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      40.02,
+      -5.695,
+      7.384
+     ],
+     "yaw": 14.9,
+     "scale": 2.088
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      38.601,
+      -6.065,
+      6.3
+     ],
+     "yaw": 30.1,
+     "scale": 1.62
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      39.422,
+      -4.42,
+      6.63
+     ],
+     "yaw": 325.3,
+     "scale": 2.093
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      38.554,
+      -3.694,
+      7.927
+     ],
+     "yaw": 258.2,
+     "scale": 1.835
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      38.011,
+      -2.642,
+      7.167
+     ],
+     "yaw": 33.5,
+     "scale": 1.677
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      37.947,
+      -4.616,
+      5.982
+     ],
+     "yaw": 145.7,
+     "scale": 1.62
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      35.191,
+      -3.632,
+      5.816
+     ],
+     "yaw": 254.2,
+     "scale": 2.087
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      35.187,
+      -4.783,
+      6.519
+     ],
+     "yaw": 356.3,
+     "scale": 1.687
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      34.758,
+      -5.107,
+      6.283
+     ],
+     "yaw": 329.3,
+     "scale": 2.031
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      35.852,
+      -4.975,
+      5.501
+     ],
+     "yaw": 208.4,
+     "scale": 1.62
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      36.877,
+      -5.404,
+      6.696
+     ],
+     "yaw": 94.9,
+     "scale": 2.16
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      35.34,
+      -8.21,
+      6.417
+     ],
+     "yaw": 200.4,
+     "scale": 1.782
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      36.549,
+      -7.783,
+      7.072
+     ],
+     "yaw": 352.0,
+     "scale": 1.619
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      37.062,
+      -8.34,
+      5.787
+     ],
+     "yaw": 243.6,
+     "scale": 1.8
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      36.77,
+      -7.1,
+      5.634
+     ],
+     "yaw": 174.1,
+     "scale": 1.426
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      39.689,
+      -7.53,
+      7.389
+     ],
+     "yaw": 389.4,
+     "scale": 1.457
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      39.204,
+      -6.203,
+      7.691
+     ],
+     "yaw": 354.6,
+     "scale": 1.839
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      40.02,
+      -5.695,
+      7.234
+     ],
+     "yaw": 151.9,
+     "scale": 1.837
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      38.601,
+      -6.065,
+      6.15
+     ],
+     "yaw": 167.1,
+     "scale": 1.426
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      39.422,
+      -4.42,
+      6.48
+     ],
+     "yaw": 462.3,
+     "scale": 1.842
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      38.554,
+      -3.694,
+      7.777
+     ],
+     "yaw": 395.2,
+     "scale": 1.615
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      38.011,
+      -2.642,
+      7.017
+     ],
+     "yaw": 170.5,
+     "scale": 1.476
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      37.947,
+      -4.616,
+      5.832
+     ],
+     "yaw": 282.7,
+     "scale": 1.426
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      35.191,
+      -3.632,
+      5.666
+     ],
+     "yaw": 391.2,
+     "scale": 1.837
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      35.187,
+      -4.783,
+      6.369
+     ],
+     "yaw": 493.3,
+     "scale": 1.485
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      34.758,
+      -5.107,
+      6.133
+     ],
+     "yaw": 466.3,
+     "scale": 1.787
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      35.852,
+      -4.975,
+      5.351
+     ],
+     "yaw": 345.4,
+     "scale": 1.426
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      36.877,
+      -5.404,
+      6.546
+     ],
+     "yaw": 231.9,
+     "scale": 1.901
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      48.242,
+      -3.161,
+      6.05
+     ],
+     "yaw": 117.4,
+     "scale": 1.68
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      47.178,
+      -3.633,
+      6.332
+     ],
+     "yaw": 38.8,
+     "scale": 1.992
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      46.855,
+      -2.692,
+      6.184
+     ],
+     "yaw": 93.0,
+     "scale": 1.779
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      46.914,
+      -4.342,
+      5.448
+     ],
+     "yaw": 242.5,
+     "scale": 1.695
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      43.783,
+      -4.832,
+      6.699
+     ],
+     "yaw": 194.6,
+     "scale": 1.77
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      44.063,
+      -5.783,
+      6.742
+     ],
+     "yaw": 15.7,
+     "scale": 1.727
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      43.467,
+      -6.619,
+      6.45
+     ],
+     "yaw": 128.4,
+     "scale": 1.751
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      44.975,
+      -5.654,
+      5.484
+     ],
+     "yaw": 122.4,
+     "scale": 1.695
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      45.843,
+      -8.583,
+      5.843
+     ],
+     "yaw": 223.1,
+     "scale": 1.804
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      46.457,
+      -8.089,
+      6.671
+     ],
+     "yaw": 69.3,
+     "scale": 2.113
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      47.538,
+      -9.165,
+      5.956
+     ],
+     "yaw": 311.4,
+     "scale": 1.977
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      46.471,
+      -7.371,
+      5.511
+     ],
+     "yaw": 175.6,
+     "scale": 1.695
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      48.358,
+      -7.347,
+      7.306
+     ],
+     "yaw": 159.0,
+     "scale": 2.006
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      48.609,
+      -6.499,
+      7.772
+     ],
+     "yaw": 297.2,
+     "scale": 1.776
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      48.794,
+      -5.562,
+      6.395
+     ],
+     "yaw": 339.8,
+     "scale": 1.78
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      47.679,
+      -6.033,
+      5.938
+     ],
+     "yaw": 215.0,
+     "scale": 1.695
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      46.336,
+      -5.558,
+      7.006
+     ],
+     "yaw": 189.9,
+     "scale": 2.26
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      48.242,
+      -3.161,
+      5.9
+     ],
+     "yaw": 254.4,
+     "scale": 1.478
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      47.178,
+      -3.633,
+      6.182
+     ],
+     "yaw": 175.8,
+     "scale": 1.753
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      46.855,
+      -2.692,
+      6.034
+     ],
+     "yaw": 230.0,
+     "scale": 1.565
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      46.914,
+      -4.342,
+      5.298
+     ],
+     "yaw": 379.5,
+     "scale": 1.492
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      43.783,
+      -4.832,
+      6.549
+     ],
+     "yaw": 331.6,
+     "scale": 1.558
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      44.063,
+      -5.783,
+      6.592
+     ],
+     "yaw": 152.7,
+     "scale": 1.52
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      43.467,
+      -6.619,
+      6.3
+     ],
+     "yaw": 265.4,
+     "scale": 1.541
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      44.975,
+      -5.654,
+      5.334
+     ],
+     "yaw": 259.4,
+     "scale": 1.492
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      45.843,
+      -8.583,
+      5.693
+     ],
+     "yaw": 360.1,
+     "scale": 1.588
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      46.457,
+      -8.089,
+      6.521
+     ],
+     "yaw": 206.3,
+     "scale": 1.86
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      47.538,
+      -9.165,
+      5.806
+     ],
+     "yaw": 448.4,
+     "scale": 1.74
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      46.471,
+      -7.371,
+      5.361
+     ],
+     "yaw": 312.6,
+     "scale": 1.492
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      48.358,
+      -7.347,
+      7.156
+     ],
+     "yaw": 296.0,
+     "scale": 1.766
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      48.609,
+      -6.499,
+      7.622
+     ],
+     "yaw": 434.2,
+     "scale": 1.563
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      48.794,
+      -5.562,
+      6.245
+     ],
+     "yaw": 476.8,
+     "scale": 1.566
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      47.679,
+      -6.033,
+      5.788
+     ],
+     "yaw": 352.0,
+     "scale": 1.492
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      46.336,
+      -5.558,
+      6.856
+     ],
+     "yaw": 326.9,
+     "scale": 1.989
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      57.765,
+      -6.444,
+      6.13
+     ],
+     "yaw": 76.0,
+     "scale": 2.211
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      57.197,
+      -5.314,
+      7.631
+     ],
+     "yaw": 90.7,
+     "scale": 2.168
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      57.355,
+      -4.462,
+      7.002
+     ],
+     "yaw": 315.5,
+     "scale": 2.151
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      56.363,
+      -5.346,
+      5.835
+     ],
+     "yaw": 312.4,
+     "scale": 1.77
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      53.833,
+      -1.715,
+      7.118
+     ],
+     "yaw": 180.0,
+     "scale": 2.079
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      53.466,
+      -2.931,
+      7.524
+     ],
+     "yaw": 138.4,
+     "scale": 2.232
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      52.36,
+      -2.889,
+      7.553
+     ],
+     "yaw": 108.3,
+     "scale": 1.819
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      54.019,
+      -3.928,
+      6.517
+     ],
+     "yaw": 17.9,
+     "scale": 1.77
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      52.517,
+      -6.613,
+      7.062
+     ],
+     "yaw": 186.7,
+     "scale": 2.102
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      53.521,
+      -6.989,
+      8.67
+     ],
+     "yaw": 219.8,
+     "scale": 2.174
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      53.605,
+      -7.939,
+      7.151
+     ],
+     "yaw": 250.5,
+     "scale": 2.156
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      54.059,
+      -6.551,
+      6.492
+     ],
+     "yaw": 305.6,
+     "scale": 1.77
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      55.347,
+      -9.649,
+      6.384
+     ],
+     "yaw": 249.1,
+     "scale": 1.849
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      56.029,
+      -8.237,
+      8.333
+     ],
+     "yaw": 254.9,
+     "scale": 2.113
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      57.206,
+      -8.345,
+      7.579
+     ],
+     "yaw": 20.4,
+     "scale": 2.247
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      55.669,
+      -7.485,
+      6.178
+     ],
+     "yaw": 81.2,
+     "scale": 1.77
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      54.84,
+      -5.612,
+      7.316
+     ],
+     "yaw": 17.7,
+     "scale": 2.36
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      57.765,
+      -6.444,
+      5.98
+     ],
+     "yaw": 213.0,
+     "scale": 1.946
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      57.197,
+      -5.314,
+      7.481
+     ],
+     "yaw": 227.7,
+     "scale": 1.908
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      57.355,
+      -4.462,
+      6.852
+     ],
+     "yaw": 452.5,
+     "scale": 1.893
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      56.363,
+      -5.346,
+      5.685
+     ],
+     "yaw": 449.4,
+     "scale": 1.558
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      53.833,
+      -1.715,
+      6.968
+     ],
+     "yaw": 317.0,
+     "scale": 1.829
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      53.466,
+      -2.931,
+      7.374
+     ],
+     "yaw": 275.4,
+     "scale": 1.964
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      52.36,
+      -2.889,
+      7.403
+     ],
+     "yaw": 245.3,
+     "scale": 1.601
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      54.019,
+      -3.928,
+      6.367
+     ],
+     "yaw": 154.9,
+     "scale": 1.558
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      52.517,
+      -6.613,
+      6.912
+     ],
+     "yaw": 323.7,
+     "scale": 1.85
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      53.521,
+      -6.989,
+      8.52
+     ],
+     "yaw": 356.8,
+     "scale": 1.913
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      53.605,
+      -7.939,
+      7.001
+     ],
+     "yaw": 387.5,
+     "scale": 1.898
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      54.059,
+      -6.551,
+      6.342
+     ],
+     "yaw": 442.6,
+     "scale": 1.558
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      55.347,
+      -9.649,
+      6.234
+     ],
+     "yaw": 386.1,
+     "scale": 1.627
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      56.029,
+      -8.237,
+      8.183
+     ],
+     "yaw": 391.9,
+     "scale": 1.859
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      57.206,
+      -8.345,
+      7.429
+     ],
+     "yaw": 157.4,
+     "scale": 1.977
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      55.669,
+      -7.485,
+      6.028
+     ],
+     "yaw": 218.2,
+     "scale": 1.558
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      54.84,
+      -5.612,
+      7.166
+     ],
+     "yaw": 154.7,
+     "scale": 2.077
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      5.719,
+      90.712,
+      5.888
+     ],
+     "yaw": 190.0,
+     "scale": 1.663
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      4.942,
+      90.512,
+      6.212
+     ],
+     "yaw": 26.8,
+     "scale": 1.569
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      4.38,
+      90.69,
+      5.541
+     ],
+     "yaw": 38.4,
+     "scale": 1.4
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      4.746,
+      89.625,
+      5.01
+     ],
+     "yaw": 120.8,
+     "scale": 1.29
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      2.844,
+      88.905,
+      5.037
+     ],
+     "yaw": 23.3,
+     "scale": 1.369
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      3.058,
+      88.132,
+      5.883
+     ],
+     "yaw": 61.8,
+     "scale": 1.48
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      2.503,
+      87.326,
+      4.587
+     ],
+     "yaw": 66.8,
+     "scale": 1.376
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      3.649,
+      88.204,
+      4.399
+     ],
+     "yaw": 338.4,
+     "scale": 1.29
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      3.104,
+      86.55,
+      4.827
+     ],
+     "yaw": 281.0,
+     "scale": 1.6
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      3.816,
+      86.308,
+      5.009
+     ],
+     "yaw": 47.5,
+     "scale": 1.265
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      4.475,
+      85.868,
+      4.485
+     ],
+     "yaw": 323.1,
+     "scale": 1.639
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      4.111,
+      87.046,
+      4.147
+     ],
+     "yaw": 89.0,
+     "scale": 1.29
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      6.495,
+      86.832,
+      5.603
+     ],
+     "yaw": 20.4,
+     "scale": 1.675
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      6.08,
+      87.95,
+      6.134
+     ],
+     "yaw": 352.8,
+     "scale": 1.642
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      6.798,
+      88.478,
+      5.272
+     ],
+     "yaw": 328.6,
+     "scale": 1.32
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      5.597,
+      88.065,
+      4.64
+     ],
+     "yaw": 236.6,
+     "scale": 1.29
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      4.872,
+      88.2,
+      5.332
+     ],
+     "yaw": 265.4,
+     "scale": 1.72
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      5.719,
+      90.712,
+      5.738
+     ],
+     "yaw": 327.0,
+     "scale": 1.464
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      4.942,
+      90.512,
+      6.062
+     ],
+     "yaw": 163.8,
+     "scale": 1.381
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      4.38,
+      90.69,
+      5.391
+     ],
+     "yaw": 175.4,
+     "scale": 1.232
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      4.746,
+      89.625,
+      4.86
+     ],
+     "yaw": 257.8,
+     "scale": 1.135
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      2.844,
+      88.905,
+      4.887
+     ],
+     "yaw": 160.3,
+     "scale": 1.205
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      3.058,
+      88.132,
+      5.733
+     ],
+     "yaw": 198.8,
+     "scale": 1.303
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      2.503,
+      87.326,
+      4.437
+     ],
+     "yaw": 203.8,
+     "scale": 1.211
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      3.649,
+      88.204,
+      4.249
+     ],
+     "yaw": 475.4,
+     "scale": 1.135
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      3.104,
+      86.55,
+      4.677
+     ],
+     "yaw": 418.0,
+     "scale": 1.408
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      3.816,
+      86.308,
+      4.859
+     ],
+     "yaw": 184.5,
+     "scale": 1.113
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      4.475,
+      85.868,
+      4.335
+     ],
+     "yaw": 460.1,
+     "scale": 1.442
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      4.111,
+      87.046,
+      3.997
+     ],
+     "yaw": 226.0,
+     "scale": 1.135
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      6.495,
+      86.832,
+      5.453
+     ],
+     "yaw": 157.4,
+     "scale": 1.474
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      6.08,
+      87.95,
+      5.984
+     ],
+     "yaw": 489.8,
+     "scale": 1.445
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      6.798,
+      88.478,
+      5.122
+     ],
+     "yaw": 465.6,
+     "scale": 1.161
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      5.597,
+      88.065,
+      4.49
+     ],
+     "yaw": 373.6,
+     "scale": 1.135
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      4.872,
+      88.2,
+      5.182
+     ],
+     "yaw": 402.4,
+     "scale": 1.514
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      10.881,
+      89.388,
+      5.327
+     ],
+     "yaw": 323.5,
+     "scale": 1.578
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      11.442,
+      88.273,
+      6.547
+     ],
+     "yaw": 247.5,
+     "scale": 1.593
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      11.263,
+      87.491,
+      5.719
+     ],
+     "yaw": 120.2,
+     "scale": 1.485
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      12.068,
+      88.287,
+      4.778
+     ],
+     "yaw": 194.4,
+     "scale": 1.365
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      11.94,
+      85.714,
+      6.108
+     ],
+     "yaw": 103.1,
+     "scale": 1.671
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      12.877,
+      86.17,
+      6.546
+     ],
+     "yaw": 280.7,
+     "scale": 1.438
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      13.682,
+      85.653,
+      5.949
+     ],
+     "yaw": 346.4,
+     "scale": 1.768
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      12.909,
+      86.85,
+      5.241
+     ],
+     "yaw": 159.8,
+     "scale": 1.365
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      15.371,
+      88.565,
+      6.041
+     ],
+     "yaw": 11.9,
+     "scale": 1.44
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      14.816,
+      89.103,
+      6.402
+     ],
+     "yaw": 113.4,
+     "scale": 1.33
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      15.04,
+      90.228,
+      6.233
+     ],
+     "yaw": 331.5,
+     "scale": 1.378
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      14.129,
+      88.796,
+      5.164
+     ],
+     "yaw": 282.6,
+     "scale": 1.365
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      13.66,
+      90.357,
+      4.695
+     ],
+     "yaw": 176.8,
+     "scale": 1.676
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      13.025,
+      90.395,
+      5.36
+     ],
+     "yaw": 331.9,
+     "scale": 1.473
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      12.324,
+      90.512,
+      4.716
+     ],
+     "yaw": 19.4,
+     "scale": 1.569
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      13.019,
+      89.593,
+      4.626
+     ],
+     "yaw": 322.7,
+     "scale": 1.365
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      12.896,
+      88.23,
+      5.642
+     ],
+     "yaw": 192.6,
+     "scale": 1.82
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      10.881,
+      89.388,
+      5.177
+     ],
+     "yaw": 460.5,
+     "scale": 1.388
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      11.442,
+      88.273,
+      6.397
+     ],
+     "yaw": 384.5,
+     "scale": 1.402
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      11.263,
+      87.491,
+      5.569
+     ],
+     "yaw": 257.2,
+     "scale": 1.306
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      12.068,
+      88.287,
+      4.628
+     ],
+     "yaw": 331.4,
+     "scale": 1.201
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      11.94,
+      85.714,
+      5.958
+     ],
+     "yaw": 240.1,
+     "scale": 1.471
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      12.877,
+      86.17,
+      6.396
+     ],
+     "yaw": 417.7,
+     "scale": 1.265
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      13.682,
+      85.653,
+      5.799
+     ],
+     "yaw": 483.4,
+     "scale": 1.556
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      12.909,
+      86.85,
+      5.091
+     ],
+     "yaw": 296.8,
+     "scale": 1.201
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      15.371,
+      88.565,
+      5.891
+     ],
+     "yaw": 148.9,
+     "scale": 1.267
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      14.816,
+      89.103,
+      6.252
+     ],
+     "yaw": 250.4,
+     "scale": 1.17
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      15.04,
+      90.228,
+      6.083
+     ],
+     "yaw": 468.5,
+     "scale": 1.212
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      14.129,
+      88.796,
+      5.014
+     ],
+     "yaw": 419.6,
+     "scale": 1.201
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      13.66,
+      90.357,
+      4.545
+     ],
+     "yaw": 313.8,
+     "scale": 1.475
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      13.025,
+      90.395,
+      5.21
+     ],
+     "yaw": 468.9,
+     "scale": 1.297
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      12.324,
+      90.512,
+      4.566
+     ],
+     "yaw": 156.4,
+     "scale": 1.381
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      13.019,
+      89.593,
+      4.476
+     ],
+     "yaw": 459.7,
+     "scale": 1.201
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      12.896,
+      88.23,
+      5.492
+     ],
+     "yaw": 329.6,
+     "scale": 1.602
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      22.931,
+      85.873,
+      5.068
+     ],
+     "yaw": 55.8,
+     "scale": 1.496
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      23.116,
+      86.894,
+      5.705
+     ],
+     "yaw": 105.0,
+     "scale": 1.555
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      23.704,
+      87.619,
+      5.563
+     ],
+     "yaw": 101.8,
+     "scale": 1.458
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      22.574,
+      87.425,
+      4.779
+     ],
+     "yaw": 63.2,
+     "scale": 1.44
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      23.068,
+      90.345,
+      6.041
+     ],
+     "yaw": 52.9,
+     "scale": 1.55
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      22.353,
+      90.473,
+      7.06
+     ],
+     "yaw": 319.1,
+     "scale": 1.392
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      21.745,
+      91.162,
+      5.961
+     ],
+     "yaw": 69.4,
+     "scale": 1.663
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      22.021,
+      89.781,
+      5.43
+     ],
+     "yaw": 298.4,
+     "scale": 1.44
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      19.272,
+      89.575,
+      5.307
+     ],
+     "yaw": 141.0,
+     "scale": 1.598
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      19.493,
+      88.486,
+      6.116
+     ],
+     "yaw": 10.0,
+     "scale": 1.393
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      19.434,
+      87.954,
+      5.736
+     ],
+     "yaw": 302.6,
+     "scale": 1.438
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      20.355,
+      88.462,
+      4.768
+     ],
+     "yaw": 210.5,
+     "scale": 1.44
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      20.063,
+      86.461,
+      5.743
+     ],
+     "yaw": 153.2,
+     "scale": 1.523
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      20.585,
+      86.235,
+      6.931
+     ],
+     "yaw": 338.1,
+     "scale": 1.545
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      21.24,
+      86.034,
+      6.469
+     ],
+     "yaw": 38.1,
+     "scale": 1.506
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      20.977,
+      87.151,
+      5.425
+     ],
+     "yaw": 295.2,
+     "scale": 1.44
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      21.434,
+      87.932,
+      5.952
+     ],
+     "yaw": 203.5,
+     "scale": 1.92
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      22.931,
+      85.873,
+      4.918
+     ],
+     "yaw": 192.8,
+     "scale": 1.317
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      23.116,
+      86.894,
+      5.555
+     ],
+     "yaw": 242.0,
+     "scale": 1.368
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      23.704,
+      87.619,
+      5.413
+     ],
+     "yaw": 238.8,
+     "scale": 1.283
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      22.574,
+      87.425,
+      4.629
+     ],
+     "yaw": 200.2,
+     "scale": 1.267
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      23.068,
+      90.345,
+      5.891
+     ],
+     "yaw": 189.9,
+     "scale": 1.364
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      22.353,
+      90.473,
+      6.91
+     ],
+     "yaw": 456.1,
+     "scale": 1.225
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      21.745,
+      91.162,
+      5.811
+     ],
+     "yaw": 206.4,
+     "scale": 1.463
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      22.021,
+      89.781,
+      5.28
+     ],
+     "yaw": 435.4,
+     "scale": 1.267
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      19.272,
+      89.575,
+      5.157
+     ],
+     "yaw": 278.0,
+     "scale": 1.406
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      19.493,
+      88.486,
+      5.966
+     ],
+     "yaw": 147.0,
+     "scale": 1.226
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      19.434,
+      87.954,
+      5.586
+     ],
+     "yaw": 439.6,
+     "scale": 1.266
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      20.355,
+      88.462,
+      4.618
+     ],
+     "yaw": 347.5,
+     "scale": 1.267
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      20.063,
+      86.461,
+      5.593
+     ],
+     "yaw": 290.2,
+     "scale": 1.34
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      20.585,
+      86.235,
+      6.781
+     ],
+     "yaw": 475.1,
+     "scale": 1.359
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      21.24,
+      86.034,
+      6.319
+     ],
+     "yaw": 175.1,
+     "scale": 1.325
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      20.977,
+      87.151,
+      5.275
+     ],
+     "yaw": 432.2,
+     "scale": 1.267
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      21.434,
+      87.932,
+      5.802
+     ],
+     "yaw": 340.5,
+     "scale": 1.69
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      28.909,
+      89.445,
+      5.701
+     ],
+     "yaw": 144.0,
+     "scale": 1.354
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      29.152,
+      88.655,
+      6.315
+     ],
+     "yaw": 340.6,
+     "scale": 1.514
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      28.483,
+      87.762,
+      5.031
+     ],
+     "yaw": 91.8,
+     "scale": 1.503
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      29.735,
+      88.503,
+      4.81
+     ],
+     "yaw": 175.5,
+     "scale": 1.29
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      29.788,
+      86.222,
+      5.533
+     ],
+     "yaw": 195.2,
+     "scale": 1.311
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      30.331,
+      86.285,
+      6.091
+     ],
+     "yaw": 134.7,
+     "scale": 1.532
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      30.914,
+      86.238,
+      4.735
+     ],
+     "yaw": 57.0,
+     "scale": 1.436
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      30.504,
+      87.165,
+      4.528
+     ],
+     "yaw": 37.0,
+     "scale": 1.29
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      32.747,
+      87.708,
+      5.158
+     ],
+     "yaw": 240.7,
+     "scale": 1.407
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      32.613,
+      88.36,
+      5.617
+     ],
+     "yaw": 154.3,
+     "scale": 1.357
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      32.809,
+      89.337,
+      5.744
+     ],
+     "yaw": 44.0,
+     "scale": 1.49
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      31.901,
+      88.32,
+      4.73
+     ],
+     "yaw": 205.7,
+     "scale": 1.29
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      30.923,
+      91.025,
+      5.127
+     ],
+     "yaw": 189.7,
+     "scale": 1.479
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      30.345,
+      90.041,
+      4.928
+     ],
+     "yaw": 324.4,
+     "scale": 1.488
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      29.318,
+      90.451,
+      4.414
+     ],
+     "yaw": 308.1,
+     "scale": 1.626
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      30.377,
+      89.485,
+      4.139
+     ],
+     "yaw": 55.1,
+     "scale": 1.29
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      30.297,
+      88.213,
+      5.332
+     ],
+     "yaw": 144.1,
+     "scale": 1.72
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      28.909,
+      89.445,
+      5.551
+     ],
+     "yaw": 281.0,
+     "scale": 1.191
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      29.152,
+      88.655,
+      6.165
+     ],
+     "yaw": 477.6,
+     "scale": 1.332
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      28.483,
+      87.762,
+      4.881
+     ],
+     "yaw": 228.8,
+     "scale": 1.323
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      29.735,
+      88.503,
+      4.66
+     ],
+     "yaw": 312.5,
+     "scale": 1.135
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      29.788,
+      86.222,
+      5.383
+     ],
+     "yaw": 332.2,
+     "scale": 1.154
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      30.331,
+      86.285,
+      5.941
+     ],
+     "yaw": 271.7,
+     "scale": 1.349
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      30.914,
+      86.238,
+      4.585
+     ],
+     "yaw": 194.0,
+     "scale": 1.264
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      30.504,
+      87.165,
+      4.378
+     ],
+     "yaw": 174.0,
+     "scale": 1.135
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      32.747,
+      87.708,
+      5.008
+     ],
+     "yaw": 377.7,
+     "scale": 1.238
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      32.613,
+      88.36,
+      5.467
+     ],
+     "yaw": 291.3,
+     "scale": 1.194
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      32.809,
+      89.337,
+      5.594
+     ],
+     "yaw": 181.0,
+     "scale": 1.311
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      31.901,
+      88.32,
+      4.58
+     ],
+     "yaw": 342.7,
+     "scale": 1.135
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      30.923,
+      91.025,
+      4.977
+     ],
+     "yaw": 326.7,
+     "scale": 1.301
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      30.345,
+      90.041,
+      4.778
+     ],
+     "yaw": 461.4,
+     "scale": 1.309
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      29.318,
+      90.451,
+      4.264
+     ],
+     "yaw": 445.1,
+     "scale": 1.431
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      30.377,
+      89.485,
+      3.989
+     ],
+     "yaw": 192.1,
+     "scale": 1.135
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      30.297,
+      88.213,
+      5.182
+     ],
+     "yaw": 281.1,
+     "scale": 1.514
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      37.474,
+      89.125,
+      5.77
+     ],
+     "yaw": 350.1,
+     "scale": 1.469
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      37.934,
+      88.057,
+      6.399
+     ],
+     "yaw": 297.0,
+     "scale": 1.681
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      37.85,
+      87.385,
+      4.99
+     ],
+     "yaw": 38.1,
+     "scale": 1.734
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      38.649,
+      88.177,
+      4.677
+     ],
+     "yaw": 249.3,
+     "scale": 1.365
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      38.447,
+      85.997,
+      5.486
+     ],
+     "yaw": 347.9,
+     "scale": 1.545
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      39.318,
+      86.207,
+      5.428
+     ],
+     "yaw": 33.5,
+     "scale": 1.487
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      39.647,
+      86.094,
+      5.232
+     ],
+     "yaw": 306.1,
+     "scale": 1.697
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      39.396,
+      87.107,
+      4.568
+     ],
+     "yaw": 80.7,
+     "scale": 1.365
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      41.432,
+      87.244,
+      5.574
+     ],
+     "yaw": 333.5,
+     "scale": 1.56
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      41.35,
+      88.208,
+      5.732
+     ],
+     "yaw": 279.1,
+     "scale": 1.328
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      41.304,
+      88.88,
+      4.865
+     ],
+     "yaw": 187.0,
+     "scale": 1.546
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      40.563,
+      88.262,
+      4.496
+     ],
+     "yaw": 154.7,
+     "scale": 1.365
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      40.18,
+      90.434,
+      5.276
+     ],
+     "yaw": 180.1,
+     "scale": 1.429
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      39.344,
+      90.246,
+      5.199
+     ],
+     "yaw": 194.3,
+     "scale": 1.421
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      38.551,
+      90.636,
+      4.836
+     ],
+     "yaw": 192.0,
+     "scale": 1.691
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      39.517,
+      89.413,
+      4.447
+     ],
+     "yaw": 45.4,
+     "scale": 1.365
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      39.598,
+      88.066,
+      5.642
+     ],
+     "yaw": 41.0,
+     "scale": 1.82
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      37.474,
+      89.125,
+      5.62
+     ],
+     "yaw": 487.1,
+     "scale": 1.293
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      37.934,
+      88.057,
+      6.249
+     ],
+     "yaw": 434.0,
+     "scale": 1.479
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      37.85,
+      87.385,
+      4.84
+     ],
+     "yaw": 175.1,
+     "scale": 1.526
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      38.649,
+      88.177,
+      4.527
+     ],
+     "yaw": 386.3,
+     "scale": 1.201
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      38.447,
+      85.997,
+      5.336
+     ],
+     "yaw": 484.9,
+     "scale": 1.36
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      39.318,
+      86.207,
+      5.278
+     ],
+     "yaw": 170.5,
+     "scale": 1.308
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      39.647,
+      86.094,
+      5.082
+     ],
+     "yaw": 443.1,
+     "scale": 1.493
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      39.396,
+      87.107,
+      4.418
+     ],
+     "yaw": 217.7,
+     "scale": 1.201
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      41.432,
+      87.244,
+      5.424
+     ],
+     "yaw": 470.5,
+     "scale": 1.373
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      41.35,
+      88.208,
+      5.582
+     ],
+     "yaw": 416.1,
+     "scale": 1.169
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      41.304,
+      88.88,
+      4.715
+     ],
+     "yaw": 324.0,
+     "scale": 1.36
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      40.563,
+      88.262,
+      4.346
+     ],
+     "yaw": 291.7,
+     "scale": 1.201
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      40.18,
+      90.434,
+      5.126
+     ],
+     "yaw": 317.1,
+     "scale": 1.258
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      39.344,
+      90.246,
+      5.049
+     ],
+     "yaw": 331.3,
+     "scale": 1.251
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      38.551,
+      90.636,
+      4.686
+     ],
+     "yaw": 329.0,
+     "scale": 1.488
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      39.517,
+      89.413,
+      4.297
+     ],
+     "yaw": 182.4,
+     "scale": 1.201
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      39.598,
+      88.066,
+      5.492
+     ],
+     "yaw": 178.0,
+     "scale": 1.602
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      48.011,
+      91.236,
+      5.737
+     ],
+     "yaw": 145.4,
+     "scale": 1.864
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      47.269,
+      90.71,
+      6.312
+     ],
+     "yaw": 221.7,
+     "scale": 1.568
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      46.224,
+      91.347,
+      5.284
+     ],
+     "yaw": 301.4,
+     "scale": 1.618
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      47.129,
+      90.011,
+      5.024
+     ],
+     "yaw": 355.0,
+     "scale": 1.44
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      44.396,
+      88.739,
+      5.526
+     ],
+     "yaw": 72.3,
+     "scale": 1.853
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      44.852,
+      88.008,
+      6.413
+     ],
+     "yaw": 42.3,
+     "scale": 1.758
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      44.557,
+      86.872,
+      6.412
+     ],
+     "yaw": 231.8,
+     "scale": 1.651
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      45.568,
+      88.173,
+      5.469
+     ],
+     "yaw": 293.0,
+     "scale": 1.44
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      46.426,
+      85.383,
+      6.196
+     ],
+     "yaw": 81.0,
+     "scale": 1.742
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      47.243,
+      85.64,
+      6.29
+     ],
+     "yaw": 214.4,
+     "scale": 1.863
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      48.085,
+      85.807,
+      6.083
+     ],
+     "yaw": 152.0,
+     "scale": 1.769
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      47.197,
+      86.662,
+      5.49
+     ],
+     "yaw": 167.2,
+     "scale": 1.44
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      49.125,
+      87.832,
+      6.445
+     ],
+     "yaw": 240.6,
+     "scale": 1.742
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      48.769,
+      88.486,
+      6.361
+     ],
+     "yaw": 279.5,
+     "scale": 1.585
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      48.82,
+      89.389,
+      5.997
+     ],
+     "yaw": 198.9,
+     "scale": 1.588
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      47.955,
+      88.474,
+      5.301
+     ],
+     "yaw": 116.8,
+     "scale": 1.44
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      46.82,
+      88.302,
+      5.952
+     ],
+     "yaw": 218.3,
+     "scale": 1.92
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      48.011,
+      91.236,
+      5.587
+     ],
+     "yaw": 282.4,
+     "scale": 1.641
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      47.269,
+      90.71,
+      6.162
+     ],
+     "yaw": 358.7,
+     "scale": 1.38
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      46.224,
+      91.347,
+      5.134
+     ],
+     "yaw": 438.4,
+     "scale": 1.424
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      47.129,
+      90.011,
+      4.874
+     ],
+     "yaw": 492.0,
+     "scale": 1.267
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      44.396,
+      88.739,
+      5.376
+     ],
+     "yaw": 209.3,
+     "scale": 1.631
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      44.852,
+      88.008,
+      6.263
+     ],
+     "yaw": 179.3,
+     "scale": 1.547
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      44.557,
+      86.872,
+      6.262
+     ],
+     "yaw": 368.8,
+     "scale": 1.453
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      45.568,
+      88.173,
+      5.319
+     ],
+     "yaw": 430.0,
+     "scale": 1.267
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      46.426,
+      85.383,
+      6.046
+     ],
+     "yaw": 218.0,
+     "scale": 1.533
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      47.243,
+      85.64,
+      6.14
+     ],
+     "yaw": 351.4,
+     "scale": 1.64
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      48.085,
+      85.807,
+      5.933
+     ],
+     "yaw": 289.0,
+     "scale": 1.556
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      47.197,
+      86.662,
+      5.34
+     ],
+     "yaw": 304.2,
+     "scale": 1.267
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      49.125,
+      87.832,
+      6.295
+     ],
+     "yaw": 377.6,
+     "scale": 1.533
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      48.769,
+      88.486,
+      6.211
+     ],
+     "yaw": 416.5,
+     "scale": 1.395
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      48.82,
+      89.389,
+      5.847
+     ],
+     "yaw": 335.9,
+     "scale": 1.398
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      47.955,
+      88.474,
+      5.151
+     ],
+     "yaw": 253.8,
+     "scale": 1.267
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      46.82,
+      88.302,
+      5.802
+     ],
+     "yaw": 355.3,
+     "scale": 1.69
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      127.352,
+      86.976,
+      3.942
+     ],
+     "yaw": 4.0,
+     "scale": 1.039
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      127.391,
+      87.629,
+      4.766
+     ],
+     "yaw": 323.5,
+     "scale": 1.328
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      127.994,
+      88.141,
+      4.153
+     ],
+     "yaw": 187.4,
+     "scale": 1.201
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      126.989,
+      87.885,
+      3.453
+     ],
+     "yaw": 33.4,
+     "scale": 1.05
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      127.206,
+      89.569,
+      4.466
+     ],
+     "yaw": 61.8,
+     "scale": 1.058
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      126.865,
+      89.861,
+      4.873
+     ],
+     "yaw": 197.2,
+     "scale": 1.276
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      126.577,
+      90.713,
+      4.632
+     ],
+     "yaw": 342.7,
+     "scale": 1.299
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      126.526,
+      89.368,
+      3.956
+     ],
+     "yaw": 247.3,
+     "scale": 1.05
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      124.365,
+      89.514,
+      4.106
+     ],
+     "yaw": 133.8,
+     "scale": 1.04
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      124.575,
+      88.661,
+      5.304
+     ],
+     "yaw": 241.6,
+     "scale": 1.068
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      124.079,
+      88.231,
+      4.649
+     ],
+     "yaw": 357.9,
+     "scale": 1.128
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      124.997,
+      88.586,
+      4.023
+     ],
+     "yaw": 90.9,
+     "scale": 1.05
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      125.181,
+      86.565,
+      4.049
+     ],
+     "yaw": 315.1,
+     "scale": 1.118
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      125.796,
+      87.108,
+      4.775
+     ],
+     "yaw": 66.5,
+     "scale": 1.342
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      126.408,
+      86.547,
+      4.355
+     ],
+     "yaw": 302.9,
+     "scale": 1.258
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      125.876,
+      87.568,
+      3.927
+     ],
+     "yaw": 236.0,
+     "scale": 1.05
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      126.335,
+      87.955,
+      4.34
+     ],
+     "yaw": 182.6,
+     "scale": 1.4
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      127.352,
+      86.976,
+      3.792
+     ],
+     "yaw": 141.0,
+     "scale": 0.915
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      127.391,
+      87.629,
+      4.616
+     ],
+     "yaw": 460.5,
+     "scale": 1.169
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      127.994,
+      88.141,
+      4.003
+     ],
+     "yaw": 324.4,
+     "scale": 1.056
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      126.989,
+      87.885,
+      3.303
+     ],
+     "yaw": 170.4,
+     "scale": 0.924
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      127.206,
+      89.569,
+      4.316
+     ],
+     "yaw": 198.8,
+     "scale": 0.931
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      126.865,
+      89.861,
+      4.723
+     ],
+     "yaw": 334.2,
+     "scale": 1.122
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      126.577,
+      90.713,
+      4.482
+     ],
+     "yaw": 479.7,
+     "scale": 1.143
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      126.526,
+      89.368,
+      3.806
+     ],
+     "yaw": 384.3,
+     "scale": 0.924
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      124.365,
+      89.514,
+      3.956
+     ],
+     "yaw": 270.8,
+     "scale": 0.915
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      124.575,
+      88.661,
+      5.154
+     ],
+     "yaw": 378.6,
+     "scale": 0.94
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      124.079,
+      88.231,
+      4.499
+     ],
+     "yaw": 494.9,
+     "scale": 0.993
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      124.997,
+      88.586,
+      3.873
+     ],
+     "yaw": 227.9,
+     "scale": 0.924
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      125.181,
+      86.565,
+      3.899
+     ],
+     "yaw": 452.1,
+     "scale": 0.984
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      125.796,
+      87.108,
+      4.625
+     ],
+     "yaw": 203.5,
+     "scale": 1.181
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      126.408,
+      86.547,
+      4.205
+     ],
+     "yaw": 439.9,
+     "scale": 1.107
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      125.876,
+      87.568,
+      3.777
+     ],
+     "yaw": 373.0,
+     "scale": 0.924
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      126.335,
+      87.955,
+      4.19
+     ],
+     "yaw": 319.6,
+     "scale": 1.232
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      133.051,
+      86.646,
+      4.754
+     ],
+     "yaw": 60.9,
+     "scale": 1.206
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      132.886,
+      87.706,
+      5.241
+     ],
+     "yaw": 237.7,
+     "scale": 1.436
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      133.263,
+      88.088,
+      4.692
+     ],
+     "yaw": 89.0,
+     "scale": 1.36
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      132.487,
+      87.938,
+      4.119
+     ],
+     "yaw": 161.1,
+     "scale": 1.11
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      132.278,
+      89.869,
+      4.375
+     ],
+     "yaw": 172.1,
+     "scale": 1.22
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      131.815,
+      89.919,
+      4.604
+     ],
+     "yaw": 192.7,
+     "scale": 1.31
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      131.269,
+      90.416,
+      4.61
+     ],
+     "yaw": 108.8,
+     "scale": 1.347
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      131.671,
+      89.349,
+      3.806
+     ],
+     "yaw": 140.3,
+     "scale": 1.11
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      130.671,
+      89.967,
+      4.198
+     ],
+     "yaw": 175.2,
+     "scale": 1.158
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      130.509,
+      89.259,
+      4.889
+     ],
+     "yaw": 147.9,
+     "scale": 1.109
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      129.842,
+      89.085,
+      4.671
+     ],
+     "yaw": 93.7,
+     "scale": 1.33
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      130.867,
+      88.956,
+      4.056
+     ],
+     "yaw": 221.8,
+     "scale": 1.11
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      130.623,
+      85.979,
+      4.352
+     ],
+     "yaw": 155.4,
+     "scale": 1.387
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      131.276,
+      86.452,
+      5.171
+     ],
+     "yaw": 237.4,
+     "scale": 1.154
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      131.667,
+      86.146,
+      4.538
+     ],
+     "yaw": 115.7,
+     "scale": 1.198
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      131.357,
+      87.088,
+      4.072
+     ],
+     "yaw": 136.8,
+     "scale": 1.11
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      131.582,
+      88.79,
+      4.588
+     ],
+     "yaw": 207.8,
+     "scale": 1.48
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      133.051,
+      86.646,
+      4.604
+     ],
+     "yaw": 197.9,
+     "scale": 1.062
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      132.886,
+      87.706,
+      5.091
+     ],
+     "yaw": 374.7,
+     "scale": 1.264
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      133.263,
+      88.088,
+      4.542
+     ],
+     "yaw": 226.0,
+     "scale": 1.197
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      132.487,
+      87.938,
+      3.969
+     ],
+     "yaw": 298.1,
+     "scale": 0.977
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      132.278,
+      89.869,
+      4.225
+     ],
+     "yaw": 309.1,
+     "scale": 1.073
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      131.815,
+      89.919,
+      4.454
+     ],
+     "yaw": 329.7,
+     "scale": 1.153
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      131.269,
+      90.416,
+      4.46
+     ],
+     "yaw": 245.8,
+     "scale": 1.185
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      131.671,
+      89.349,
+      3.656
+     ],
+     "yaw": 277.3,
+     "scale": 0.977
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      130.671,
+      89.967,
+      4.048
+     ],
+     "yaw": 312.2,
+     "scale": 1.019
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      130.509,
+      89.259,
+      4.739
+     ],
+     "yaw": 284.9,
+     "scale": 0.976
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      129.842,
+      89.085,
+      4.521
+     ],
+     "yaw": 230.7,
+     "scale": 1.17
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      130.867,
+      88.956,
+      3.906
+     ],
+     "yaw": 358.8,
+     "scale": 0.977
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      130.623,
+      85.979,
+      4.202
+     ],
+     "yaw": 292.4,
+     "scale": 1.221
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      131.276,
+      86.452,
+      5.021
+     ],
+     "yaw": 374.4,
+     "scale": 1.015
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      131.667,
+      86.146,
+      4.388
+     ],
+     "yaw": 252.7,
+     "scale": 1.054
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      131.357,
+      87.088,
+      3.922
+     ],
+     "yaw": 273.8,
+     "scale": 0.977
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      131.582,
+      88.79,
+      4.438
+     ],
+     "yaw": 344.8,
+     "scale": 1.302
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      138.92,
+      87.023,
+      4.254
+     ],
+     "yaw": 215.2,
+     "scale": 1.342
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      138.635,
+      87.91,
+      5.035
+     ],
+     "yaw": 100.1,
+     "scale": 1.302
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      138.897,
+      88.253,
+      4.45
+     ],
+     "yaw": 321.3,
+     "scale": 1.417
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      138.135,
+      88.029,
+      4.217
+     ],
+     "yaw": 87.4,
+     "scale": 1.17
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      137.869,
+      90.687,
+      4.104
+     ],
+     "yaw": 122.4,
+     "scale": 1.284
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      137.091,
+      90.286,
+      4.807
+     ],
+     "yaw": 303.4,
+     "scale": 1.246
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      136.621,
+      90.382,
+      4.144
+     ],
+     "yaw": 166.7,
+     "scale": 1.193
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      137.169,
+      89.673,
+      4.105
+     ],
+     "yaw": 178.7,
+     "scale": 1.17
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      135.519,
+      89.914,
+      4.507
+     ],
+     "yaw": 47.9,
+     "scale": 1.274
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      135.749,
+      88.934,
+      4.733
+     ],
+     "yaw": 290.1,
+     "scale": 1.458
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      135.374,
+      88.408,
+      4.202
+     ],
+     "yaw": 200.5,
+     "scale": 1.494
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      136.334,
+      88.767,
+      3.957
+     ],
+     "yaw": 251.7,
+     "scale": 1.17
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      135.525,
+      86.691,
+      4.31
+     ],
+     "yaw": 267.7,
+     "scale": 1.255
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      136.413,
+      86.622,
+      4.568
+     ],
+     "yaw": 1.5,
+     "scale": 1.376
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      136.853,
+      85.998,
+      4.106
+     ],
+     "yaw": 12.9,
+     "scale": 1.327
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      136.613,
+      87.157,
+      3.803
+     ],
+     "yaw": 57.0,
+     "scale": 1.17
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      137.49,
+      88.037,
+      4.836
+     ],
+     "yaw": 41.5,
+     "scale": 1.56
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      138.92,
+      87.023,
+      4.104
+     ],
+     "yaw": 352.2,
+     "scale": 1.181
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      138.635,
+      87.91,
+      4.885
+     ],
+     "yaw": 237.1,
+     "scale": 1.146
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      138.897,
+      88.253,
+      4.3
+     ],
+     "yaw": 458.3,
+     "scale": 1.247
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      138.135,
+      88.029,
+      4.067
+     ],
+     "yaw": 224.4,
+     "scale": 1.03
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      137.869,
+      90.687,
+      3.954
+     ],
+     "yaw": 259.4,
+     "scale": 1.13
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      137.091,
+      90.286,
+      4.657
+     ],
+     "yaw": 440.4,
+     "scale": 1.097
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      136.621,
+      90.382,
+      3.994
+     ],
+     "yaw": 303.7,
+     "scale": 1.05
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      137.169,
+      89.673,
+      3.955
+     ],
+     "yaw": 315.7,
+     "scale": 1.03
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      135.519,
+      89.914,
+      4.357
+     ],
+     "yaw": 184.9,
+     "scale": 1.121
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      135.749,
+      88.934,
+      4.583
+     ],
+     "yaw": 427.1,
+     "scale": 1.283
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      135.374,
+      88.408,
+      4.052
+     ],
+     "yaw": 337.5,
+     "scale": 1.314
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      136.334,
+      88.767,
+      3.807
+     ],
+     "yaw": 388.7,
+     "scale": 1.03
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      135.525,
+      86.691,
+      4.16
+     ],
+     "yaw": 404.7,
+     "scale": 1.104
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      136.413,
+      86.622,
+      4.418
+     ],
+     "yaw": 138.5,
+     "scale": 1.211
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      136.853,
+      85.998,
+      3.956
+     ],
+     "yaw": 149.9,
+     "scale": 1.168
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      136.613,
+      87.157,
+      3.653
+     ],
+     "yaw": 194.0,
+     "scale": 1.03
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      137.49,
+      88.037,
+      4.686
+     ],
+     "yaw": 178.5,
+     "scale": 1.373
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.353,
+      28.291,
+      3.644
+     ],
+     "yaw": 154.4,
+     "scale": 1.133
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.23,
+      29.014,
+      4.22
+     ],
+     "yaw": 301.6,
+     "scale": 0.974
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.508,
+      29.06,
+      3.492
+     ],
+     "yaw": 110.0,
+     "scale": 1.231
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.487,
+      29.325,
+      3.389
+     ],
+     "yaw": 336.2,
+     "scale": 0.99
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.391,
+      30.15,
+      3.578
+     ],
+     "yaw": 251.2,
+     "scale": 1.094
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.934,
+      30.618,
+      4.577
+     ],
+     "yaw": 293.8,
+     "scale": 1.188
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.906,
+      31.087,
+      3.557
+     ],
+     "yaw": 173.4,
+     "scale": 1.138
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.279,
+      30.408,
+      3.281
+     ],
+     "yaw": 80.8,
+     "scale": 0.99
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.558,
+      31.943,
+      3.49
+     ],
+     "yaw": 202.2,
+     "scale": 1.168
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.739,
+      31.174,
+      4.168
+     ],
+     "yaw": 146.0,
+     "scale": 1.17
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.24,
+      30.989,
+      3.637
+     ],
+     "yaw": 160.4,
+     "scale": 1.171
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.483,
+      30.801,
+      3.261
+     ],
+     "yaw": 354.7,
+     "scale": 0.99
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.452,
+      29.447,
+      3.422
+     ],
+     "yaw": 185.1,
+     "scale": 1.192
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.107,
+      29.056,
+      4.717
+     ],
+     "yaw": 130.5,
+     "scale": 1.047
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.039,
+      28.51,
+      3.954
+     ],
+     "yaw": 270.0,
+     "scale": 1.1
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.736,
+      29.414,
+      3.319
+     ],
+     "yaw": 271.7,
+     "scale": 0.99
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.287,
+      30.451,
+      4.092
+     ],
+     "yaw": 261.4,
+     "scale": 1.32
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.353,
+      28.291,
+      3.494
+     ],
+     "yaw": 291.4,
+     "scale": 0.997
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.23,
+      29.014,
+      4.07
+     ],
+     "yaw": 438.6,
+     "scale": 0.857
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.508,
+      29.06,
+      3.342
+     ],
+     "yaw": 247.0,
+     "scale": 1.083
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.487,
+      29.325,
+      3.239
+     ],
+     "yaw": 473.2,
+     "scale": 0.871
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.391,
+      30.15,
+      3.428
+     ],
+     "yaw": 388.2,
+     "scale": 0.963
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.934,
+      30.618,
+      4.427
+     ],
+     "yaw": 430.8,
+     "scale": 1.045
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.906,
+      31.087,
+      3.407
+     ],
+     "yaw": 310.4,
+     "scale": 1.001
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.279,
+      30.408,
+      3.131
+     ],
+     "yaw": 217.8,
+     "scale": 0.871
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.558,
+      31.943,
+      3.34
+     ],
+     "yaw": 339.2,
+     "scale": 1.028
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.739,
+      31.174,
+      4.018
+     ],
+     "yaw": 283.0,
+     "scale": 1.03
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.24,
+      30.989,
+      3.487
+     ],
+     "yaw": 297.4,
+     "scale": 1.03
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.483,
+      30.801,
+      3.111
+     ],
+     "yaw": 491.7,
+     "scale": 0.871
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.452,
+      29.447,
+      3.272
+     ],
+     "yaw": 322.1,
+     "scale": 1.049
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.107,
+      29.056,
+      4.567
+     ],
+     "yaw": 267.5,
+     "scale": 0.921
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.039,
+      28.51,
+      3.804
+     ],
+     "yaw": 407.0,
+     "scale": 0.968
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.736,
+      29.414,
+      3.169
+     ],
+     "yaw": 408.7,
+     "scale": 0.871
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.287,
+      30.451,
+      3.942
+     ],
+     "yaw": 398.4,
+     "scale": 1.162
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.864,
+      55.729,
+      3.642
+     ],
+     "yaw": 334.7,
+     "scale": 1.21
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.547,
+      56.598,
+      4.925
+     ],
+     "yaw": 201.1,
+     "scale": 1.17
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.846,
+      56.346,
+      3.521
+     ],
+     "yaw": 68.4,
+     "scale": 1.062
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.657,
+      57.072,
+      3.508
+     ],
+     "yaw": 230.4,
+     "scale": 1.05
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.475,
+      56.874,
+      4.252
+     ],
+     "yaw": 285.5,
+     "scale": 1.083
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.644,
+      57.703,
+      5.194
+     ],
+     "yaw": 168.3,
+     "scale": 1.018
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.203,
+      58.258,
+      4.505
+     ],
+     "yaw": 310.6,
+     "scale": 1.072
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.034,
+      57.788,
+      3.779
+     ],
+     "yaw": 17.8,
+     "scale": 1.05
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.628,
+      60.017,
+      4.139
+     ],
+     "yaw": 235.7,
+     "scale": 1.249
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.185,
+      59.761,
+      4.877
+     ],
+     "yaw": 237.5,
+     "scale": 1.029
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.679,
+      59.746,
+      3.626
+     ],
+     "yaw": 53.7,
+     "scale": 1.219
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.154,
+      59.126,
+      3.553
+     ],
+     "yaw": 204.0,
+     "scale": 1.05
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.609,
+      58.331,
+      4.66
+     ],
+     "yaw": 323.9,
+     "scale": 1.211
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.355,
+      57.663,
+      5.33
+     ],
+     "yaw": 336.8,
+     "scale": 1.052
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.463,
+      56.775,
+      4.19
+     ],
+     "yaw": 193.1,
+     "scale": 1.115
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.73,
+      57.809,
+      4.069
+     ],
+     "yaw": 51.4,
+     "scale": 1.05
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.674,
+      58.06,
+      4.34
+     ],
+     "yaw": 251.6,
+     "scale": 1.4
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.864,
+      55.729,
+      3.492
+     ],
+     "yaw": 471.7,
+     "scale": 1.065
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.547,
+      56.598,
+      4.775
+     ],
+     "yaw": 338.1,
+     "scale": 1.03
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.846,
+      56.346,
+      3.371
+     ],
+     "yaw": 205.4,
+     "scale": 0.935
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.657,
+      57.072,
+      3.358
+     ],
+     "yaw": 367.4,
+     "scale": 0.924
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.475,
+      56.874,
+      4.102
+     ],
+     "yaw": 422.5,
+     "scale": 0.953
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.644,
+      57.703,
+      5.044
+     ],
+     "yaw": 305.3,
+     "scale": 0.896
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.203,
+      58.258,
+      4.355
+     ],
+     "yaw": 447.6,
+     "scale": 0.943
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.034,
+      57.788,
+      3.629
+     ],
+     "yaw": 154.8,
+     "scale": 0.924
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.628,
+      60.017,
+      3.989
+     ],
+     "yaw": 372.7,
+     "scale": 1.099
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.185,
+      59.761,
+      4.727
+     ],
+     "yaw": 374.5,
+     "scale": 0.906
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.679,
+      59.746,
+      3.476
+     ],
+     "yaw": 190.7,
+     "scale": 1.072
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.154,
+      59.126,
+      3.403
+     ],
+     "yaw": 341.0,
+     "scale": 0.924
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.609,
+      58.331,
+      4.51
+     ],
+     "yaw": 460.9,
+     "scale": 1.066
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.355,
+      57.663,
+      5.18
+     ],
+     "yaw": 473.8,
+     "scale": 0.925
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.463,
+      56.775,
+      4.04
+     ],
+     "yaw": 330.1,
+     "scale": 0.981
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.73,
+      57.809,
+      3.919
+     ],
+     "yaw": 188.4,
+     "scale": 0.924
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.674,
+      58.06,
+      4.19
+     ],
+     "yaw": 388.6,
+     "scale": 1.232
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.188,
+      68.782,
+      4.552
+     ],
+     "yaw": 235.9,
+     "scale": 1.341
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.255,
+      69.443,
+      5.263
+     ],
+     "yaw": 200.3,
+     "scale": 1.13
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -0.795,
+      70.046,
+      4.539
+     ],
+     "yaw": 79.1,
+     "scale": 1.436
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.872,
+      69.633,
+      4.044
+     ],
+     "yaw": 142.3,
+     "scale": 1.11
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.9,
+      71.527,
+      4.476
+     ],
+     "yaw": 206.1,
+     "scale": 1.185
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.523,
+      71.574,
+      5.246
+     ],
+     "yaw": 56.3,
+     "scale": 1.094
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.897,
+      71.945,
+      4.247
+     ],
+     "yaw": 250.2,
+     "scale": 1.34
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.706,
+      71.024,
+      4.046
+     ],
+     "yaw": 15.3,
+     "scale": 1.11
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.541,
+      71.31,
+      4.207
+     ],
+     "yaw": 160.8,
+     "scale": 1.41
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.541,
+      70.484,
+      5.222
+     ],
+     "yaw": 286.9,
+     "scale": 1.225
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.775,
+      70.082,
+      5.057
+     ],
+     "yaw": 318.9,
+     "scale": 1.352
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.004,
+      70.308,
+      4.214
+     ],
+     "yaw": 311.2,
+     "scale": 1.11
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.148,
+      68.41,
+      4.372
+     ],
+     "yaw": 265.5,
+     "scale": 1.21
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.589,
+      68.335,
+      5.577
+     ],
+     "yaw": 44.0,
+     "scale": 1.101
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.282,
+      67.929,
+      4.473
+     ],
+     "yaw": 320.0,
+     "scale": 1.318
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.366,
+      68.936,
+      4.049
+     ],
+     "yaw": 262.3,
+     "scale": 1.11
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.32,
+      70.09,
+      4.588
+     ],
+     "yaw": 227.7,
+     "scale": 1.48
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.188,
+      68.782,
+      4.402
+     ],
+     "yaw": 372.9,
+     "scale": 1.18
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.255,
+      69.443,
+      5.113
+     ],
+     "yaw": 337.3,
+     "scale": 0.995
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -0.795,
+      70.046,
+      4.389
+     ],
+     "yaw": 216.1,
+     "scale": 1.264
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -1.872,
+      69.633,
+      3.894
+     ],
+     "yaw": 279.3,
+     "scale": 0.977
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -1.9,
+      71.527,
+      4.326
+     ],
+     "yaw": 343.1,
+     "scale": 1.043
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.523,
+      71.574,
+      5.096
+     ],
+     "yaw": 193.3,
+     "scale": 0.962
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -2.897,
+      71.945,
+      4.097
+     ],
+     "yaw": 387.2,
+     "scale": 1.179
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -2.706,
+      71.024,
+      3.896
+     ],
+     "yaw": 152.3,
+     "scale": 0.977
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.541,
+      71.31,
+      4.057
+     ],
+     "yaw": 297.8,
+     "scale": 1.241
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.541,
+      70.484,
+      5.072
+     ],
+     "yaw": 423.9,
+     "scale": 1.078
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -4.775,
+      70.082,
+      4.907
+     ],
+     "yaw": 455.9,
+     "scale": 1.19
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.004,
+      70.308,
+      4.064
+     ],
+     "yaw": 448.2,
+     "scale": 0.977
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -4.148,
+      68.41,
+      4.222
+     ],
+     "yaw": 402.5,
+     "scale": 1.064
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.589,
+      68.335,
+      5.427
+     ],
+     "yaw": 181.0,
+     "scale": 0.968
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.282,
+      67.929,
+      4.323
+     ],
+     "yaw": 457.0,
+     "scale": 1.16
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_a.SM_Searsia_a",
+     "at": [
+      -3.366,
+      68.936,
+      3.899
+     ],
+     "yaw": 399.3,
+     "scale": 0.977
+    },
+    {
+     "mesh": "/Game/Plants/Searsia/SM_Searsia_b.SM_Searsia_b",
+     "at": [
+      -3.32,
+      70.09,
+      4.438
+     ],
+     "yaw": 364.7,
+     "scale": 1.302
+    }
+   ]
   }
  ]
 }

@@ -1743,6 +1743,31 @@ lights each side door; the tower and the sides stay dim.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py trinity_cathedral
     Tools/landmarks/shots.sh trinity-day -6942,-3140.6 -0.99997,0.0079 1.9 16 -ShipLookUp=12
 
+**Miami-Dade Cultural Center**, 101 West Flagler Street, Miami (Philip Johnson with John
+Burgee, 1983-84), `Tools/landmarks/cultural_center.py`, modelled in Blender
+(`Tools/landmarks/cultural_center_blender.py`), as it is in August 2026. Sources, looked at
+and measured from, no textures taken: OpenStreetMap (ways 294683752, 311357449, 436041128,
+463464161, 463464166, 648249520, 463464157), Google's 2026 aerial, eight Street View frames
+solved as cameras, and public panoramas on the plaza. The whole block: the Main Library with
+its arcades, balconies, frieze windows and tiled hip roof; HistoryMiami's north and south
+buildings; the stepped, arcaded ramp on Flagler Street over its pool court; the ramp and
+stairs on NW 1st Street; the grand stair, both skybridges, the loggia, pavilion, garden gates,
+lampposts and cafe tables on the plaza; and the sidewalks with their royal palms and trees.
+The roofs are modelled barrel tile. The plaza's buff and red quarry tile is a new material,
+`Quarry` (`Tools/textures/cultural_maps.py` paints it, 28 six-inch tiles a repeat, the pattern
+counted off photographs). The street trees are modelled trunks with the game's own Searsia
+boughs (Poly Haven). Estimates: every depth and projection, the plaza's level (0.3 m), roof
+slopes, the overall height (3%), NW 1st Street's ramp (0.5 m, from one frame), the pool court,
+the garden court, the library's rear doors, the skybridges' far ends (each lands on a plain
+pier, since the buildings they reach are not in the game), the sculpture, the small banners'
+artwork, planting, and all the night lighting (no night photograph was used). At night the
+lampposts and arcade lanterns glow, with a low wash on the library's street fronts.
+
+    Tools/roads/.venv/bin/python -I Tools/textures/cultural_maps.py
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/cultural_center_blender.py -- --render day night street plaza
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py cultural_center
+    Tools/landmarks/shots.sh cultural-plaza -7991.8,-1398.3 0.9369,-0.3495 1.78 14 -ShipLookUp=9
+
 **South Beach and Mid-Beach lifeguard towers**, 25 stands from South Pointe to about 57th Street,
 `Tools/landmarks/lifeguard.py`, modelled in Blender (`Tools/landmarks/lifeguard_blender.py`),
 one landmark each (`lifeguard_01` to `lifeguard_25`, `SM_Lifeguard01` to `25`; the module

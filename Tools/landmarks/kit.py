@@ -42,10 +42,11 @@ import numpy as np
 #   Plaster painted stucco with its weathering painted by place (webster_maps.py):
 #           colour = paint; uv: metres (x, -z), side walls (100 + y, -z), flat tops (200 + x, y)
 #   Brick   buff brick in stretcher bond (olympia_maps.py), 1.26 x 1.242 m a tile (uv: metres): colour = a tint
+#   Quarry  the Cultural Center's plaza tile (cultural_maps.py), 4.2672 m a repeat (uv: metres): colour = a tint
 #   Foliage cards of scanned leaves, cut out (uv: into webster_maps.py's leaf.png)
 MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone", "Ground", "Curtain",
              "Marble", "Coral", "Tile", "Bronze", "Block", "Casement", "Leaf", "Enamel",
-             "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "BlockDim"]
+             "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "BlockDim", "Quarry"]
 
 # Ground's alpha: which surface (Tools/unreal/setup.py's lm_ground_material).
 GROUND = {
