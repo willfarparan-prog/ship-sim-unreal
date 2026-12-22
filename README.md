@@ -1747,6 +1747,27 @@ the beach.
     Tools/roads/.venv/bin/python -I Tools/landmarks/lifeguard.py
     Tools/landmarks/shots.sh lg8 -1156.6,-1670.6 0.75,0.55 0.6 12.5 -ShipLookUp=4.5
 
+**The Essex House**, 1001 Collins Avenue at 10th Street, Henry Hohauser's 1938 Streamline
+Moderne hotel, `Tools/landmarks/essex_house.py`, modelled in Blender
+(`Tools/landmarks/essex_house_blender.py`): the Collins front with its speed lines,
+eyebrows and portholes, the three octagon windows, the rounded corners with their curved
+casements, the porch on columns with its tables, the walled courtyard on 10th Street, the
+corner's thin coconut palm, both ESSEX HOUSE signs in the hotel's own Deco lettering and
+the double-faced ESSEX spire. Sources: OpenStreetMap way 435747736, Google Street View
+(August 2026) and satellite imagery (measurements only, no textures), a dusk photograph on
+Booking.com (the neon's colours) and the Miami Design Preservation League (architect,
+date). Measured by fitting the cameras to the panoramas (about 1 px): the 27.2 m Collins
+front, floors, windows, eyebrows, the 12.75 m parapet, the spire's top at about 21 m and
+the porch columns. Estimates: how far the eyebrows and canopy stand out, window reveals,
+the porch's inside and furniture, the courtyard wing's windows, everything on the north and
+east sides and the roof, and all planting. The porch's neon script is abstract (the
+restaurant's name and posters are left out). At night the signs and spire glow, soft washes
+light the walls from the ledges, the porch and lobby are warm and half the rooms are lit.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/essex_house_blender.py -- --render day night street match_corner
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py essex_house
+    Tools/landmarks/shots.sh essex-corner -1427,-1989 -0.84,0.546 1.9 16 -ShipLookUp=9
+
 **The Ralston Building**, 40 NE 1st Avenue at NE 1st Street, downtown Miami: eight storeys
 of 1917, for under a year the tallest in the city, `Tools/landmarks/ralston.py`, modelled
 in Blender (`Tools/landmarks/ralston_blender.py`) as it is today: the cream and yellow

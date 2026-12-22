@@ -97,6 +97,8 @@ def glyph(ch, sw, wide=0.78):
         cy = x / 2
         loop = [(l, cy), (r, cy)] + ellipse(w / 2, cy, w / 2 - h, cy - h, 0, 300)[1:]
         return w, [(loop, False)]
+    if ch == "X":
+        return w, [([(h, t), (w - h, b)], False), ([(w - h, t), (h, b)], False)]
     raise ValueError("no letter %r" % ch)
 
 
