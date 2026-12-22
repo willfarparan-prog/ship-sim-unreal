@@ -1718,6 +1718,29 @@ and the lamp posts light the plaza.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py bass
     Tools/landmarks/shots.sh bass-front -1233.05,-3841.49 0.9367,0.3502 2.0 9.5 -ShipLookUp=7
 
+**Trinity Episcopal Cathedral**, 464 NE 16th Street at N Bayshore Drive, Miami (H. Hastings
+Mundy, 1922-25; National Register 1980), `Tools/landmarks/trinity_cathedral.py`, modelled in
+Blender (`Tools/landmarks/trinity_cathedral_blender.py`). Sources, looked at and measured
+from, no textures taken: OpenStreetMap way 435577886 (plan, 28.3 m tower), nine Google Street
+View frames from three panoramas (Oct and Aug 2026, Jul 2022) solved as cameras, Google's
+2026 aerial, Wikimedia Commons and the National Register nomination 80000945. Positions agree
+to about 0.4 m. Romanesque Revival in cream stucco: the gabled west front with its rose window
+behind the great cross, blind arcades on colonnettes, the porch of three round arches with
+Corinthian columns, carved panels and mosaics, a ten-bay nave with aisles, the faceted apse,
+the bracketed bell tower, the eight-sided stair turret and copper-coloured standing-seam
+roofs; the steps, paving, NE 16th Street's fence, signs, flagpole, fountain, palms and lawns.
+All materials are the shared landmark ones. Estimates: every depth and projection, the ground
+level (0.3 m) and scale (2%), the ridge, the south side and the hidden parts of the east end
+(mirrored from the north), the mosaics' figures and the carvings (own compositions in the real
+layout), the small print on the signs, all planting, and the night lighting (from one
+photograph). The south-east wing OSM still draws is gone and is not modelled. At night twin
+floodlights in the front beds wash the west front warm, the glass doors glow and a lantern
+lights each side door; the tower and the sides stay dim.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/trinity_cathedral_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py trinity_cathedral
+    Tools/landmarks/shots.sh trinity-day -6942,-3140.6 -0.99997,0.0079 1.9 16 -ShipLookUp=12
+
 **South Beach and Mid-Beach lifeguard towers**, 25 stands from South Pointe to about 57th Street,
 `Tools/landmarks/lifeguard.py`, modelled in Blender (`Tools/landmarks/lifeguard_blender.py`),
 one landmark each (`lifeguard_01` to `lifeguard_25`, `SM_Lifeguard01` to `25`; the module
