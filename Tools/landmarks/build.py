@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 
 from kit import lin  # noqa: E402
 
-LANDMARKS = ["colony", "carlyle", "beacon", "celino", "miami_circle", "waldorf", "marlin", "post_office", "plymouth", "collins_12th", "cardozo", "breakwater", "webster", "casa_casuarina", "dyer", "sefc", "clevelander", "olympia", "panorama", "one_thousand_museum", "paramount", "newworld", "gesu", "lincoln_1111", "burdines", "bass"]
+LANDMARKS = ["colony", "carlyle", "beacon", "celino", "miami_circle", "waldorf", "marlin", "post_office", "plymouth", "collins_12th", "cardozo", "breakwater", "webster", "casa_casuarina", "dyer", "sefc", "clevelander", "olympia", "panorama", "one_thousand_museum", "paramount", "newworld", "gesu", "lincoln_1111", "burdines", "bass", "lincoln_road_mall"]
 OUT = os.path.join(HERE, "models")
 DATA = os.path.join(PROJECT, "Content", "Data", "landmarks.json")
 PREVIEW = os.path.join(PROJECT, "Saved", "Landmarks")

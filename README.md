@@ -1599,6 +1599,30 @@ columns have warm uplights and the "1111" sign is red neon.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py lincoln_1111
     Tools/landmarks/shots.sh lincoln-day -2338.2,-3102.6 0.03,1 2.6 12.5 -ShipLookUp=20
 
+**Lincoln Road Mall**, Miami Beach (Morris Lapidus, 1960; National Register 2011),
+`Tools/landmarks/lincoln_road_mall.py`, modelled in Blender (`Tools/landmarks/lincoln_road_mall_blender.py`).
+The whole pedestrian mall, Alton Road to Washington Avenue: 911 m long, 30.5 m between the
+building lines, turned 1.56 degrees from east. Sources: OpenStreetMap (the building faces on both
+sides for the width, the mall's footways for the axis, 70 planting beds, 14 pools and fountains,
+17 shelters and the seven cross streets, kept in `lincoln_road_mall_osm.py`; OpenStreetMap
+contributors, ODbL), Wikipedia, The Cultural Landscape Foundation (Lapidus's 1960 plan, the 1997
+Schwartz replanting, Raymond Jungles's 2010 water-garden block), and Google Maps satellite imagery
+and Street View of 2021 and 2025. Eight blocks of flagstone paving in rose and grey with sidewalk
+bands and zebra-striped centre walks, zebra crossings on asphalt over each cross street, curbed
+planting beds carpeted with groundcover and planted with the game's own tropical-plant meshes (about
+1,980 clumps, low at the edges and taller in the middle), pools with copings, Lapidus's white shelters
+(the long curved one by Lenox), lamp posts and cafe terraces with umbrellas and the game's bistro
+sets; the palms (coconut and date) are the game's own too, in rows down both sidewalks and in the
+larger beds, with island trees in the five largest beds. The frontage buildings are the game's. Every block's paving
+colours and stripe pattern, the plant mix, the cafes' places, the lamps, the shelters' heights and
+the Jungles block's water (OSM maps only its planting) are estimates. No textures or models are taken
+from elsewhere. At night the lamps glow warm, each cafe has an umbrella light and the pools glow
+aqua: 105 lights in all.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/lincoln_road_mall_blender.py -- --render street_m aerial_m night_street_m
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py lincoln_road_mall
+    Tools/landmarks/shots.sh mall-day -2330,-3085 -1,0 0.9 12.5 -ShipLookUp=4
+
 **The Clevelander**, 1020 Ocean Drive, Miami Beach. The approved Blender model
 stands on the east frontage of OpenStreetMap way 688392280; the game uses its
 13.24 m frontage and 39.80 m depth with separate footprints for the main block
