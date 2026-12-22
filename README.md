@@ -1747,6 +1747,28 @@ the beach.
     Tools/roads/.venv/bin/python -I Tools/landmarks/lifeguard.py
     Tools/landmarks/shots.sh lg8 -1156.6,-1670.6 0.75,0.55 0.6 12.5 -ShipLookUp=4.5
 
+**The Ralston Building**, 40 NE 1st Avenue at NE 1st Street, downtown Miami: eight storeys
+of 1917, for under a year the tallest in the city, `Tools/landmarks/ralston.py`, modelled
+in Blender (`Tools/landmarks/ralston_blender.py`) as it is today: the cream and yellow
+tower with its verdigris Corinthian capitals, frieze of swags, bracketed cove and row of
+spires, two iron balconies, "WORLD PRECIOUS METALS" and the WPM globe signs; the
+three-storey corner wing with its pent roof of barrel tile, blue roughcast panels and band
+of long panels; the brown scalloped awning on rods, the arched entrance hood at number 40,
+the jeweller's windows and the Tipsy Flamingo bar. Sources: OpenStreetMap way 454120011
+(the 19.33 m front; its 44.1 m height tag is wrong), Google Street View (March and August
+2026, measurements only, no textures), Wikimedia Commons "Architectural Detail Ralston
+Building Downtown Miami 1917" (the ornament) and Wikipedia (history). Measured by fitting
+four cameras to the panoramas together (about 3 px): windows, floors, pilasters, cornices,
+awning and signs. Estimates: how far the awning (1.4 m), eaves (0.9 m), balconies and crown
+stand out, the light court's depth, the west wall and fire escape, the roofs, the far end
+of NE 1st Street's ground storey (trucks hide it), the lobbies, and the lighting: no night
+photograph was found. `LIGHT` and `GAME_STUCCO` in `ralston.py` bring the game's lamps and
+stucco to the Blender renders. The surfaces wear the landmarks' Poly Haven scans.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/ralston_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py ralston
+    Tools/landmarks/shots.sh ralston-corner -7489,-1450 0.72,-0.69 1.45 21.3 -ShipLookUp=14
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time
