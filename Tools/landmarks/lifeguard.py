@@ -1,5 +1,5 @@
-"""The South Beach lifeguard towers, Miami Beach: 17 of them, from South Pointe to
-24th Street, each standing where it really does. The city paints each one by hand,
+"""The South Beach lifeguard towers, Miami Beach: 25 of them, from South Pointe to
+about 57th Street (the last eight are Mid-Beach), each standing where it really does. The city paints each one by hand,
 so no two match: a timber cabin on a stilted deck with a rail, a stair, a flag pole
 and a skirt panel under the deck, in its own colours.
 
@@ -72,6 +72,16 @@ TOWERS = [
     (567439910, "17th St", -916.5, -3273.3, 11.2, "flower"),
     (567439912, "21st St", -832.1, -3622.4, 10.5, "blue"),
     (567439914, "24th St", -742.5, -4060.2, 18.4, "tangerine"),
+    # north of 24th Street: OSM's points moved onto the stands in the aerial picture. 35th and 41st
+    # Street read from their signs in photographs; the others by the order along the beach
+    (567439917, "30th St", -491.6, -4703.4, 14.0, "round_orange"),
+    (567439919, "35th St", -389.7, -5135.8, 6.0, "navy35"),
+    (567256541, "41st St", -346.7, -5552.1, 7.0, "mint41"),
+    (567256540, "mid-beach 45th St", -301.9, -5854.2, 7.0, "peach45"),
+    (567256539, "mid-beach 48th St", -265.4, -6165.2, 7.0, "ash"),
+    (435846893, "Mid-Beach Park", -250.0, -6405.5, 3.0, "magenta"),
+    (567256537, "mid-beach 53rd St", -235.4, -6641.4, 7.0, "sage"),
+    (567256536, "mid-beach 57th St", -197.4, -6975.2, 7.0, "rose"),
 ]
 
 # How far below the landmark frame's z = 0 (the sidewalk's outer edge, 2.8 m) the sand is.

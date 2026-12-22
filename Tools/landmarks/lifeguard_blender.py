@@ -891,6 +891,36 @@ STYLES = {
     "tangerine": style(walls=[(244, 242, 236), (252, 150, 44)], pitch=0.22, trim=(244, 134, 40), roof=(248, 128, 44), roof_edge=(244, 242, 236), roof_under=(246, 218, 180),
                        beam=(244, 134, 40), post=(244, 242, 236), skid=(244, 134, 40), rail=(244, 134, 40), skirt=dict(colours=[(252, 150, 44), (244, 242, 236)], pitch=0.26),
                        stair_col=(244, 134, 40), stair=-1),
+    # the eight mid-beach towers north of 24th Street ----------------------------------------
+    # round, white roof from the air; the old 30th Street stand was orange, lime and purple
+    "round_orange": style(form="round", walls=[(250, 150, 40), (196, 216, 64)], trim=(116, 64, 156), roof=(242, 240, 234), roof_edge=(116, 64, 156), roof_under=(232, 230, 224),
+                          beam=(116, 64, 156), post=(116, 64, 156), brace=GALV, skid=(116, 64, 156), rail=(196, 216, 64), rail_top=(250, 150, 40),
+                          skirt=dict(colours=[(250, 150, 40), (196, 216, 64)], pitch=0.3), stair_col=(196, 216, 64), stair=1),
+    # 35th Street, from its photograph: royal blue, lime rails and frame, orange roof edge
+    "navy35": style(walls=[(44, 66, 176), (52, 76, 186)], pitch=0.2, trim=(212, 226, 64), roof=(206, 208, 206), roof_edge=(240, 130, 40), roof_under=(196, 198, 200),
+                    beam=(212, 226, 64), post=(212, 226, 64), brace=(212, 226, 64), skid=(44, 66, 176), rail=(212, 226, 64), rail_top=(212, 226, 64),
+                    skirt=dict(colours=[(44, 66, 176)], pitch=0.34), stair_col=(212, 226, 64), stair=1, flags=((244, 170, 40), (116, 48, 150))),
+    # 41st Street, from its photograph: mint boards, white rails, pale-blue skirt (the roof mint, as the air shows)
+    "mint41": style(walls=[(126, 200, 170), (136, 208, 180)], pitch=0.16, trim=(120, 200, 170), roof=(176, 224, 206), roof_edge=(110, 192, 166), roof_under=(230, 238, 234),
+                    beam=(104, 188, 164), post=(104, 188, 164), brace=(104, 188, 164), skid=(104, 188, 164), rail=(238, 242, 240), rail_top=(238, 242, 240),
+                    skirt=dict(colours=[(196, 210, 232), (210, 220, 238)], pitch=0.18), stair_col=(238, 242, 240), stair=-1, flags=((214, 44, 40), (116, 48, 150))),
+    # a guess from the roof (mint) and the peach, mint and blue stands of the same years
+    "peach45": style(walls=[(238, 170, 140), (244, 184, 156)], pitch=0.2, trim=(110, 200, 172), roof=(132, 210, 186), roof_edge=(60, 170, 150), roof_under=(236, 232, 224),
+                     beam=(52, 110, 190), post=(52, 110, 190), brace=(110, 200, 172), skid=(120, 202, 176), rail=(110, 200, 172), rail_top=(110, 200, 172),
+                     skirt=dict(colours=[(100, 196, 172)], pitch=0.3), stair_col=(110, 200, 172), stair=1),
+    "ash": style(walls=[(238, 238, 232), (228, 232, 232)], pitch=0.22, trim=(120, 142, 164), roof=(232, 232, 228), roof_edge=(120, 142, 164), roof_under=(226, 228, 226),
+                 beam=(120, 142, 164), post=(228, 232, 232), skid=(120, 142, 164), rail=(120, 142, 164), skirt=dict(colours=[(238, 238, 232), (120, 142, 164)], pitch=0.26),
+                 stair_col=(120, 142, 164), stair=1),
+    # the Mid-Beach Park stand, from its photograph: magenta, orange roof, lime rails, pink legs
+    "magenta": style(walls=[(214, 54, 152), (226, 72, 166)], pitch=0.2, trim=(196, 212, 62), roof=(240, 152, 52), roof_edge=(196, 212, 62), roof_under=(236, 140, 56),
+                     beam=(240, 152, 52), post=(190, 60, 150), brace=(196, 212, 62), skid=(196, 212, 62), rail=(196, 212, 62), rail_top=(196, 212, 62),
+                     skirt=dict(colours=[(214, 54, 152), (178, 120, 200)], pitch=0.3), stair_col=(196, 212, 62), stair=-1, flags=((244, 190, 40), (116, 48, 150))),
+    "sage": style(walls=[(238, 238, 228), (226, 234, 224)], pitch=0.22, trim=(92, 170, 142), roof=(232, 230, 218), roof_edge=(92, 170, 142), roof_under=(228, 228, 218),
+                  beam=(92, 170, 142), post=(92, 170, 142), skid=(92, 170, 142), rail=(92, 170, 142), skirt=dict(colours=[(92, 170, 142), (238, 238, 228)], pitch=0.28),
+                  stair_col=(92, 170, 142), stair=1),
+    "rose": style(walls=[(246, 204, 210), (240, 240, 236)], pitch=0.2, trim=(226, 112, 144), roof=(244, 190, 202), roof_edge=(240, 238, 232), roof_under=(240, 236, 232),
+                  beam=(226, 112, 144), post=(240, 238, 232), skid=(226, 112, 144), rail=(240, 238, 232), rail_top=(226, 112, 144),
+                  skirt=dict(colours=[(246, 204, 210), (240, 240, 236)], pitch=0.26), stair_col=(214, 190, 150), stair=1),
 }
 
 
@@ -1169,7 +1199,7 @@ def main():
             clear_scene()
             beach(night)
             for i, d in datas.items():
-                add_geo(d, (i * 14.0 - 112.0, 0.0), tag="_%d" % i)
+                add_geo(d, (i * 14.0 - 7.0 * (len(datas) - 1), 0.0), tag="_%d" % i)
             camera((0.0, 150.0, 40.0), (0.0, 0.0, 3.0), 38, (2000, 700))
             render(w, samples)
     clear_scene()

@@ -1694,9 +1694,9 @@ and the lamp posts light the plaza.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py bass
     Tools/landmarks/shots.sh bass-front -1233.05,-3841.49 0.9367,0.3502 2.0 9.5 -ShipLookUp=7
 
-**South Beach lifeguard towers**, the 17 stands from South Pointe to 24th Street,
+**South Beach and Mid-Beach lifeguard towers**, 25 stands from South Pointe to about 57th Street,
 `Tools/landmarks/lifeguard.py`, modelled in Blender (`Tools/landmarks/lifeguard_blender.py`),
-one landmark each (`lifeguard_01` to `lifeguard_17`, `SM_Lifeguard01` to `17`; the module
+one landmark each (`lifeguard_01` to `lifeguard_25`, `SM_Lifeguard01` to `25`; the module
 writes its own 17 GLBs and landmarks.json entries, `build.py` is not used). Positions:
 OpenStreetMap's `emergency=lifeguard` ways, each moved onto the real stand in ESRI imagery
 (the OSM points are off by up to 37 m; the result is good to about 1.5 m), facing the sea
@@ -1710,8 +1710,14 @@ form; 4th and 17th Street's colours come from two photos of unknown location. Ev
 dimension is an estimate (about 4.3 x 6.5 m with the stair, deck 1.8 m up, cabin walls
 2.25 m). Dark at night, as the real ones are. `ShipProps.cpp` skips its generic
 380 m stand within 250 m of a `lifeguard*` landmark (`ShipLandmarks::NearNamed`), so
-there are none but the real ones from South Pointe to 24th Street; the eight stands
-north of 24th Street (OSM 25.805 to 25.826 N) are not modelled yet.
+there are none but the real ones from South Pointe to 57th Street. The eight north of
+24th Street (OSM 25.805 to 25.826 N) are placed the same way (ESRI imagery to about 2 m;
+the Mid-Beach Park one is a choice between two objects on the sand). Photographed: 35th
+Street (royal blue, lime), 41st Street (mint) and Mid-Beach Park (magenta, orange roof);
+30th Street is round with a white roof in the air picture (the colours are the old
+square stand's, a guess); the 45th, 48th, 53rd and 57th Street stands are guesses from
+their roofs. Street numbers other than 35th and 41st are inferred from the order along
+the beach.
 
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/lifeguard_blender.py -- --render front_08 three_11 photo_09 row night_three_08
     Tools/roads/.venv/bin/python -I Tools/landmarks/lifeguard.py
