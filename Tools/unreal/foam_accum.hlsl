@@ -7,7 +7,9 @@
 //      1, as M_Ocean works it out). A crest sweeping by leaves a thin trail;
 //      only water that breaks for a while turns solid.
 //   G  its age: seconds since a crest last broke here
-//   B  foam against the hulls (Hull0..7: the boats near the camera), fading faster
+//   B  foam against the hulls (Hull0..7: the boats near the camera), fading
+//      faster: along the line where the water really meets each hull now
+//      (SimCore/BowWave, FindHullLine), so a bow lifted clear leaves none
 // The foam drifts down the wind, and is smeared a little along it each frame,
 // so old foam draws out into streaks.
 struct FFoam
@@ -30,20 +32,33 @@ struct FFoam
 		if (any(uv < 0) || any(uv > 1)) return float3(0, 0, 0);
 		return t.SampleLevel(s, uv, 0).rgb;
 	}
-	/** Foam along the waterline of a hull: pose (x, z from the box centre, cos, sin of heading), dims (half length, half beam, strength, band). */
-	float Hull(float2 rel, float4 pose, float4 dims)
+	/**
+	 * Foam along the waterline of a hull: pose (the middle of her wet length: x, z
+	 * from the box centre; cos, sin of heading), dims (half the wet length, her half
+	 * beam, strength, band), and how far out the water's edge lies at eight points
+	 * from the wet length's after end to its fore end, starboard (s0, s1) and port.
+	 */
+	float Hull(float2 rel, float4 pose, float4 dims, float4 s0, float4 s1, float4 p0, float4 p1)
 	{
 		if (dims.z <= 0) return 0;
 		float2 d = rel - pose.xy;
 		// Heading h: forward is (sin h, -cos h) in sim x, z.
 		float2 fwd = float2(pose.w, -pose.z);
 		float along = dot(d, fwd);
-		float across = abs(d.x * fwd.y - d.y * fwd.x);
+		float right = d.x * pose.z + d.y * pose.w;  // + to starboard
 		float s = along / dims.x;
-		if (abs(s) > 1.6) return 0;
-		// The waterplane: fine at the bow, near full beam to a square transom.
-		float hb = dims.y * (s > 0 ? saturate(1 - pow(saturate(s), 1.8)) : 1 - 0.18 * pow(saturate(-s), 4));
-		float outside = max(across - hb, abs(along) - dims.x * (s > 0 ? 1 : 0.98));
+		// (out of the band's reach: quick out)
+		if (abs(along) > dims.x + 5 * dims.w || abs(right) > dims.y + 5 * dims.w) return 0;
+		float at = saturate(s * 0.5 + 0.5) * 7;
+		int i = min((int)at, 6);
+		float edge[8] = {s0.x, s0.y, s0.z, s0.w, s1.x, s1.y, s1.z, s1.w};
+		if (right < 0)
+		{
+			edge[0] = p0.x; edge[1] = p0.y; edge[2] = p0.z; edge[3] = p0.w;
+			edge[4] = p1.x; edge[5] = p1.y; edge[6] = p1.z; edge[7] = p1.w;
+		}
+		float hb = lerp(edge[i], edge[i + 1], at - i);
+		float outside = max(abs(right) - hb, abs(along) - dims.x);
 		if (outside < -0.4) return 0;  // under the hull
 		float band = exp(-max(outside, 0) / dims.w);
 		// Heaviest where the bow parts the water, thinning aft.
@@ -108,14 +123,14 @@ float age = now > 0.25 ? 0 : min(prev.g + dt, 120);
 
 // --- Against the hulls ---
 float contact = 0;
-contact = max(contact, f.Hull(rel, Hull0, HullDim0));
-contact = max(contact, f.Hull(rel, Hull1, HullDim1));
-contact = max(contact, f.Hull(rel, Hull2, HullDim2));
-contact = max(contact, f.Hull(rel, Hull3, HullDim3));
-contact = max(contact, f.Hull(rel, Hull4, HullDim4));
-contact = max(contact, f.Hull(rel, Hull5, HullDim5));
-contact = max(contact, f.Hull(rel, Hull6, HullDim6));
-contact = max(contact, f.Hull(rel, Hull7, HullDim7));
+contact = max(contact, f.Hull(rel, Hull0, HullDim0, HullSA0, HullSB0, HullPA0, HullPB0));
+contact = max(contact, f.Hull(rel, Hull1, HullDim1, HullSA1, HullSB1, HullPA1, HullPB1));
+contact = max(contact, f.Hull(rel, Hull2, HullDim2, HullSA2, HullSB2, HullPA2, HullPB2));
+contact = max(contact, f.Hull(rel, Hull3, HullDim3, HullSA3, HullSB3, HullPA3, HullPB3));
+contact = max(contact, f.Hull(rel, Hull4, HullDim4, HullSA4, HullSB4, HullPA4, HullPB4));
+contact = max(contact, f.Hull(rel, Hull5, HullDim5, HullSA5, HullSB5, HullPA5, HullPB5));
+contact = max(contact, f.Hull(rel, Hull6, HullDim6, HullSA6, HullSB6, HullPA6, HullPB6));
+contact = max(contact, f.Hull(rel, Hull7, HullDim7, HullSA7, HullSB7, HullPA7, HullPB7));
 float hull = max(prev.b * exp(-dt / Streak.w), saturate(contact));
 
 return float3(foam, age, hull);

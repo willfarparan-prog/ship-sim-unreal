@@ -38,6 +38,7 @@ struct FWakeHull
 	double Plane = 0;            // 0 displacement .. 1 fully planing
 	double Speed = 0;            // m/s through the water
 	double Churn = 0;            // 0..1, how hard the screws work
+	double WetAft = -1, WetFore = 1;  // the part of her in the water, shares of half her length (fore below aft: none)
 };
 
 UCLASS()

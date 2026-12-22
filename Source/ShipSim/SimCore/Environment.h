@@ -12,11 +12,11 @@
 //   hull reflect; long ones pass under (Ursell's barrier). Beam-on it pushes
 //   her sideways, end-on it is added resistance, which way on makes greater
 //   (Faltinsen's speed factor), and quartering it turns her toward beam-on.
-// - Added resistance from her own motions (after Gerritsma and Beukelman):
-//   the energy her heaving and pitching radiates comes out of the waves she
-//   meets, as a pull aft in a head sea. Taken from the very damping the columns
-//   give on the hull's own vertical speed, so a ship that pitches hard slows
-//   and one that rides easily doesn't.
+//
+// The added resistance of her own heaving and pitching is not here: the
+// Froude-Krylov push in Vessel::Substep already has it, as its mean over a wave
+// (the energy her motion's damping radiates, as Gerritsma and Beukelman put it).
+// A second helping of it drove the big ships astern in a long storm sea.
 #pragma once
 
 #include "Sea.h"
@@ -52,18 +52,12 @@ public:
 	/** The mean drift force (body, N) and yaw moment (N m) from the last Update. */
 	Vec3 force;
 	double yaw = 0;
-	/**
-	 * Gerritsma-Beukelman: the pull aft (N) is this times the power her
-	 * heave and pitch damping dissipates (W): k cos(beta) / omega_e, by
-	 * the energy of each train.
-	 */
-	double motionK = 0;
 	/** The significant height of all the trains together (m), for the readouts. */
 	double hs = 0;
 
 	/** Once a step: the trains at her position, and the steady push they give her. */
 	void Update(const Vessel& v, Sea& sea);
-	void Reset() { force = Vec3(); yaw = motionK = hs = 0; }
+	void Reset() { force = Vec3(); yaw = hs = 0; }
 
 private:
 	std::vector<WaveTrain> trains;

@@ -671,10 +671,6 @@ void Vessel::Substep(double h)
 	std::vector<double> segVol(flowPoints.size(), 0.0);
 	std::vector<Vec3> segB(flowPoints.size());
 	double slamAll = 0, slamBow = 0;
-	// The power her own heaving and pitching radiates as waves (W): the
-	// columns' damping on the hull's own vertical speed (the waves passing a
-	// hull that doesn't move are the reflection's part, WaveDrift's).
-	double radiated = 0;
 	// The columns don't damp the roll (hydro.RollDamping does that): through
 	// them it was damped many times over, and she never swung.
 	const Vec3 rollW = classicHydro ? Vec3() : Vec3(0, 0, omega.z).Rotated(q);
@@ -712,8 +708,6 @@ void Vessel::Substep(double h)
 		const double damp = classicHydro ? pl.damp : pl.damp * hydro.heaveScale;
 		const double dampF = damp * vy * std::min(d / def->T, 1.0);
 		double fy = kRho * kGrav * pl.area * d - dampF;
-		const double own = rising - (rollW.z * r.x - rollW.x * r.z);
-		radiated += damp * std::min(d / def->T, 1.0) * own * own;
 		if (p.planing != 0 && u > 0)
 		{
 			double lift = 0.5 * kRho * pl.area * p.planing * u * u * std::min(d / 0.25, 1.0);
@@ -867,12 +861,13 @@ void Vessel::Substep(double h)
 			FB.z += fz;
 			TB.y += flowPoints[i].z * fx - flowPoints[i].x * fz;
 		}
-		// The waves' steady drift, and the added resistance her pitching and
-		// heaving brings in a head sea (Environment.h).
+		// The waves' steady drift. The added resistance her pitching and heaving
+		// brings in a head sea needs nothing here: it is the mean of the
+		// Froude-Krylov push above, as she sits deeper in the water on one face of
+		// each wave than on the other (Environment.h).
 		FB.x += drift.force.x * wet;
 		FB.z += drift.force.z * wet;
 		TB.y += drift.yaw * wet;
-		FB.z += Clamp(drift.motionK * radiated, -0.05 * m * kGrav, 0.05 * m * kGrav);
 		mark(ForceParts::Waves);
 	}
 	mark(ForceParts::Damping);

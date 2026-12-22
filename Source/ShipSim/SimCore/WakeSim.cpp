@@ -263,6 +263,9 @@ void WakeSim::Update(double dt, const Vessel& v)
 		s.gain = 0.35;
 		s.plane = smoothPlane;
 		s.draft = v.def->T;
+		s.wet = wetOn;
+		s.wetAft = wetAft;
+		s.wetFore = wetFore;
 		if (i == 1)
 		{
 			s.splashes = static_cast<int>(std::min<size_t>(splashes.size(), 8));
@@ -439,6 +442,8 @@ void WakeSim::StepOnce(const StepIn& in)
 
 	LAP(lap, 0);
 	// --- Waves, foam and the hull.
+	const bool all = in.wet && in.wetAft <= -1 && in.wetFore >= 1;
+	const float after = static_cast<float>(in.wetAft), fore = static_cast<float>(in.wetFore), wetSpan = std::max(fore - after, 0.05f);
 	const float time = s.time;
 	for (int y = 0; y < N; y++)
 	{
@@ -512,8 +517,11 @@ void WakeSim::StepOnce(const StepIn& in)
 				const float delta = fN - as;
 				const float rel = fN / std::max(depthNow, 1e-3f);
 				// Churn where the hull cuts the surface, most of all at the bow.
-				const float skin = rel > 0 ? 1 - Smooth(0.05f, 0.6f, rel) : 0.f;
-				const float bow = Smooth(-0.3f, 0.8f, t);
+				// Only the part of her in the water does (SetWet): its fore end is
+				// the bow, wherever along her that is.
+				float skin = rel > 0 ? 1 - Smooth(0.05f, 0.6f, rel) : 0.f;
+				if (!all) skin *= in.wet ? Smooth(after - 0.08f, after, t) * Smooth(fore + 0.08f, fore, t) : 0.f;
+				const float bow = Smooth(-0.3f, 0.8f, all ? t : 2 * (t - after) / wetSpan - 1);
 				foam += skin * Smooth(0.4f, 4.f, speed) * kDt * (0.3f + 2 * bow);
 				// The hull heaving in and out of the water churns it too, but a
 				// boat pitching in a seaway is not a blender: cap it.

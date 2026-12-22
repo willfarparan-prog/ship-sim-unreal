@@ -1006,19 +1006,38 @@ void AShipGameMode::PlaceCamera(float Dt)
 	if (Ocean)
 	{
 		SHIP_SCOPE(FoamHulls);
+		Session.FindHullLines(CameraPos);
 		const std::shared_ptr<const ss::FftSpectrum> SeaSpec = Sea.Spectrum();
 		const double Hs = SeaSpec ? SeaSpec->sigHeight : 0;
 		TArray<FFoamHull> Hulls;
-		for (const auto& Each : Session.Boats)
+		for (size_t I = 0; I < Session.Boats.size(); I++)
 		{
+			const auto& Each = Session.Boats[I];
 			const ss::Vessel& Hull = *Each.Vessel;
 			const double Work = FMath::Clamp(0.12 + 0.25 * FMath::Clamp(Hs * Each.Shelter / 2, 0.0, 1.0) + Hull.speed / 7 + FMath::Abs(Hull.vel.y) / 2, 0.0, 1.0);
-			Hulls.Add({Hull.pos.x, Hull.pos.z, Hull.Heading(), Hull.def->L * 0.48, Hull.def->B * 0.5, Work});
+			FFoamHull H{Hull.pos.x, Hull.pos.z, Hull.Heading(), Hull.def->L * 0.48, Hull.def->B * 0.5, Work, Hull.def->L};
+			// Where the water really meets her: none along a bow lifted clear.
+			const ss::HullLine& Line = Session.HullLines[I];
+			if (!Line.wet) continue;
+			if (Line.halfLength > 0)
+			{
+				H.X = Line.x;
+				H.Z = Line.z;
+				H.HalfLength = Line.halfLength;
+				for (int32 Side = 0; Side < 2; Side++)
+					for (int32 K = 0; K < 8; K++) H.Out[Side][K] = Line.out[Side][K];
+			}
+			else H.Plan();
+			Hulls.Add(H);
 		}
 		for (const auto& Ship : Session.Traffic.ships)
 			if (Ship && Ship->T)
-				Hulls.Add({Ship->x, Ship->z, Ship->heading, Ship->T->L * 0.48, Ship->T->B * 0.5,
-					FMath::Clamp(0.12 + 0.25 * FMath::Clamp(Hs / 2, 0.0, 1.0) + Ship->speed / 7, 0.0, 1.0)});
+			{
+				FFoamHull H{Ship->x, Ship->z, Ship->heading, Ship->T->L * 0.48, Ship->T->B * 0.5,
+					FMath::Clamp(0.12 + 0.25 * FMath::Clamp(Hs / 2, 0.0, 1.0) + Ship->speed / 7, 0.0, 1.0), Ship->T->L};
+				H.Plan();
+				Hulls.Add(H);
+			}
 		Ocean->SetHulls(MoveTemp(Hulls));
 	}
 	// The water round the player's boat is what it floats on.
@@ -1036,8 +1055,9 @@ void AShipGameMode::PlaceCamera(float Dt)
 		static const int32 Forced = [] { int32 V = -1; FParse::Value(FCommandLine::Get(), TEXT("ShipWakeField="), V); return V; }();
 		WakeField->SetQuality(!Session.bWakeSim ? 0 : Forced >= 0 ? Forced : Ocean->QualityLevel());
 		TArray<FWakeHull> WakeHulls;
-		for (const auto& Each : Session.Boats)
+		for (size_t I = 0; I < Session.Boats.size(); I++)
 		{
+			const auto& Each = Session.Boats[I];
 			if (!Each.bLive) continue;
 			const ss::Vessel& Hv = *Each.Vessel;
 			FWakeHull H;
@@ -1052,6 +1072,9 @@ void AShipGameMode::PlaceCamera(float Dt)
 			// (as SimCore/WakeSim: planing from 6 m/s, fully by 16)
 			H.Plane = Hv.def->physics.planing != 0 ? FMath::SmoothStep(0.0, 1.0, FMath::Clamp((H.Speed - 6) / 10, 0.0, 1.0)) : 0;
 			H.Churn = FMath::Abs(Hv.engine) * FMath::Clamp(Hv.propWater + 1, 0.0, 1.0);
+			const ss::HullLine& Line = Session.HullLines[I];
+			H.WetAft = Line.wet ? Line.aft : 1;
+			H.WetFore = Line.wet ? Line.fore : -1;
 			WakeHulls.Add(H);
 		}
 		for (const auto& Ship : Session.Traffic.ships)

@@ -21,10 +21,26 @@ class UTexture2D;
 class UTexture2DDynamic;
 class UTextureRenderTarget2D;
 
-/** A hull for the foam against it: where it lies (sim metres), which way it heads (degrees), its waterline, how hard the water works on it (0..1). */
+/**
+ * A hull for the foam against it: the middle of her wet length (sim metres),
+ * which way she heads (degrees), half that length and her half beam, how hard
+ * the water works on her (0..1), her length (m), and how far out the water's
+ * edge lies at eight points from the wet length's after end forward, starboard
+ * and port (m).
+ */
 struct FFoamHull
 {
-	double X = 0, Z = 0, Heading = 0, HalfLength = 1, HalfBeam = 1, Strength = 0;
+	double X = 0, Z = 0, Heading = 0, HalfLength = 1, HalfBeam = 1, Strength = 0, Length = 2;
+	float Out[2][8] = {};
+	/** The usual ship's waterplane, for one whose sections aren't known: fine at the bow, near full beam to a square transom. */
+	void Plan()
+	{
+		for (int32 K = 0; K < 8; K++)
+		{
+			const double S = K / 3.5 - 1;
+			Out[0][K] = Out[1][K] = HalfBeam * (S > 0 ? 1 - FMath::Pow(S, 1.8) : 1 - 0.18 * FMath::Pow(-S, 4.0));
+		}
+	}
 };
 
 /** A shore map made on a worker thread (SimCore/ShoreField): where it lies and its cells. */

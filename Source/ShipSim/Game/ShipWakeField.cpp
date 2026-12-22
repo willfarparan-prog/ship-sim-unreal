@@ -120,7 +120,7 @@ void AShipWakeField::StepGrid(FGrid& G, const TArray<const FWakeHull*>& Near, do
 	SrcMat->SetVectorParameterValue(TEXT("Grid"), Grid);
 	for (int32 K = 0; K < kMaxBoats; K++)
 	{
-		FLinearColor P(0, 0, 0, -1), D(1, 1, 0, 0), E(0, 0, 1, 0);
+		FLinearColor P(0, 0, 0, -1), D(1, 1, 0, 0), E(0, 0, 1, 0), F(-1, 1, 0, 0);
 		if (K < Near.Num())
 		{
 			const FWakeHull& H = *Near[K];
@@ -134,11 +134,13 @@ void AShipWakeField::StepGrid(FGrid& G, const TArray<const FWakeHull*>& Near, do
 				P = FLinearColor(H.X - G.CX, H.Z - G.CZ, FMath::Sin(A), -FMath::Cos(A));
 				D = FLinearColor(H.HalfLength, H.HalfBeam, H.Depth * In, H.Plane);
 				E = FLinearColor(H.Speed, H.Churn * In, H.Draft * In, 1);
+				F = FLinearColor(H.WetAft, H.WetFore, 0, 0);
 			}
 		}
 		SrcMat->SetVectorParameterValue(*FString::Printf(TEXT("BoatP%d"), K), P);
 		SrcMat->SetVectorParameterValue(*FString::Printf(TEXT("BoatD%d"), K), D);
 		SrcMat->SetVectorParameterValue(*FString::Printf(TEXT("BoatE%d"), K), E);
+		SrcMat->SetVectorParameterValue(*FString::Printf(TEXT("BoatF%d"), K), F);
 	}
 	UTextureRenderTarget2D* From = G.State[G.Front];
 	UTextureRenderTarget2D* To = G.State[1 - G.Front];

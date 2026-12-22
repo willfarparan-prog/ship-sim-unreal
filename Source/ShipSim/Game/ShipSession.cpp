@@ -66,6 +66,8 @@ void FShipSession::Start()
 	}
 	Active = FMath::Clamp(Active, 0, static_cast<int32>(Boats.size()) - 1);
 	BowWaves.clear();
+	HullShapes.clear();
+	HullLines.assign(Boats.size(), ss::HullLine());
 	Trails.clear();
 	for (const FSimBoat& Boat : Boats)
 	{
@@ -73,6 +75,7 @@ void FShipSession::Start()
 		for (const ss::BowWaveHull& Each : ShipData::BowWaveHulls())
 			if (Each.id == Boat.Vessel->def->id) Hull = &Each;
 		BowWaves.push_back(Hull && Hull->st.size() == ss::BowWave::NS + 1 ? std::make_unique<ss::BowWave>(*Hull) : nullptr);
+		HullShapes.push_back(Hull);
 		ss::Ribbon Trail;
 		if (Hull) Trail.Configure(Hull->wakeWidth, Hull->wakeLife, Hull->wakeSpread, Hull->wakeInterval);
 		else Trail.Configure(4, 30, 0.25, 0.25);
@@ -438,6 +441,31 @@ void FShipSession::Advance(double Dt)
 		ShelterTimer = 0;
 		UpdateShelter();
 	}
+}
+
+void FShipSession::FindHullLines(const ss::Vec3& Eye)
+{
+	// The sea as it is drawn this frame, and the boats where they are drawn on it.
+	const double Was = Sea.time, WasShelter = Sea.shelter;
+	Sea.time = RenderTime();
+	for (int32 I = 0; I < static_cast<int32>(Boats.size()); I++)
+	{
+		const ss::Vessel& V = *Boats[I].Vessel;
+		ss::HullLine Line;
+		Line.wet = true;
+		if (HullShapes[I] && std::hypot(V.pos.x - Eye.x, V.pos.z - Eye.z) < 500 + V.def->L)
+		{
+			ss::Vec3 Pos;
+			ss::Quat Q;
+			Pose(Boats[I], Pos, Q);
+			Sea.shelter = Boats[I].Shelter;
+			Line = ss::FindHullLine(*HullShapes[I], V, Sea, Pos, Q);
+		}
+		if (I == Active) Wake.SetWet(Line.wet, Line.aft, Line.fore);
+		HullLines[I] = Line;
+	}
+	Sea.time = Was;
+	Sea.shelter = WasShelter;
 }
 
 void FShipSession::FlyWakes(double Dt, const ss::Vec3& Eye)

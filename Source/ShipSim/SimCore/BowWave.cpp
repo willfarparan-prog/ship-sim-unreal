@@ -94,6 +94,88 @@ std::vector<BowWaveHull> LoadBowWaveHulls(const Json& root)
 	return out;
 }
 
+HullLine FindHullLine(const BowWaveHull& hull, const Vessel& v, Sea& sea, const Vec3& pos, const Quat& q)
+{
+	HullLine out;
+	const int n = static_cast<int>(hull.st.size());
+	if (n < 2) return out;
+	const double upY = std::max(Vec3(0, 1, 0).Rotated(q).y, 0.3);
+	const Vec3 ahead = Vec3(0, 0, -1).Rotated(q);
+	const double flat = std::max(std::hypot(ahead.x, ahead.z), 1e-6);
+	const double fx = ahead.x / flat, fz = ahead.z / flat;
+
+	// Every other section from the stem aft: how deep her keel is there (m, less
+	// than nothing: clear of the water), and where the water's edge lies.
+	struct Cut { double z, deep, along, out[2]; };
+	std::vector<Cut> cuts;
+	const auto add = [&](const BowWaveHull::Station& S, double z)
+	{
+		Cut c{z, -1e9, 0, {0, 0}};
+		for (int side = 0; side < 2; side++)
+		{
+			const double sg = side == 0 ? 1 : -1;
+			double y = v.def->T;
+			Vec3 p;
+			for (int iter = 0; iter < 3; iter++)
+			{
+				p = ToWorld(v.cg, pos, q, sg * WidthAt(S, y), y, z);
+				y = ClampD(y + (sea.SampleHeight(p.x, p.z) - p.y) / upY, S.keel - 0.5, S.deck);
+			}
+			c.deep = std::max(c.deep, y - S.keel);
+			p = ToWorld(v.cg, pos, q, sg * WidthAt(S, y), y, z) - pos;
+			c.along += 0.5 * (p.x * fx + p.z * fz);
+			c.out[side] = sg * (p.z * fx - p.x * fz);  // (starboard is (-fz, fx))
+		}
+		cuts.push_back(c);
+	};
+	for (int i = 0; i < n; i += 2) add(hull.st[i], hull.st[i].z);
+	// (the sections stop short of the transom: the last one runs on to it)
+	add(hull.st[n - 1], v.def->L / 2);
+
+	// The wet length: to where the keel comes out of the water, between a wet
+	// section and the dry one next to it.
+	const auto edge = [&](const Cut& a, const Cut& b)
+	{
+		const double t = a.deep / std::max(a.deep - b.deep, 1e-6);
+		Cut c;
+		c.z = a.z + (b.z - a.z) * t;
+		c.along = a.along + (b.along - a.along) * t;
+		c.deep = 0;
+		for (int side = 0; side < 2; side++) c.out[side] = a.out[side] + (b.out[side] - a.out[side]) * t;
+		return c;
+	};
+	constexpr double kWet = 0.02;
+	const int m = static_cast<int>(cuts.size());
+	int first = 0, last = m - 1;
+	while (first < m && cuts[first].deep <= kWet) first++;
+	if (first == m) return out;
+	while (cuts[last].deep <= kWet) last--;
+	std::vector<Cut> line;
+	if (first > 0) line.push_back(edge(cuts[first], cuts[first - 1]));
+	for (int i = first; i <= last; i++) line.push_back(cuts[i]);
+	if (last < m - 1) line.push_back(edge(cuts[last], cuts[last + 1]));
+
+	const Cut &bow = line.front(), &stern = line.back();
+	out.wet = true;
+	out.halfLength = std::max((bow.along - stern.along) / 2, 0.05);
+	const double middle = (bow.along + stern.along) / 2;
+	out.x = pos.x + fx * middle;
+	out.z = pos.z + fz * middle;
+	out.fore = ClampD(-bow.z / (v.def->L / 2), -1, 1);
+	out.aft = ClampD(-stern.z / (v.def->L / 2), -1, 1);
+	size_t at = line.size() - 1;
+	for (int k = 0; k < HullLine::N; k++)
+	{
+		const double want = stern.along + (bow.along - stern.along) * k / (HullLine::N - 1);
+		while (at > 1 && line[at - 1].along < want) at--;
+		if (at == 0) at = 1;
+		const Cut &a = line[at], &b = line[at - 1];
+		const double t = ClampD((want - a.along) / std::max(b.along - a.along, 1e-6), 0, 1);
+		for (int side = 0; side < 2; side++) out.out[side][k] = a.out[side] + (b.out[side] - a.out[side]) * t;
+	}
+	return out;
+}
+
 const std::vector<uint32_t>& BowWave::Indices()
 {
 	static const std::vector<uint32_t> idx = [] {

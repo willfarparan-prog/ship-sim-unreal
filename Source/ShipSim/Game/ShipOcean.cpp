@@ -774,17 +774,26 @@ void AShipOcean::StepFoam(const ss::WaveSea& Sea, const ss::FftSpectrum& Spec, c
 	Near.Sort([&](const FFoamHull& A, const FFoamHull& B) { return FMath::Square(A.X - CX) + FMath::Square(A.Z - CZ) < FMath::Square(B.X - CX) + FMath::Square(B.Z - CZ); });
 	for (int32 K = 0; K < 8; K++)
 	{
-		FLinearColor Pose(0, 0, 1, 0), Dims(1, 1, 0, 1);
+		FLinearColor Pose(0, 0, 1, 0), Dims(1, 1, 0, 1), Edge[4] = {FLinearColor(0, 0, 0, 0), FLinearColor(0, 0, 0, 0), FLinearColor(0, 0, 0, 0), FLinearColor(0, 0, 0, 0)};
 		if (K < Near.Num())
 		{
 			const FFoamHull& H = *Near[K];
 			const double A = FMath::DegreesToRadians(H.Heading);
 			Pose = FLinearColor(H.X - CX, H.Z - CZ, FMath::Cos(A), FMath::Sin(A));
 			// The band of foam: wider for a big ship.
-			Dims = FLinearColor(H.HalfLength, H.HalfBeam, H.Strength, 0.35 + 0.012 * H.HalfLength * 2);
+			Dims = FLinearColor(H.HalfLength, H.HalfBeam, H.Strength, 0.35 + 0.012 * H.Length);
+			for (int32 Q = 0; Q < 4; Q++)
+			{
+				const float* Out = &H.Out[Q / 2][(Q % 2) * 4];
+				Edge[Q] = FLinearColor(Out[0], Out[1], Out[2], Out[3]);
+			}
 		}
 		M->SetVectorParameterValue(*FString::Printf(TEXT("Hull%d"), K), Pose);
 		M->SetVectorParameterValue(*FString::Printf(TEXT("HullDim%d"), K), Dims);
+		M->SetVectorParameterValue(*FString::Printf(TEXT("HullSA%d"), K), Edge[0]);
+		M->SetVectorParameterValue(*FString::Printf(TEXT("HullSB%d"), K), Edge[1]);
+		M->SetVectorParameterValue(*FString::Printf(TEXT("HullPA%d"), K), Edge[2]);
+		M->SetVectorParameterValue(*FString::Printf(TEXT("HullPB%d"), K), Edge[3]);
 	}
 
 	UTextureRenderTarget2D* Source = FoamTargets[FoamFront];

@@ -53,6 +53,24 @@ struct BowWaveHull
 };
 std::vector<BowWaveHull> LoadBowWaveHulls(const Json& root);
 
+/**
+ * Where the water meets a hull now, for the foam against it: her wet length
+ * (between the foremost and the aftermost section the water reaches) and how
+ * far out the water's edge lies along it, each side. A bow lifted clear, or a
+ * boat in the air, has none there.
+ */
+struct HullLine
+{
+	static constexpr int N = 8;  // points along the wet length, from its after end forward
+	bool wet = false;            // some of her is in the water
+	double x = 0, z = 0;         // the middle of the wet length (world, m)
+	double halfLength = 0;       // half the wet length (m)
+	double out[2][N] = {};       // from the line through her middle to the water's edge (m): starboard, port
+	double aft = -1, fore = 1;   // the wet length's ends as shares of half her length, + forward of amidships
+};
+/** The waterline of a hull lying at pos, turned by q, in the sea as it is now. */
+HullLine FindHullLine(const BowWaveHull& hull, const Vessel& v, Sea& sea, const Vec3& pos, const Quat& q);
+
 class BowWave
 {
 public:

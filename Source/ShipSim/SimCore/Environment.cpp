@@ -39,8 +39,8 @@ namespace
 	// the beam-on force times her length (Faltinsen's figures for a ship in
 	// short waves give 0.05 to 0.1 at 45 degrees off).
 	constexpr double kDriftYaw = 0.08;
-	// The drift and added resistance are steady pushes; neither may outgrow
-	// this share of her weight (they are fitted to ordinary seas, not surf).
+	// The drift is a steady push, which may not outgrow this share of her
+	// weight (it is fitted to ordinary seas, not surf).
 	constexpr double kDriftMax = 0.05;
 } // namespace
 
@@ -80,7 +80,7 @@ void WaveDrift::Update(const Vessel& v, Sea& sea)
 {
 	sea.Trains(v.pos.x, v.pos.z, trains);
 	force = Vec3();
-	yaw = motionK = 0;
+	yaw = 0;
 	double energy = 0;
 	for (const WaveTrain& w : trains) energy += w.zeta2;
 	hs = std::sqrt(8 * energy);
@@ -91,7 +91,7 @@ void WaveDrift::Update(const Vessel& v, Sea& sea)
 	const double u = v.speed;
 	// How bluff her bow is to a head sea: the waterline's entrance, from her fullness.
 	const double bow = Clamp(1.5 * (v.fullness - 0.45), 0.1, 0.6);
-	double fx = 0, fz = 0, n = 0, motion = 0;
+	double fx = 0, fz = 0, n = 0;
 	for (const WaveTrain& w : trains)
 	{
 		if (w.zeta2 <= 0 || w.period <= 0.1) continue;
@@ -108,13 +108,9 @@ void WaveDrift::Update(const Vessel& v, Sea& sea)
 		fz += p * B * bow * d.z * std::fabs(d.z) * speedUp;
 		// Off the bow or quarter: turned toward beam-on (+ yaw turns her to port).
 		n += -kDriftYaw * p * L * L * d.x * d.z;
-		// Gerritsma-Beukelman, met at the encounter frequency.
-		const double omE = std::max(std::fabs(om + k * u * d.z), 0.3 * om);
-		motion += w.zeta2 * k * d.z / omE;
 	}
 	const double cap = kDriftMax * v.mass * kGrav;
 	force = Vec3(Clamp(fx, -cap, cap), 0, Clamp(fz, -cap, cap));
 	yaw = Clamp(n, -cap * L, cap * L);
-	motionK = motion / energy;
 }
 } // namespace ss

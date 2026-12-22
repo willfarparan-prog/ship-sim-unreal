@@ -73,7 +73,8 @@ are a few hundred triangles each.
   exactly what the browser's does, and that nobody runs aground or collides;
   `fftsea.sh` checks the sea (spectrum, FFT, what the boats read against what the
   water draws); `wake.sh` checks the wake simulation (stable, V-shaped, churn
-  behind the screws, cost); `spray.sh` checks the spray and what it costs;
+  behind the screws, cost); `hullwater.sh` checks where the water meets each
+  hull, and that the big ships make way into a long head sea; `spray.sh` checks the spray and what it costs;
   `weather.sh` checks the weather (wind, squalls, fog, forecasts, sun and moon)
   against the browser's, from the same seeds; `lights.sh` checks which lamps
   show from where, and the buoys' flashes; `sound.sh` checks the sound's pitches,
@@ -100,7 +101,8 @@ are a few hundred triangles each.
 - `Tools/walker` - `install.sh` copies in Epic's mannequin, `rig.py` rigs your
   own character onto it (see Walking about).
 - `Tools/unreal/setup.py` - rebuilds the boat meshes, materials and level
-  (`SHIPSIM_STEPS=ocean` rebuilds only the water material, `wakes` only the
+  (`SHIPSIM_STEPS=ocean` rebuilds only the water material, `foam` only the foam
+  map's, `wakes` only the
   bow-wave and trail materials, `wakefield` only the graphics card's wake grids).
 
 ## Walking about
@@ -538,7 +540,7 @@ it. (The share measured is doubled to make up for the zones.)
 render targets drawn one from the other each frame), fixed to the water:
 - **R:** foam left behind: fading with a time constant of 0.7 wave periods (3-12 s), plus what a breaking crest lays down while it passes, by the same strict test the shader draws the crest with. (Any looser edge let about six times as much through and the map filled up.)
 - **G:** its age.
-- **B:** a separate **hull-contact mask**: a band along each hull's waterline (the eight nearest boats and traffic ships, fine at the bow, full to the transom), stronger with speed through the water and sea state, fading in about 2.5 s, so a moving hull leaves foam down its sides.
+- **B:** a separate **hull-contact mask**: a band along each hull's waterline (the eight nearest boats and traffic ships), stronger with speed through the water and sea state, fading in about 2.5 s, so a moving hull leaves foam down its sides. Your boats' line is where the water really meets their sections this frame (`FindHullLine` in `SimCore/BowWave`), so a bow lifted clear, or a boat in the air, has no foam under it, and the wakes' foam keeps to the same wet part; traffic ships have a fixed waterplane, fine at the bow, full to the transom.
 
 Each frame the map drifts down the wind at 3% of the wind speed and is
 smeared half a texel either way along it. Beyond it the whitecaps fall back

@@ -3,8 +3,10 @@
 Run from the project folder:
   UnrealEditor-Cmd ShipSim.uproject -run=pythonscript -script=Tools/unreal/setup.py
 or inside the editor: Tools > Execute Python Script.
-Pass the words boats, cockpits, frickie, apache, superyacht2, materials, ocean, beach, plants, roads, seasounds, navaids, marinas, props, rocks, rockmats, wakes, walker, jason or level in the SHIPSIM_STEPS
+Pass the words boats, cockpits, frickie, apache, superyacht2, materials, ocean, foam, wakefield, beach, plants, roads, seasounds, navaids, marinas, props, rocks, rockmats, wakes, walker, jason or level in the SHIPSIM_STEPS
 environment variable to redo only part of it (boats brings in the helms too;
+foam makes only the foam map's material and wakefield the wake grids', without
+the ocean's;
 cockpits brings in only the helms: Tools/export/models/cockpit_*.glb; walker
 makes the boats' decks walkable and sets up the on-foot character: run
 Tools/walker/install.sh first; jason brings in your own character, made by
@@ -1125,7 +1127,8 @@ def wake_field_materials():
 
     boats = []
     for k in range(16):
-        boats += [("BoatP%d" % k, (0.0, 0.0, 0.0, -1.0)), ("BoatD%d" % k, (1.0, 1.0, 0.0, 0.0)), ("BoatE%d" % k, (0.0, 0.0, 1.0, 0.0))]
+        boats += [("BoatP%d" % k, (0.0, 0.0, 0.0, -1.0)), ("BoatD%d" % k, (1.0, 1.0, 0.0, 0.0)), ("BoatE%d" % k, (0.0, 0.0, 1.0, 0.0)),
+                  ("BoatF%d" % k, (-1.0, 1.0, 0.0, 0.0))]
     make("M_WakeSrc", "wake_src.hlsl", ["State"], [("Grid", (1024.0, 0.7, 0.0, 0.0))] + boats, [])
     make("M_WakeStep", "wake_step.hlsl", ["State", "Src"], [("Grid", (1024.0, 0.7, 0.0, 0.0)), ("Step", (2.0, 1.0, 0.02, 1.0 / 30))], [("FoamFade", 0.997)])
     make("M_WakeDraw", "wake_draw.hlsl", ["State"], [("Grid", (1024.0, 0.7, 0.0, 0.0))], [])
@@ -1356,6 +1359,8 @@ def foam_material():
     for k in range(8):
         inputs.append(("Hull%d" % k, vector("Hull%d" % k, (0.0, 0.0, 1.0, 0.0))))
         inputs.append(("HullDim%d" % k, vector("HullDim%d" % k, (1.0, 1.0, 0.0, 1.0))))
+        for part in ("HullSA%d", "HullSB%d", "HullPA%d", "HullPB%d"):
+            inputs.append((part % k, vector(part % k, (0.0, 0.0, 0.0, 0.0))))
     out = custom(material, -700, 0, "Foam map", code, inputs, unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     mel.connect_material_property(out, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.recompile_material(material)
@@ -3215,8 +3220,9 @@ if "materials" in STEPS or "wakefield" in STEPS:
     wake_field_materials()
 if "ocean" in STEPS and "materials" not in STEPS:
     ocean_material()
-if "ocean" in STEPS or "materials" in STEPS:
+if "ocean" in STEPS or "materials" in STEPS or "foam" in STEPS:
     foam_material()
+if "ocean" in STEPS or "materials" in STEPS:
     ripple_material()
 if "materials" in STEPS or "wakes" in STEPS:
     bowwave_material()
