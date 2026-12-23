@@ -281,8 +281,11 @@ branch `main`). Only what Unreal can't rebuild is kept: `Source`, `Config`,
 `DerivedDataCache`, and the downloads that can be fetched again: the
 OpenStreetMap extracts (`Tools/roads/osm`), the Python tools' `.venv`, and the
 licensed scans the roads are textured with (`Tools/textures/ground`,
-`Content/Textures/Ground`; see Roads). No file is near GitHub's 100 MB limit, so there is no Git
-LFS; add it before committing big textures or meshes. `Play.command` finds the
+`Content/Textures/Ground`; see Roads). The landmark models (`Tools/landmarks/models`, `.glb` and
+`.npz`) are in Git LFS, set in `.gitattributes`: install `git-lfs` and run
+`git lfs install` once before cloning, or `git lfs pull` after, else they are
+only small pointer files. GitHub refuses any other file over 100 MB, so add
+big textures or meshes to LFS before committing them. `Play.command` finds the
 engine under your home folder, or wherever `SHIPSIM_UE` points.
 
 ## Ship physics
