@@ -603,13 +603,16 @@ void FShipSession::FlySpray(double Dt)
 		ss::Vessel& V = *Boat.Vessel;
 		if (!bSpray || !Boat.bLive || std::hypot(V.pos.x - Player.x, V.pos.z - Player.z) > kSprayRange) continue;
 		Sea.shelter = Boat.Shelter;
-		Spray.Emit(V, Dt);
+		// (The water against her bow throws its own: FlyWakes.)
+		Spray.Emit(V, Dt, bBowWaves && BowWaves[&Boat - Boats.data()] != nullptr);
 		// A hard slam leaves white water on the sea behind it.
 		const ss::Spray::Slam Slam = Spray.LastSlam();
 		if (&V == &Current() && Slam.amount > 0) Wake.Splash(Slam.x, Slam.z, Slam.r, Slam.amount);
 	}
 	if (bSpray) Spindrift(Dt);
-	Spray.Update(Dt);
+	// (the wind a few metres up, less than at the mast)
+	const double Blows = FMath::DegreesToRadians(Sea.windFrom + 180), Wind = Sea.windSpeed * 0.6;
+	Spray.Update(Dt, FMath::Sin(Blows) * Wind, -FMath::Cos(Blows) * Wind);
 	Sea.time = Was;
 	Sea.shelter = WasShelter;
 }

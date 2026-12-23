@@ -134,7 +134,8 @@ void AShipWakeField::StepGrid(FGrid& G, const TArray<const FWakeHull*>& Near, do
 				P = FLinearColor(H.X - G.CX, H.Z - G.CZ, FMath::Sin(A), -FMath::Cos(A));
 				D = FLinearColor(H.HalfLength, H.HalfBeam, H.Depth * In, H.Plane);
 				E = FLinearColor(H.Speed, H.Churn * In, H.Draft * In, 1);
-				F = FLinearColor(H.WetAft, H.WetFore, 0, 0);
+				// (the crest's width in tenths of a metre and how much in one number: see wake_src.hlsl)
+				F = FLinearColor(H.WetAft, H.WetFore, H.CrestAt, FMath::Clamp(FMath::RoundToDouble(H.CrestWide * 10), 1.0, 200.0) + FMath::Clamp(H.Crest * In, 0.0, 0.99));
 			}
 		}
 		SrcMat->SetVectorParameterValue(*FString::Printf(TEXT("BoatP%d"), K), P);

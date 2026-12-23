@@ -23,7 +23,7 @@ Rules of the Road.
 | T, [ ] | autopilot (off, heading, NAV with a waypoint), course | X, d-pad left/right |
 | G, I, R | anchor, engines, right the boat | |
 | 1-5 | tug, tanker, container ship, speedboat (the Apache), yacht; 5 again goes to Frickie's yacht, if she is built | |
-| V | chase / helm / top view | Y |
+| V | chase / helm / top / Ocean Drive (free sailing) | Y |
 | Tab | leave the helm and walk about; near a helm, take it (see Walking about) | right-stick click |
 | Esc | the pause menu: map, missions, career and saves, weather, graphics, controls | |
 | M | the full-screen map (pauses the game) | Back (View) |
@@ -75,6 +75,8 @@ are a few hundred triangles each.
   water draws); `wake.sh` checks the wake simulation (stable, V-shaped, churn
   behind the screws, cost); `hullwater.sh` checks where the water meets each
   hull, and that the big ships make way into a long head sea; `spray.sh` checks the spray and what it costs;
+  `bowspray.sh` checks the bow wave the game draws and the spray off it (height,
+  soundness, that a rough sea throws more, cost);
   `weather.sh` checks the weather (wind, squalls, fog, forecasts, sun and moon)
   against the browser's, from the same seeds; `lights.sh` checks which lamps
   show from where, and the buoys' flashes; `sound.sh` checks the sound's pitches,
@@ -103,7 +105,54 @@ are a few hundred triangles each.
 - `Tools/unreal/setup.py` - rebuilds the boat meshes, materials and level
   (`SHIPSIM_STEPS=ocean` rebuilds only the water material, `foam` only the foam
   map's, `wakes` only the
-  bow-wave and trail materials, `wakefield` only the graphics card's wake grids).
+  bow-wave, spray and trail materials, `wakefield` only the graphics card's wake grids).
+
+## Driving on Ocean Drive
+
+Double-click `Drive.command` to start on foot in South Beach, or press **V**
+three times from the chase camera while free sailing. Walk up to either side of
+the orange Cayo GT and press **F** when the prompt appears. Stop and press **F**
+again to get out. The boat continues sailing while you are away.
+
+| Key | On the street | Gamepad |
+|---|---|---|
+| WASD | Walk toward the car, then accelerate, steer and brake. Hold S to reverse. | Left stick, RT / LT for gas and brake |
+| F | Enter or leave near a door | X |
+| V | First or third person on foot. Chase, hood or high chase while driving. | Y |
+| Mouse | Look around on foot or orbit the chase camera | Right stick |
+| Space | Jump on foot or use the handbrake | A |
+| R | Reset the car and walker to Ocean Drive | |
+| Tab | Return to the boat and end the drive | Right-stick click |
+| O / H | Change time of day / toggle help | |
+
+The car uses the roads, land, bridges and city blocks around you. Landmark
+collisions use approximate footprints. Posts, hydrants, bins and barriers have
+collision nearby. Foliage and some smaller props are decorative.
+The car resets when you leave street mode. Saves record the marine simulation.
+
+The driver uses the same character mesh you walk with, posed at the wheel.
+To examine the model from outside, orbit the chase camera while stopped.
+For studio views of the parked car, run the following command. The two
+renders go in `Saved/Car`.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b Tools/car/CayoGT.blend -P Tools/car/preview.py
+```
+
+The editable model is `Tools/car/CayoGT.blend`. Regenerate it and its two
+GLBs from the project root with the commands below. The first command
+overwrites the Blender file, so save any hand edits under a separate name.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 -P Tools/car/cayo.py
+"$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/ShipSim.uproject" -run=pythonscript -script="$PWD/Tools/car/import_car.py" -unattended
+```
+
+Here `UE` is the UE 5.8 install directory. The imported assets live in
+`Content/Cars`. Compile `Tools/car/test_drive.cpp` with its first-line command
+to test the handling. Launch the game with `-ShipDriveTest -ShipShots=<folder>`
+to exercise the keys, take pictures and exit. Set `-abslog=<folder>/run.log`
+and use `python3 Tools/car/verify.py <folder>` to check the results.
 
 ## Walking about
 
@@ -823,17 +872,32 @@ Testing: `-ShipNoRoads` leaves the roads out.
   boat (in front of the propeller when you go astern), growing with throttle:
   white churned water at the stern, a milky turquoise cloud that lasts half a
   minute behind a big ship, a rough, boiling surface.
-- **Spray** (`SimCore/Spray`, `Game/ShipSpray`): drops thrown from the bow, from
-  slams, off the chines of the planing speedboat and, for it, a rooster tail;
-  drawn as streaks stretched along their motion. Cost: well under 0.1 ms a
-  frame and at most 2000 drops.
-- **Bow waves** (`SimCore/BowWave`, `Game/ShipWakes`): a strip of water down
-  each side of every boat near the camera, from the stem to the transom, rising
-  in a curl at the bow and against the hull, white where it breaks, streaming aft
-  with the flow, and falling back as she slows. It reads her hull from 33 sections
-  exported from the browser's models and matches the browser's to a tenth of a
-  millimetre (`Tools/parity/bowwave.sh`). Drawn with `M_BowWave`, which lights
-  it like the sea. Off on the Graphics page, or beyond about 900 m.
+- **Spray** (`SimCore/Spray`, `Game/ShipSpray`): drops, mist and ragged lumps of
+  torn white water. It comes off the bow wave itself (`SimCore/BowWave`'s
+  `Throw`): small lumps toss off the crest as it tumbles; a bow driving into a
+  wave throws a sheet, more and faster the harder she hits; a planing boat flings
+  sheets sideways from where her bottom meets the water, and her drives throw a
+  rooster tail. Slams further aft come from the hull. All of it blows downwind.
+  `M_Spray` (`Tools/unreal/spray.hlsl`) tears the lumps open as they fly and
+  lights them by the sun and sky, so they are dark at night; each is smeared
+  along its motion past the camera, not over the sea. At most 3000 pieces.
+- **Bow waves** (`SimCore/BowWave`, `Game/ShipWakes`): the water a bow throws up,
+  down each side of every boat near the camera. It starts where she really enters
+  the water, opens out as a wedge, leans over its face and breaks into lumps that
+  run aft; white where it tumbles, dark as the sea where it does not. Its height
+  is that of a steady bow wave for her speed, draught and how fast her forebody
+  opens, less what breaking takes out: about 1.3 m on the tug, 1.9 m on the yacht
+  and 2.8 m on the container ship at full ahead in a calm. It reads her hull from
+  33 sections exported from the browser's models. The browser's own coarser strip
+  is still there for `Tools/parity/bowwave.sh`, which holds it to a tenth of a
+  millimetre (`Vessel::classicHydro`); the game draws the finer one (the skin),
+  which `Tools/parity/bowspray.sh` checks. About 0.3 ms of processor a boat; with
+  the new spray and foam band, about 0.7 ms more of GPU a frame on the Air than
+  the old strip (`Tools/perf/bench.sh`, 2026-12-22).
+  The breaking crest also leaves a white band on the sea, running off at about 20
+  degrees (`Tools/unreal/wake_src.hlsl`); traffic ships leave one too.
+  Drawn with `M_BowWave`, in the sea's own colours and light. Off on the Graphics
+  page, or beyond about 900 m.
 - **Foam trails** (`SimCore/Ribbon`): a ribbon of foam behind each of your
   boats and the four nearest traffic ships under way within 1.5 km, spreading and
   fading over half a minute or so. Behind the boat you drive it takes over where
@@ -855,6 +919,11 @@ Testing: `-ShipNoRoads` leaves the roads out.
   below that water), `-ShipBowWaves=0` (no bow waves, to compare),
   `-ShipTrafficWait=<s>` (lie off the traffic ship that much longer before its
   picture) and `-ShipVisitPitch=<radians>` (look down on her from higher).
+  With `-ShipSeaFilm`, `-ShipViews=<yaw>,<pitch>,<zoom>,<along>,<up>;...` takes a
+  picture from each of those angles in one run instead (`view-0.png` and on;
+  `along` is what it looks at, 1 her stem and -1 her stern, `up` metres above her
+  middle), and `-ShipBurst` holds each until spray is flying.
+  `-ShipAt=<x>,<z>,<heading>,<knots>` starts her heading that way at that speed.
   With the bow waves and trails, a full picture run held 60 frames a second at
   11.9 ms of GPU a frame.
 
@@ -1615,7 +1684,7 @@ Schwartz replanting, Raymond Jungles's 2010 water-garden block), and Google Maps
 and Street View of 2021 and 2025. Eight blocks of flagstone paving in rose and grey with sidewalk
 bands and zebra-striped centre walks, zebra crossings on asphalt over each cross street, curbed
 planting beds carpeted with groundcover and planted with the game's own tropical-plant meshes (about
-1,980 clumps, low at the edges and taller in the middle), pools with copings, Lapidus's white shelters
+1,734 clumps, low at the edges and taller in the middle), pools with copings, Lapidus's white shelters
 (the long curved one by Lenox), lamp posts and cafe terraces with umbrellas and the game's bistro
 sets; the palms (coconut and date) are the game's own too, in rows down both sidewalks and in the
 larger beds, with island trees in the five largest beds. The frontage buildings are the game's. Every block's paving
@@ -1722,6 +1791,30 @@ and the lamp posts light the plaza.
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/bass_blender.py -- --render day night street match
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py bass
     Tools/landmarks/shots.sh bass-front -1233.05,-3841.49 0.9367,0.3502 2.0 9.5 -ShipLookUp=7
+
+**Miami Beach City Hall**, 1700 Convention Center Drive (William Lane, 1977),
+`Tools/landmarks/city_hall.py`, modelled in Blender (`Tools/landmarks/city_hall_blender.py`).
+Sources: OpenStreetMap way 296949744 (the plan: a 48.2 m east front, the north-east
+corner a quarter-ellipse drum) and Street View panoramas on Convention Center Drive
+(Aug 2026), solved as cameras: two panoramas agree on the fascia top (15.1 m), the L4
+slab (12.35 m), the L3 and L2 window bands (8.8 to 10.5 and 4.95 to 6.5 m) and the 7.55 m
+pier pitch to about 0.3 m. Wikimedia Commons has no photograph of this building. White
+painted concrete tiers stepping out over a recessed ground floor, bronze-framed ribbon
+windows, the sailboat roundel on its raised wall over the glazed entrance lobby, the big
+square column, the double-height portico with its balconies, the mural on the drum, the
+circular skylight, the lawn berm with its ficus hedge, the herringbone-paver forecourt,
+the round MIAMI BEACH / CITY HALL agave planter, palms and lamp posts. All materials are
+the shared landmark ones (Stucco with the weathering baked in). Estimates: the plan's
+position (the OSM edge may be the wall or the roof edge; the model sits between, up to
+about 2 m off), the west and north faces and everything behind the front (copied from the
+east pattern), the ground floor behind the berm, the portico's depth and balconies, the
+roof, skylight and equipment, the berm, all planting, and the mural's drawing (a stand-in
+figure). At night the offices glow, the lobby and portico are lit, the roundel wall,
+column and mural are flooded, and hedge uplights wash the front.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/city_hall_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py city_hall
+    Tools/landmarks/shots.sh ch-front-day -1761.4,-3333.4 1,0 2.6 8.5 -ShipLookUp=8
 
 **Trinity Episcopal Cathedral**, 464 NE 16th Street at N Bayshore Drive, Miami (H. Hastings
 Mundy, 1922-25; National Register 1980), `Tools/landmarks/trinity_cathedral.py`, modelled in
@@ -1867,6 +1960,30 @@ surfaces wear the landmarks' Poly Haven scans.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py ingraham
     Tools/landmarks/shots.sh ing-night -7304,-1279.4 -0.75,0.66 1.6 21.3 -ShipLookUp=9
 
+**The Miami-Dade County Courthouse**, 73 West Flagler Street, downtown Miami (A. Ten Eyck
+Brown with August Geiger, 1925-28; 110 m, Florida's tallest building for 34 years),
+`Tools/landmarks/courthouse.py`, modelled in Blender (`Tools/landmarks/courthouse_blender.py`)
+as it stands in 2026, just emptied of its courts: the granite base block by block, the fluted
+Doric porticoes on Flagler and 1st Streets with their coffered ceilings, wall lanterns and
+bronze doors, the engaged columns of the sides, the second base with its leafy capitals, the
+shaft's steel casements, the eight-sided crown with four carved pediments, and the stepped lead
+roof; round it the steps, the slate terrace and its cast-stone balustrade, the ramp, the Flagler
+statue, the flags, the bronze lamps, hedges and palms. Sources: the National Register
+nomination (88002983: materials, storeys, the base 168 ft square), OpenStreetMap way 294683600
+(place and bearing), Google Street View (2026, all four sides) and satellite imagery
+(measurements only, no textures), and Wikimedia Commons photographs. Measured by fitting
+cameras to the panoramas and an aerial, to about 0.15 m up to the shaft's top; the crown's
+heights are good to 0.5-1 m. Estimates: every depth and projection, the portico past its
+columns, the carvings' relief, the roof's tiers, the exact spots of the furniture, which windows
+are lit, and all the floodlighting (no dated night photograph was found). Compromises: the
+garage doors stand at street level, as the game's ground cannot dip; the game's date palms
+stand in for sabal palms; and the pavement runs 2 to 6 m further out than the real one, to the
+game's kerbs (`KERBS` and `settle()`). It wears the landmarks' Poly Haven scans.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/courthouse_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py courthouse
+    Tools/landmarks/shots.sh court-day -7800.3,-1403.7 0.42,0.907 8.2 15 -ShipLookUp=48
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time
@@ -1876,30 +1993,6 @@ the real roads and coast:
 - Where OpenStreetMap has them (`Content/Data/street.bin`, from
   `Tools/props/street.py`): the street lights, moved to the kerbside of the
   nearest road with the arm out over it; the wooden power poles along the power
-**Miami Beach City Hall**, 1700 Convention Center Drive (William Lane, 1977),
-`Tools/landmarks/city_hall.py`, modelled in Blender (`Tools/landmarks/city_hall_blender.py`).
-Sources: OpenStreetMap way 296949744 (the plan: a 48.2 m east front, the north-east
-corner a quarter-ellipse drum) and Street View panoramas on Convention Center Drive
-(Aug 2026), solved as cameras: two panoramas agree on the fascia top (15.1 m), the L4
-slab (12.35 m), the L3 and L2 window bands (8.8 to 10.5 and 4.95 to 6.5 m) and the 7.55 m
-pier pitch to about 0.3 m. Wikimedia Commons has no photograph of this building. White
-painted concrete tiers stepping out over a recessed ground floor, bronze-framed ribbon
-windows, the sailboat roundel on its raised wall over the glazed entrance lobby, the big
-square column, the double-height portico with its balconies, the mural on the drum, the
-circular skylight, the lawn berm with its ficus hedge, the herringbone-paver forecourt,
-the round MIAMI BEACH / CITY HALL agave planter, palms and lamp posts. All materials are
-the shared landmark ones (Stucco with the weathering baked in). Estimates: the plan's
-position (the OSM edge may be the wall or the roof edge; the model sits between, up to
-about 2 m off), the west and north faces and everything behind the front (copied from the
-east pattern), the ground floor behind the berm, the portico's depth and balconies, the
-roof, skylight and equipment, the berm, all planting, and the mural's drawing (a stand-in
-figure). At night the offices glow, the lobby and portico are lit, the roundel wall,
-column and mural are flooded, and hedge uplights wash the front.
-
-    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/city_hall_blender.py -- --render day night street match
-    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py city_hall
-    Tools/landmarks/shots.sh ch-front-day -1761.4,-3333.4 1,0 2.6 8.5 -ShipLookUp=8
-
   lines, each crossarm square to its line, strung pole to pole with three wires
   from the crossarm ends and the top and a cable lower down, sagging between
   (the engine's cylinder, stretched); the bus shelters, open side to the road
@@ -1909,7 +2002,8 @@ column and mural are flooded, and hedge uplights wash the front.
 - Along the roads: street lights where the map has none near (main roads both
   sides, staggered, the arm over the road; streets one side; motorways every
   60 m), fire hydrants at the kerb, electrical cabinets, manholes in the lanes and
-  patches and cracks on the asphalt, weeds along the kerb and dry leaves. Nothing
+  patches and cracks on the asphalt, weeds along the kerb and dry leaves. A landmark's lot
+  gets none of the small things, only its lights, signals, signs and hydrants. Nothing
   goes on a slip road or in another road's surface. The sidewalks and verges
   stand up a 15 cm concrete kerb from the road (`kKerb` in `SimCore/Roads.h`),
   their outside edge and ends closed down to the ground.

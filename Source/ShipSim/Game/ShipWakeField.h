@@ -39,6 +39,9 @@ struct FWakeHull
 	double Speed = 0;            // m/s through the water
 	double Churn = 0;            // 0..1, how hard the screws work
 	double WetAft = -1, WetFore = 1;  // the part of her in the water, shares of half her length (fore below aft: none)
+	// The breaking crest of her bow wave (ss::BowWave::Breaker): metres aft of the
+	// stem where it leaves the hull, its width, how much (0..1).
+	double CrestAt = 0, CrestWide = 1, Crest = 0;
 };
 
 UCLASS()

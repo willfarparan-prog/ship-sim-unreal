@@ -1,4 +1,6 @@
 #include "ShipProps.h"
+#include "Components/BoxComponent.h"
+#include "Components/PointLightComponent.h"
 
 #include "ShipLandmarks.h"
 
@@ -224,9 +226,14 @@ TArray<AShipProps::FProp> AShipProps::FPlace::Make(int32 TileX, int32 TileZ) con
 	const FIntPoint Tile(TileX, TileZ);
 	const double CX = (TileX + 0.5) * kTile, CZ = (TileZ + 0.5) * kTile;
 	const auto Mine = [&](double X, double Z) { return Cell(X, Z, kTile) == Tile; };
+	// The small stuff scattered about by rule. A real place modelled (Tools/landmarks) brings
+	// its own, so none goes on its lot; its street lights, signals, signs and hydrants stay.
+	static const TSet<FString> Clutter = {TEXT("bin_street"), TEXT("bin_beach"), TEXT("newsbox"), TEXT("bikerack"), TEXT("bollard"),
+		TEXT("planter"), TEXT("bistro"), TEXT("aframe"), TEXT("cabinet"), TEXT("dumpster"), TEXT("wheelstop"), TEXT("grass"), TEXT("leaves"), TEXT("plant")};
 	// A model's foot at (x, y, z), turned by Yaw.
 	const auto Add = [&](int32 K, double X, double Y, double Z, double Yaw, double Scale = 1) {
 		if (K < 0) return;
+		if (Clutter.Contains(Kinds[K].Role) && ShipLandmarks::Covers(X, Z, 1, 1)) return;
 		Out.Add({static_cast<uint16>(K), static_cast<float>(X - CX), static_cast<float>(Y), static_cast<float>(Z - CZ),
 				 static_cast<float>(Yaw), static_cast<float>(Scale)});
 	};
@@ -1339,6 +1346,9 @@ void AShipProps::Show(double CameraX, double CameraZ)
 		TArray<FProp> Props = It.Value().Get();
 		It.RemoveCurrent();
 		if (Far(Tile) > kDrop) continue;
+		auto& Objects = Roadside.FindOrAdd(Tile);
+		bStreetDirty = true;
+		const FVector Centre = ShipData::ToUE((Tile.X + .5)*kTile, 0, (Tile.Y + .5)*kTile);
 		TArray<TArray<FTransform>> ByKind;
 		ByKind.SetNum(P.Kinds.Num());
 		for (const FProp& Prop : Props)
@@ -1358,6 +1368,15 @@ void AShipProps::Show(double CameraX, double CameraZ)
 			const FVector S = K.Scale * Prop.Scale;
 			const FVector Foot = ShipData::ToUE(Prop.X, Prop.Y, Prop.Z) - Q.RotateVector(K.Pivot * S);
 			ByKind[Prop.Kind].Add(FTransform(Q, Foot, S));
+			const bool Lamp = K.Role.StartsWith(TEXT("light_"));
+			const bool Post = Lamp || K.Role == TEXT("signal") || K.Role == TEXT("pole") || K.Role.StartsWith(TEXT("sign_"));
+			if (Post || K.Role == TEXT("hydrant") || K.Role == TEXT("cabinet") || K.Role == TEXT("barrier") || K.Role == TEXT("bin_street"))
+			{
+				const FVector Base = Centre + ShipData::ToUE(Prop.X, Prop.Y, Prop.Z);
+				const FVector Half = Post ? FVector(11, 11, 190) : K.Size * (45 * Prop.Scale);
+				const FVector Bulb = Base + Q.RotateVector(FVector(K.Reach.X*170, K.Reach.Y*170, K.Size.Z*93) * Prop.Scale);
+				Objects.Add({Base, Half, Lamp ? Bulb : FVector::ZeroVector, Q});
+			}
 		}
 		TArray<UInstancedStaticMeshComponent*>& Made = Tiles.FindOrAdd(Tile);
 		for (int32 K = 0; K < ByKind.Num(); K++)
@@ -1389,6 +1408,7 @@ void AShipProps::Show(double CameraX, double CameraZ)
 	for (auto It = Tiles.CreateIterator(); It; ++It)
 	{
 		if (Far(It.Key()) <= kDrop) continue;
+		Roadside.Remove(It.Key());
 		for (UInstancedStaticMeshComponent* Part : It.Value())
 		{
 			Parts.RemoveSingleSwap(Part);
@@ -1415,4 +1435,74 @@ void AShipProps::Show(double CameraX, double CameraZ)
 		Tiles.Add(Tile);  // (furnished when it is ready; empty till then)
 		Pending.Add(Tile, Async(EAsyncExecution::ThreadPool, [Shared, Tile] { return Shared->Make(Tile.X, Tile.Y); }));
 	}
+}
+
+void AShipProps::Street(const FVector& At, double Night, bool Active)
+{
+	// Keep the instance meshes cheap. Only the nearby posts need bodies.
+	if (!Active)
+	{
+		for (auto& Box : Obstacles) Box->DestroyComponent();
+		for (auto& Light : Lights) Light->DestroyComponent();
+		Obstacles.Reset();
+		Lights.Reset();
+		bStreetDirty = true;
+		return;
+	}
+	if (bStreetDirty || FVector::DistSquared2D(At, LastStreet) > FMath::Square(1800.0))
+	{
+		bStreetDirty = false;
+		LastStreet = At;
+		int32 Count = 0;
+		TArray<FVector> Lamps;
+		const ss::Vec3 Sim = ShipData::FromUE(At);
+		const FIntPoint T = FPlace::Cell(Sim.x, Sim.z, kTile);
+		for (int32 X = T.X-1; X <= T.X+1; X++)
+			for (int32 Z = T.Y-1; Z <= T.Y+1; Z++)
+			{
+				const auto* Items = Roadside.Find(FIntPoint(X,Z));
+				if (!Items) continue;
+				for (const FRoadside& Item : *Items)
+				{
+					if (FVector::DistSquared2D(At, Item.Foot) > FMath::Square(7200.0)) continue;
+					if (!Item.Lamp.IsZero()) Lamps.Add(Item.Lamp);
+					if (Count == Obstacles.Num())
+					{
+						UBoxComponent* Box = NewObject<UBoxComponent>(this, NAME_None, RF_Transient);
+						Box->SetGenerateOverlapEvents(false);
+						Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+						Box->SetCollisionResponseToAllChannels(ECR_Ignore);
+						Box->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+						Box->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Block);
+						Box->SetCanEverAffectNavigation(false);
+						Box->RegisterComponent();
+						Obstacles.Add(Box);
+					}
+					auto& Box = Obstacles[Count++];
+					Box->SetBoxExtent(Item.Half, false);
+					Box->SetWorldLocationAndRotation(Item.Foot + FVector(0,0,Item.Half.Z), Item.Facing);
+					Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+				}
+			}
+		while (Count < Obstacles.Num()) Obstacles[Count++]->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Lamps.Sort([&](const FVector& A, const FVector& B) { return FVector::DistSquared(A,At) < FVector::DistSquared(B,At); });
+		const int32 N = FMath::Min(10, Lamps.Num());
+		while (Lights.Num() > N) Lights.Pop()->DestroyComponent();
+		for (int32 I = 0; I < N; I++)
+		{
+			if (I == Lights.Num())
+			{
+				auto* Light = NewObject<UPointLightComponent>(this, NAME_None, RF_Transient);
+				Light->SetCastShadows(false);
+				Light->SetAttenuationRadius(2400);
+				Light->SetSourceRadius(32);
+				Light->SetLightColor(FLinearColor(1, .79f, .61f));
+				Light->SetIntensityUnits(ELightUnits::Candelas);
+				Light->RegisterComponent();
+				Lights.Add(Light);
+			}
+			Lights[I]->SetWorldLocation(Lamps[I]);
+		}
+	}
+	for (auto& Light : Lights) Light->SetIntensity(Night * 145);
 }

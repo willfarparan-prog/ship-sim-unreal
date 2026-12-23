@@ -28,6 +28,8 @@ namespace ShipLandmarks
 		/** Whether a box of half sizes (HX, HZ) round (X, Z) stands on it. */
 		bool Covers(double PX, double PZ, double HX = 0, double HZ = 0) const;
 	};
+	/** Buildings and terraces, excluding open areas of their lots. */
+	const std::vector<FLot>& Buildings();
 	/** Every landmark's lot (Content/Data/landmarks.json; empty without it). */
 	const std::vector<FLot>& Lots();
 	bool Covers(double X, double Z, double HX = 0, double HZ = 0);

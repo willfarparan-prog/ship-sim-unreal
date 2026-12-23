@@ -663,3 +663,77 @@ void AShipWorld::SetLook(double DrawMetres, bool bBuildings)
 		RoadAt = FVector2D(1e12, 1e12);
 	}
 }
+
+void AShipWorld::ClearStreetCollision()
+{
+	if (StreetFloor) StreetFloor->DestroyComponent();
+	StreetFloor = nullptr;
+}
+
+void AShipWorld::StreetCollision(const FVector& At)
+{
+	// Only cook the walking/driving neighbourhood. Large land triangles can
+	// span an entire island, so keep intersections even with no vertex inside.
+	if (StreetFloor && FVector::DistSquared2D(At, StreetFloor->GetComponentLocation()) < FMath::Square(8000.0)) return;
+	if (Roads) UpdateRoads(At);
+	constexpr double Range = 16000;
+	const FVector Origin(At.X, At.Y, 0);
+	TArray<FVector> Verts;
+	TArray<int32> Indices;
+	const auto Copy = [&](UProceduralMeshComponent* Part) {
+		if (!Part) return;
+		const FVector D = Part->Bounds.Origin - Origin;
+		const FVector Extent = Part->Bounds.BoxExtent;
+		if (FMath::Abs(D.X) > Range + Extent.X || FMath::Abs(D.Y) > Range + Extent.Y) return;
+		const FVector Off = Part->GetComponentLocation() - Origin;
+		for (int32 S = 0; S < Part->GetNumSections(); ++S)
+		{
+			const FProcMeshSection* Section = Part->GetProcMeshSection(S);
+			if (!Section) continue;
+			const auto& Idx = Section->ProcIndexBuffer;
+			const auto& V = Section->ProcVertexBuffer;
+			for (int32 I = 0; I + 2 < Idx.Num(); I += 3)
+			{
+				const FVector A = Off + V[Idx[I]].Position;
+				const FVector B = Off + V[Idx[I + 1]].Position;
+				const FVector C = Off + V[Idx[I + 2]].Position;
+				if (FMath::Min3(A.X, B.X, C.X) > Range || FMath::Max3(A.X, B.X, C.X) < -Range ||
+					FMath::Min3(A.Y, B.Y, C.Y) > Range || FMath::Max3(A.Y, B.Y, C.Y) < -Range) continue;
+				Indices.Add(Verts.Add(A));
+				Indices.Add(Verts.Add(B));
+				Indices.Add(Verts.Add(C));
+			}
+		}
+	};
+	for (const auto& Part : Parts) Copy(Part);
+	for (const auto& Pair : RoadParts) Copy(Pair.Value);
+	// Modelled hotels replace the ordinary box meshes. Use the same footprints
+	// as the chart so open roads do not get blocked by oversized model bounds.
+	for (const auto& B : ShipLandmarks::Buildings())
+	{
+		const FVector P = ShipData::ToUE(B.X, 2, B.Z) - Origin;
+		if (P.Size2D() > Range * 1.42 + (B.HW + B.HD) * 100) continue;
+		const FVector X = FVector(-B.S, B.C, 0) * (B.HW * 100);
+		const FVector Y = FVector(-B.C, -B.S, 0) * (B.HD * 100);
+		const FVector Base[] = {P-X-Y, P+X-Y, P+X+Y, P-X+Y};
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const int32 N = Verts.Num();
+			const FVector H(0, 0, 2200);
+			Verts.Append({Base[I], Base[(I+1)%4], Base[I]+H, Base[(I+1)%4]+H});
+			Indices.Append({N, N+2, N+1, N+1, N+2, N+3});
+		}
+	}
+	ClearStreetCollision();
+	StreetFloor = NewObject<UProceduralMeshComponent>(this, NAME_None, RF_Transient);
+	StreetFloor->SetupAttachment(RootComponent);
+	StreetFloor->SetRelativeLocation(Origin);
+	StreetFloor->SetHiddenInGame(true);
+	StreetFloor->SetCastShadow(false);
+	StreetFloor->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	StreetFloor->SetCollisionResponseToAllChannels(ECR_Ignore);
+	for (ECollisionChannel Channel : {ECC_Pawn, ECC_Camera, ECC_Vehicle})
+		StreetFloor->SetCollisionResponseToChannel(Channel, ECR_Block);
+	StreetFloor->RegisterComponent();
+	StreetFloor->CreateMeshSection(0, Verts, Indices, {}, {}, {}, {}, true);
+}

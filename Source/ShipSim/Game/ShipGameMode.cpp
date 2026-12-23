@@ -1,6 +1,7 @@
 #include "ShipGameMode.h"
 
 #include "ShipBoat.h"
+#include "ShipCar.h"
 #include "ShipCockpit.h"
 #include "ShipConsole.h"
 #include "ShipLights.h"
@@ -54,6 +55,12 @@
 #if WITH_EDITOR
 #include "ShaderCompiler.h"
 #endif
+
+namespace
+{
+	/** Testing (-ShipViews): what the chase camera looks at, how far forward of her middle (1 her stem; 0: as usual) and up (m). */
+	FVector2D TestAim(0, 0);
+}
 
 AShipGameMode::AShipGameMode()
 {
@@ -184,13 +191,10 @@ void AShipGameMode::BeginPlay()
 	if (Walker)
 	{
 		Walker->Follow(this);
-		Walker->SetActorHiddenInGame(true);
-		Walker->SetActorEnableCollision(false);
-		Walker->SetActorTickEnabled(false);
-		Walker->GetCharacterMovement()->SetComponentTickEnabled(false);
-		Walker->GetMesh()->SetComponentTickEnabled(false);
+		SetWalkerActive(false);
 	}
-	bWalkSoon = FParse::Param(FCommandLine::Get(), TEXT("ShipWalk"));
+	bDriveSoon = FParse::Param(FCommandLine::Get(), TEXT("ShipDrive"));
+	bWalkSoon = !bDriveSoon && FParse::Param(FCommandLine::Get(), TEXT("ShipWalk"));
 
 	if (APlayerController* PC = World->GetFirstPlayerController())
 	{
@@ -219,7 +223,7 @@ void AShipGameMode::BeginPlay()
 	if (FParse::Value(FCommandLine::Get(), TEXT("ShipUnderwater="), Value)) Settings.bUnderwater = Value != 0;
 	Settings.Apply(*this);
 
-	// Testing: -ShipAt=x,z moves the boat (sim metres from Government Cut).
+	// Testing: -ShipAt=x,z moves the boat (sim metres from Government Cut); -ShipAt=x,z,h,kt heads her h degrees too, already making kt knots.
 	FString At, East, South;
 	if (FParse::Value(FCommandLine::Get(), TEXT("ShipAt="), At, false) && At.Split(TEXT(","), &East, &South))
 	{
@@ -227,7 +231,15 @@ void AShipGameMode::BeginPlay()
 		const double X = FCString::Atod(*East), Z = FCString::Atod(*South);
 		Boat.Shelter = Boat.ShelterTarget = Session.Sea.ShelterAt(X, Z);
 		Session.Sea.shelter = Boat.Shelter;
-		Boat.Vessel->Place(X, Z, Boat.Vessel->def->spawnHeading);
+		FString Rest, Heading;
+		const bool bHeads = South.Split(TEXT(","), &Rest, &Heading);
+		Boat.Vessel->Place(X, Z, bHeads ? FCString::Atod(*Heading) : Boat.Vessel->def->spawnHeading);
+		FString Way;
+		if (bHeads && Heading.Split(TEXT(","), &Rest, &Way))
+		{
+			const double H = FMath::DegreesToRadians(FCString::Atod(*Heading)), Knots = FCString::Atod(*Way) * ss::kKnot;
+			Boat.Vessel->vel = ss::Vec3(FMath::Sin(H) * Knots, 0, -FMath::Cos(H) * Knots);
+		}
 		Boat.PrevPos = Boat.Vessel->pos;
 		Boat.PrevQ = Boat.Vessel->q;
 	}
@@ -353,7 +365,12 @@ void AShipGameMode::Tick(float DeltaSeconds)
 		PlaceActors(DeltaSeconds);
 	}
 	Debug.Draw(GetWorld(), Session);
-	if (bWalkSoon)
+	if (bDriveSoon && !Session.Job.Mission)
+	{
+		bDriveSoon = false;
+		GoAshore();
+	}
+	else if (bWalkSoon)
 	{
 		bWalkSoon = false;
 		LeaveHelm();
@@ -368,7 +385,7 @@ void AShipGameMode::Tick(float DeltaSeconds)
 	if (Cockpits.IsValidIndex(CockpitAwake))
 	{
 		SHIP_SCOPE(Cockpit);
-		Cockpits[CockpitAwake]->Update(*this, DeltaSeconds, CameraMode == EShipCamera::Helm && !bOnFoot, WeatherActor ? WeatherActor->ExposureStops() : 0);
+		Cockpits[CockpitAwake]->Update(*this, DeltaSeconds, CameraMode == EShipCamera::Helm && !bOnFoot && !Car, WeatherActor ? WeatherActor->ExposureStops() : 0);
 	}
 	if (!ShotDir.IsEmpty()) RunScreenshots();
 }
@@ -385,6 +402,11 @@ void AShipGameMode::ReadInput(float Dt)
 	};
 
 	WeatherNoteLeft = FMath::Max(0.0, WeatherNoteLeft - Dt);
+	if (Car)
+	{
+		StreetInput(PC, Dt);
+		return;
+	}
 	if (ReadJobKeys(PC)) return;
 	const bool bJob = Session.Job.Mission != nullptr;
 	// A job wants you at the helm.
@@ -442,6 +464,11 @@ void AShipGameMode::ReadInput(float Dt)
 	}
 	if (!bOnFoot && (Hit(EKeys::V) || Hit(EKeys::Gamepad_FaceButton_Top)))
 	{
+		if (CameraMode == EShipCamera::Top && !bJob)
+		{
+			GoAshore();
+			return;
+		}
 		CameraMode = static_cast<EShipCamera>((static_cast<int32>(CameraMode) + 1) % 3);
 		LookYaw = 0;
 		LookPitch = HelmPitch();
@@ -770,7 +797,7 @@ void AShipGameMode::ShowMenu(bool bOpen, int32 Tab)
 	// The world, its sounds included, stands still.
 	UGameplayStatics::SetGamePaused(this, bOpen);
 	// The menu needs the pointer; on foot the game takes it back afterwards.
-	if (bOnFoot) WalkInputMode(!bOpen);
+	if (bOnFoot || Car) WalkInputMode(!bOpen);
 }
 
 void AShipGameMode::ReadMenuInput(APlayerController* PC)
@@ -789,6 +816,7 @@ void AShipGameMode::ReadMenuInput(APlayerController* PC)
 void AShipGameMode::StartJob(FShipJob::EKind Kind)
 {
 	ShowMenu(false);
+	if (Car) LeaveStreet();
 	if (Session.Job.Mission) Session.Job.Close();
 	Session.Job.Open(Session, Kind);
 	LeaveAsked = 0;
@@ -820,6 +848,7 @@ void AShipGameMode::LoadSlot(int32 Slot)
 		return;
 	}
 	ShowMenu(false);
+	if (Car) LeaveStreet();
 	Say(FString::Printf(TEXT("Slot %d loaded: %s"), Slot, UTF8_TO_TCHAR(Session.Current().def->name.c_str())));
 }
 
@@ -932,7 +961,12 @@ void AShipGameMode::PlaceCamera(float Dt)
 
 	FRotator Rotation;
 	FQuat HelmRotation;
-	if (bOnFoot && Walker) PlaceWalkerCamera();
+	if (Car && !bOnFoot)
+	{
+		Car->View(Camera, Dt, CarLook, CarTilt, bSnap);
+		CameraPos = ShipData::FromUE(Camera->GetActorLocation());
+	}
+	else if (bOnFoot && Walker) PlaceWalkerCamera();
 	else if (CameraMode == EShipCamera::Helm)
 	{
 		// The eye the wheelhouse was built round, if she has one.
@@ -970,7 +1004,8 @@ void AShipGameMode::PlaceCamera(float Dt)
 		const double Pitch = FMath::Clamp(OrbitPitch + Def.chaseHeight * 0.3, -0.05, 1.45);
 		// -ShipLookUp=<m>: how high that spot is (3 m unless given; a building's middle, say).
 		static double LookUp = [] { double Up = 3; FParse::Value(FCommandLine::Get(), TEXT("ShipLookUp="), Up); return Up; }();
-		const ss::Vec3 Target = FMath::IsNaN(LookAt.X) ? Pos + ss::Vec3(0, Def.chaseTarget, 0) : ss::Vec3(LookAt.X, LookUp, LookAt.Y);
+		ss::Vec3 Target = FMath::IsNaN(LookAt.X) ? Pos + ss::Vec3(0, Def.chaseTarget, 0) : ss::Vec3(LookAt.X, LookUp, LookAt.Y);
+		if (TestAim.X != 0) Target = Pos + F * (Def.L / 2 * TestAim.X) + ss::Vec3(0, TestAim.Y, 0);
 		ss::Vec3 Want = Target + ss::Vec3(FMath::Sin(Yaw) * FMath::Cos(Pitch), FMath::Sin(Pitch), FMath::Cos(Yaw) * FMath::Cos(Pitch)) * Dist;
 		Sea.shelter = CameraShelter;
 		Want.y = FMath::Max(Want.y, Sea.SampleHeight(Want.x, Want.z) + 1.5);
@@ -985,7 +1020,7 @@ void AShipGameMode::PlaceCamera(float Dt)
 	}
 	bSnap = false;
 
-	const bool bAtHelm = CameraMode == EShipCamera::Helm && !bOnFoot;
+	const bool bAtHelm = CameraMode == EShipCamera::Helm && !bOnFoot && !Car;
 	const int32 Inside = bAtHelm ? Session.Active : -1;
 	if (Inside != GlassOff)
 	{
@@ -1075,6 +1110,12 @@ void AShipGameMode::PlaceCamera(float Dt)
 			const ss::HullLine& Line = Session.HullLines[I];
 			H.WetAft = Line.wet ? Line.aft : 1;
 			H.WetFore = Line.wet ? Line.fore : -1;
+			if (const ss::BowWave* Bow = Session.BowWaves[I].get(); Bow && Bow->visible)
+			{
+				H.CrestAt = Bow->breaker.enter + Bow->breaker.start;
+				H.CrestWide = Bow->breaker.width;
+				H.Crest = Bow->breaker.amount;
+			}
 			WakeHulls.Add(H);
 		}
 		for (const auto& Ship : Session.Traffic.ships)
@@ -1089,6 +1130,11 @@ void AShipGameMode::PlaceCamera(float Dt)
 				H.Depth = H.Draft = Ship->T->draft;
 				H.Speed = FMath::Abs(Ship->speed);
 				H.Churn = FMath::Clamp(H.Speed / 4, 0.0, 0.7);
+				// The crest at her bow, from her speed alone (as SimCore/BowWave, for a usual bow).
+				const double Ls = H.Speed * H.Speed / 9.81;
+				H.CrestAt = 0.25 * Ls;
+				H.CrestWide = FMath::Max(0.5, 0.3 * Ls);
+				H.Crest = 0.8 * FMath::SmoothStep(2.5, 6.0, H.Speed);
 				WakeHulls.Add(H);
 			}
 		// The grids lie round your boat (what you look at), or round the
@@ -1106,6 +1152,7 @@ void AShipGameMode::PlaceCamera(float Dt)
 	{
 		SHIP_SCOPE(Props);
 		PropsActor->Show(CameraPos.x, CameraPos.z);
+		if (Car) PropsActor->Street(bOnFoot ? Walker->Feet() : Car->GetActorLocation(), Session.Night, true);
 	}
 	if (RocksActor)
 	{
@@ -1115,6 +1162,7 @@ void AShipGameMode::PlaceCamera(float Dt)
 	if (SprayActor)
 	{
 		SHIP_SCOPE(SprayDraw);
+		if (Ocean) SprayActor->Light(Ocean->SunToward, Ocean->SunAt(ShipData::ToUE(CameraPos)), Ocean->FoamDetailTexture());
 		SprayActor->Show(Session.Spray, CameraPos);
 	}
 	if (SpindriftActor) SpindriftActor->Show(Ocean, Session.Sea.windSpeed, Session.bSpray);
@@ -1145,7 +1193,11 @@ void AShipGameMode::PlaceCamera(float Dt)
 		LightsActor->Show(Session, CameraPos, Camera, BoatActors, BuoyActors, bAtHelm,
 			WeatherActor ? WeatherActor->ExposureStops() : 0, Dt, NavAidsActor ? &NavAidsActor->Glows() : nullptr);
 	Sea.time = Was;
-	if (SoundActor) SoundActor->Show(Session, CameraPos, bAtHelm, Dt);
+	if (SoundActor)
+	{
+		if (Car) SoundActor->Street(Session, bOnFoot ? nullptr : &Car->Motion, Dt);
+		else SoundActor->Show(Session, CameraPos, bAtHelm, Dt);
+	}
 }
 
 void AShipGameMode::VisitShip(bool bBig)
@@ -1248,6 +1300,8 @@ void AShipGameMode::RunScreenshots()
 #endif
 	ShotTime += FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
 	KeyTest();
+	static const bool bDriveTest = FParse::Param(FCommandLine::Get(), TEXT("ShipDriveTest"));
+	if (bDriveTest) { DriveTest(); return; }
 	static const bool bStress = FParse::Param(FCommandLine::Get(), TEXT("ShipWalkStress"));
 	if (bStress)
 	{
@@ -1500,6 +1554,54 @@ void AShipGameMode::RunScreenshots()
 		if (FParse::Value(FCommandLine::Get(), TEXT("ShipPitch="), Look)) OrbitPitch = FMath::DegreesToRadians(Look);
 		if (FParse::Value(FCommandLine::Get(), TEXT("ShipZoom="), Look)) Zoom = Look;
 		static int32 Taken = 0;
+		// -ShipViews=<yaw>,<pitch>,<zoom>,<along>,<up>;...: a picture from each of
+		// these instead (view-0.png and on, 0.8 s apart), in one run: degrees,
+		// degrees, times, and what it looks at: how far forward of amidships
+		// (1 her stem, -1 her stern) and metres above her middle.
+		static const TArray<FString> Views = [] {
+			FString Text;
+			TArray<FString> Out;
+			if (FParse::Value(FCommandLine::Get(), TEXT("ShipViews="), Text, false)) Text.ParseIntoArray(Out, TEXT(";"));
+			return Out;
+		}();
+		if (Views.Num() > 0)
+		{
+			static int32 Set = -1;
+			static double Held = 0;
+			const double Since = ShotTime - FilmAt - Held - Taken * 0.8;
+			if (Taken >= Views.Num() || Since < 0) return;
+			TArray<FString> N;
+			Views[Taken].ParseIntoArray(N, TEXT(","));
+			if (N.Num() == 5)
+			{
+				OrbitYaw = -FMath::DegreesToRadians(FCString::Atod(*N[0]));
+				OrbitPitch = FMath::DegreesToRadians(FCString::Atod(*N[1]));
+				Zoom = FCString::Atod(*N[2]);
+				TestAim = FVector2D(FCString::Atod(*N[3]), FCString::Atod(*N[4]));
+			}
+			if (Set != Taken) bSnap = true;
+			Set = Taken;
+			if (Since < 0.6) return;
+			// -ShipBurst: not until spray flies (or half a minute has gone by).
+			static const bool bBurst = FParse::Param(FCommandLine::Get(), TEXT("ShipBurst"));
+			static double Waited = 0;
+			if (bBurst && Session.Spray.Full() < 0.4 && Waited < 30)
+			{
+				const double Dt = FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
+				Held += Dt;
+				Waited += Dt;
+				return;
+			}
+			Waited = 0;
+			UE_LOG(LogTemp, Display, TEXT("ShipViews: picture %d, %d drops in the air"), Taken, static_cast<int32>(Session.Spray.Drops().size()));
+			Shot(*FString::Printf(TEXT("view-%d.png"), Taken));
+			if (++Taken == Views.Num())
+			{
+				FTimerHandle Handle;
+				GetWorldTimerManager().SetTimer(Handle, [] { FPlatformMisc::RequestExit(false); }, 3.f, false);
+			}
+			return;
+		}
 		if (Taken < Film && ShotTime >= FilmAt + Taken * 0.5)
 		{
 			Shot(*FString::Printf(TEXT("film-%d.png"), Taken));
@@ -1664,14 +1766,9 @@ void AShipGameMode::LeaveHelm()
 	Session.Current().systems.thrusterCmd = 0;
 
 	const double Yaw = Boat->GetActorRotation().Yaw;
-	Walker->SetActorHiddenInGame(false);
-	Walker->SetActorEnableCollision(true);
-	Walker->SetActorTickEnabled(true);
-	Walker->GetCharacterMovement()->SetComponentTickEnabled(true);
-	Walker->GetMesh()->SetComponentTickEnabled(true);
+	SetWalkerActive(true);
 	Walker->PlaceAt(Feet, Yaw, Boat);
 	Walker->SetFirstPerson(bFirstPerson);
-	bOnFoot = true;
 	WalkYaw = Yaw;
 	WalkPitch = -12;
 	WalkZoom = 1;
@@ -1703,16 +1800,7 @@ void AShipGameMode::TakeHelm(int32 I, bool bForce)
 		Session.Switch(I);
 		NewView();
 	}
-	if (Walker)
-	{
-		Walker->GetCharacterMovement()->StopMovementImmediately();
-		Walker->SetActorHiddenInGame(true);
-		Walker->SetActorEnableCollision(false);
-		Walker->SetActorTickEnabled(false);
-		Walker->GetCharacterMovement()->SetComponentTickEnabled(false);
-		Walker->GetMesh()->SetComponentTickEnabled(false);
-	}
-	bOnFoot = false;
+	SetWalkerActive(false);
 	OverboardLeft = 0;
 	WalkPrompt.Reset();
 	CameraMode = EShipCamera::Helm;
@@ -1769,7 +1857,7 @@ void AShipGameMode::PlaceWalkerCamera()
 	{
 		// Over the shoulder, pulled in short of anything in the way.
 		const FVector Pivot = Feet + FVector(0, 0, 150);
-		Eye = Pivot - View.Vector() * 330 * WalkZoom + FRotationMatrix(View).GetUnitAxis(EAxis::Y) * 35;
+		Eye = Pivot - View.Vector() * 330 * WalkZoom + FRotationMatrix(View).GetUnitAxis(EAxis::Y) * (Car ? 97 : 35);
 		FHitResult Hit;
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(WalkCamera), false, Walker);
 		if (GetWorld()->SweepSingleByChannel(Hit, Pivot, Eye, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(15), Params)) Eye = Hit.Location;
@@ -1785,6 +1873,19 @@ void AShipGameMode::PlaceWalkerCamera()
 void AShipGameMode::WalkerMoved(float Dt)
 {
 	if (!bOnFoot || !Walker || bMenuOpen || !Camera) return;
+	if (Car)
+	{
+		if (Walker->Feet().Z < 0)
+		{
+			GoAshore();
+			return;
+		}
+		const double Away = FVector::Dist2D(Walker->Feet(), Car->GetActorLocation()) / 100;
+		WalkPrompt = Car->NearDoor(Walker->Feet()) ? TEXT("F    Drive Cayo GT")
+			: FString::Printf(TEXT("Cayo GT    %.0f m    Walk to either door"), Away);
+		PlaceWalkerCamera();
+		return;
+	}
 	// Turn the view with the boat underfoot, as your head would.
 	AShipBoat* Under = Walker->Boat();
 	if (Under && Under == WalkBase.Get()) WalkYaw += FRotator::NormalizeAxis(Under->GetActorRotation().Yaw - WalkBaseYaw);

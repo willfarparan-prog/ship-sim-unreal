@@ -11,7 +11,12 @@
 // depth pushed aside, planing 0..1), BoatE{k} (speed m/s, churn 0..1, draft at
 // rest, on), BoatF{k} (the part of her length in the water: its after and fore
 // ends as shares of half her length; fore below aft: none of it), where alone
-// she churns foam. The hull's shape is SimCore/WakeSim's: a fine entry, a full body,
+// she churns foam; then the breaking crest of her bow wave (SimCore/BowWave),
+// which runs off her side at about 20 degrees and leaves a band of foam on the sea
+// each side of her: metres aft of the stem where it leaves the hull, and how
+// wide its white water is (whole tenths of a metre) plus how much there is, 0..1
+// (in one number: a fifth set for every boat costs 2 ms a frame).
+// The hull's shape is SimCore/WakeSim's: a fine entry, a full body,
 // a square transom; planing, only the after part, deepest at the transom.
 float n = Grid.x, cell = Grid.y;
 int2 ij = int2(floor(UV * n));
@@ -33,6 +38,17 @@ for (int k = 0; k < 16; k++)
 	float t = dot(d, f) / halfL;
 	float v = d.x * -f.y + d.y * f.x;
 	float washLen = 0.6 + 0.08 * speed;
+	// The bow's breaking crest: foam along a line that leaves the hull and runs aft and out.
+	float some = frac(bf[k].w), wide = floor(bf[k].w) * 0.1, past = (1 - t) * halfL - bf[k].z;
+	if (some > 0.01 && past > -bf[k].z)
+	{
+		float w = max(wide, 0.9 * cell), off = (abs(v) - halfB * (t > 0 ? sqrt(max(1 - t * t, 0)) : 1) - 0.36 * max(past, 0) - 0.4 * wide) / w;
+		// (it has died down to a third 1.4 U^2/g on, sooner on the plane)
+		float U2g = speed * speed / 9.81, run = 1.4 * lerp(U2g, min(U2g, 0.5 * halfL), plane) + 0.1;
+		// (thickest where it first tumbles; the water it crosses keeps it)
+		if (abs(off) < 2.5 && past < 3.5 * run)
+			foam += some * exp(-off * off - max(past, 0) / run) * smoothstep(-bf[k].z - 0.01, 0, past) * smoothstep(1.0, 5.0, speed) * min(2.6 * speed / w, 9.0) * 0.45;
+	}
 	// (Nothing to do this far off: quick out.)
 	if (abs(t) > 1.2 + washLen || abs(v) > halfB * (1.0 + 0.35 * washLen) + 2 * cell) continue;
 	float vlim = max(halfB, 1.2 * cell);

@@ -987,25 +987,41 @@ def stars_material():
 
 
 def spray_material():
-    """White drops: a soft round mark, faded by the vertex alpha the game sets."""
+    """The drops, mist and torn water thrown off the hulls (spray.hlsl): the game
+    sets the vertex colour (R age, G a random number, B the kind, A how much shows)
+    and the light."""
+    code = open(os.path.join(PROJECT, "Tools", "unreal", "spray.hlsl")).read()
     material = new_material("M_Spray")
     material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     material.set_editor_property("two_sided", True)
-    uv = node(material, unreal.MaterialExpressionTextureCoordinate, -700, 0)
-    colour = node(material, unreal.MaterialExpressionVertexColor, -700, 200)
-    mark = custom(material, -400, 100, "Drop",
-                  # A burst of droplets in each sprite, not one soft disc, which piles up into mist.
-                  "float2 c = UV * 2.0 - 1.0; float r2 = dot(c, c); float m = 1.0 - smoothstep(0.0, 1.0, r2); "
-                  "float2 g = UV * 9.0; float2 i = floor(g); "
-                  "float h = frac(sin(dot(i, float2(12.9898, 78.233))) * 43758.5453); "
-                  "float2 o = float2(h, frac(h * 7.31)) - 0.5; "
-                  "float bead = smoothstep(0.42, 0.18, length(frac(g) - 0.5 - o * 0.5)) * step(0.3, h); "
-                  "return saturate(m * (0.16 + 1.5 * bead) * A);",
-                  [("UV", uv), ("A", (colour, "A"))], unreal.CustomMaterialOutputType.CMOT_FLOAT1)
-    mel.connect_material_property(mark, "", unreal.MaterialProperty.MP_OPACITY)
-    white = node(material, unreal.MaterialExpressionConstant3Vector, -400, -150, constant=unreal.LinearColor(1.0, 1.04, 1.08, 1.0))
-    mel.connect_material_property(white, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    uv = node(material, unreal.MaterialExpressionTextureCoordinate, -900, -200)
+    vertex = node(material, unreal.MaterialExpressionVertexColor, -900, -100)
+    normal = node(material, unreal.MaterialExpressionVertexNormalWS, -900, 0)
+    view = node(material, unreal.MaterialExpressionCameraVectorWS, -900, 60)
+    up = node(material, unreal.MaterialExpressionConstant3Vector, -1100, 150, constant=unreal.LinearColor(0, 0, 1, 0))
+    full = node(material, unreal.MaterialExpressionConstant, -1100, 250, r=1.0)
+    ambient = node(material, unreal.MaterialExpressionSkyLightEnvMapSample, -900, 150)
+    link(up, ambient, "Direction")
+    link(full, ambient, "Roughness")
+    lights = []
+    for name, value, y in (("SunDirection", (-0.469, -0.611, 0.637, 0.0), 300), ("SunColour", (2.5, 2.3, 2.05, 0.0), 380)):
+        source = node(material, unreal.MaterialExpressionVectorParameter, -1100, y, parameter_name=name, default_value=unreal.LinearColor(*value))
+        four = node(material, unreal.MaterialExpressionAppendVector, -900, y)
+        link(source, four, "A")
+        link(source, four, "B", "A")
+        lights.append(four)
+    detail = node(material, unreal.MaterialExpressionTextureObjectParameter, -900, 460, parameter_name="FoamDetail",
+                  texture=linear_default(), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR,
+                  sampler_source=unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
+    # (Soft where it meets the water and the hull, not cut off along a line.)
+    fade = node(material, unreal.MaterialExpressionDepthFade, -900, 560, fade_distance_default=35.0)
+    colour = custom(material, -400, 0, "Spray", code, [
+        ("UV", uv), ("Age", (vertex, "R")), ("Seed", (vertex, "G")), ("Kind", (vertex, "B")), ("A", (vertex, "A")), ("N", normal), ("V", view),
+        ("Ambient", ambient), ("SunDirection", lights[0]), ("SunColour", lights[1]), ("FoamDetail", detail), ("Fade", fade)], f3, [("Opacity", f1)])
+    wire(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    wire(colour, "Opacity", unreal.MaterialProperty.MP_OPACITY)
     mel.recompile_material(material)
     library.save_asset("/Game/Materials/M_Spray")
 
@@ -1368,9 +1384,9 @@ def foam_material():
 
 
 def bowwave_material():
-    """The water piled against a hull (bowwave_*.hlsl): the game sets the vertex
-    colour (R the foam, A how much shows), UV0 (metres aft of the stem, metres
-    out) and the parameters, one instance a boat."""
+    """The water a bow throws up (bowwave_*.hlsl): the game sets the vertex colour
+    (R how white, G how full of bubbles, A how much the water shows), UV0 (metres
+    aft of the stem, metres out) and the parameters, one instance a boat."""
     folder = os.path.join(PROJECT, "Tools", "unreal")
     normal_code = open(os.path.join(folder, "bowwave_normal.hlsl")).read()
     colour_code = open(os.path.join(folder, "bowwave_colour.hlsl")).read()
@@ -1399,7 +1415,7 @@ def bowwave_material():
     view = node(material, unreal.MaterialExpressionCameraVectorWS, -1400, -200)
     flow_past = scalar("FlowPast", 0.0, -100)
     time = scalar("Time", 0.0, -40)
-    scale = scalar("Scale", 1.0, 20)
+    grain = scalar("Grain", 1.0, 20)
     murk = scalar("Murk", 0.0, 80)
     sun = vector("SunDirection", (-0.469, -0.611, 0.637, 0.0), 160)
     sun_colour = vector("SunColour", (2.5, 2.3, 2.05, 0.0), 240)
@@ -1407,13 +1423,15 @@ def bowwave_material():
                   texture=linear_default(), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR,
                   sampler_source=unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
 
+    where = node(material, unreal.MaterialExpressionWorldPosition, -1400, 400,
+                 world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
     n = custom(material, -900, -300, "Bow wave normal", normal_code, [
-        ("N", normal), ("Sign", sign), ("V", view), ("Flow", flow), ("FlowPast", flow_past), ("Time", time), ("Scale", scale)],
+        ("N", normal), ("Sign", sign), ("V", view), ("Flow", flow), ("FlowPast", flow_past), ("Time", time), ("Grain", grain)],
         f3, [("Reflection", f3)])
     sky = node(material, unreal.MaterialExpressionSkyLightEnvMapSample, -600, -200)
     link(n, sky, "Direction", "Reflection")
-    zero = node(material, unreal.MaterialExpressionConstant, -800, -100, r=0.0)
-    link(zero, sky, "Roughness")
+    rough = node(material, unreal.MaterialExpressionConstant, -800, -100, r=0.25)
+    link(rough, sky, "Roughness")
     up = node(material, unreal.MaterialExpressionConstant3Vector, -800, 0, constant=unreal.LinearColor(0, 0, 1, 0))
     full = node(material, unreal.MaterialExpressionConstant, -800, 80, r=1.0)
     ambient = node(material, unreal.MaterialExpressionSkyLightEnvMapSample, -600, 0)
@@ -1421,10 +1439,14 @@ def bowwave_material():
     link(full, ambient, "Roughness")
     colour = custom(material, -300, -200, "Bow wave colour", colour_code, [
         ("n", n), ("V", view), ("Sky", sky), ("Ambient", ambient), ("SunDirection", sun), ("SunColour", sun_colour),
-        ("Murk", murk), ("Flow", flow), ("FlowPast", flow_past), ("Time", time), ("Scale", scale),
-        ("Foam", (vertex, "R")), ("Alpha", (vertex, "A")), ("FoamDetail", detail)], f3, [("Opacity", f1)])
+        ("Murk", murk), ("Flow", flow), ("FlowPast", flow_past), ("Time", time), ("Grain", grain), ("WPos", where),
+        ("Foam", (vertex, "R")), ("Churn", (vertex, "G")), ("Body", (vertex, "A")), ("FoamDetail", detail)], f3, [("Opacity", f1)])
     mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(colour, "Opacity", unreal.MaterialProperty.MP_OPACITY)
+    # Drawn a little toward the camera, so the sea's coarser mesh doesn't ride over its foot.
+    nearer = custom(material, -300, 300, "Toward the camera",
+                    "float d = length(P); return -P / max(d, 1.0) * min(6.0 + d * 0.004, d * 0.3);", [("P", where)], f3)
+    wire(nearer, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     mel.recompile_material(material)
     library.save_asset("/Game/Materials/M_BowWave")
 
@@ -3225,6 +3247,8 @@ if "ocean" in STEPS or "materials" in STEPS or "foam" in STEPS:
     foam_material()
 if "ocean" in STEPS or "materials" in STEPS:
     ripple_material()
+if "wakes" in STEPS and "materials" not in STEPS:
+    spray_material()
 if "materials" in STEPS or "wakes" in STEPS:
     bowwave_material()
     ribbon_material()

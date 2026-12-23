@@ -32,6 +32,10 @@ public:
 	/** Keep the tiles round the camera (sim metres) furnished. */
 	void Show(double CameraX, double CameraZ);
 
+	/** Only in street mode, give nearby lamp posts and street furniture
+	 *  solid bases and light the nearest stretches of road at night. */
+	void Street(const FVector& At, double Night, bool Active);
+
 	/** One thing: which model, where its foot goes (sim metres; x and z from its
 	 *  tile's centre), turned how far about the vertical (Unreal yaw, radians), and
 	 *  how much bigger than the model's own real size. A stretch of wire instead
@@ -44,6 +48,18 @@ public:
 	};
 
 private:
+	struct FRoadside
+	{
+		FVector Foot, Half, Lamp;
+		FQuat Facing;
+	};
+	TMap<FIntPoint, TArray<FRoadside>> Roadside;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UBoxComponent>> Obstacles;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UPointLightComponent>> Lights;
+	FVector LastStreet = FVector(1e10);
+	bool bStreetDirty = true;
 	struct FPlace;
 	TSharedPtr<FPlace, ESPMode::ThreadSafe> Place;  // what furnishing a tile reads (from any thread)
 	TMap<FIntPoint, TArray<UInstancedStaticMeshComponent*>> Tiles;  // (held by Parts)

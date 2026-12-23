@@ -60,10 +60,12 @@ public:
 
 	// The bridge console: up in the helm view unless B says otherwise.
 	ss::Bridge Bridge;
-	bool ConsoleUp() const { return !bOnFoot && Bridge.show[static_cast<int32>(CameraMode)]; }
+	bool ConsoleUp() const { return !bOnFoot && !Car && Bridge.show[static_cast<int32>(CameraMode)]; }
 
 	// On foot (Tab): you leave the helm and walk the decks; the boat sails on
 	// as you left her. Tab again near a helm takes it.
+	UPROPERTY(Transient)
+	TObjectPtr<class AShipCar> Car;  // present only ashore, parked when on foot
 	bool bOnFoot = false;
 	bool bFirstPerson = false;
 	/** What Tab would do now, for the screen ("" when nothing). */
@@ -101,6 +103,15 @@ public:
 
 private:
 	void ReadInput(float Dt);
+	void SetWalkerActive(bool Active);
+	void GoAshore();
+	void LeaveStreet();
+	void StreetInput(APlayerController* PC, float Dt);
+	void DriveTest();
+	UPROPERTY(Transient)
+	TObjectPtr<class AShipWorld> StreetWorld;
+	double CarLook = 0, CarTilt = 0;
+	bool bDriveSoon = false;
 	/** The keys, stick and mouse on foot. */
 	void ReadWalkInput(APlayerController* PC, float Dt);
 	/** Leave the helm of the boat you are in and stand on her deck nearby. */

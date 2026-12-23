@@ -624,7 +624,7 @@ void UShipMenu::DrawControls(AShipGameMode& Game, float X, float Y, float W)
 		{TEXT("L"), TEXT("Your navigation lights; on a job, the lines ashore or the towline"), TEXT("left-stick click (lines)")},
 		{TEXT("B · C · ; '"), TEXT("Bridge console · radar or chart · range"), TEXT("")},
 		{TEXT("1 – 5"), TEXT("Tug · tanker · container ship · go-fast · superyacht (those you have earned); 5 again: your other yacht"), TEXT("")},
-		{TEXT("V"), TEXT("Camera: chase / helm / top (on foot: first / third person)"), TEXT("Y")},
+		{TEXT("V"), TEXT("Chase / helm / top / Ocean Drive. F enters the car, Tab returns"), TEXT("Y")},
 		{TEXT("Tab"), TEXT("Leave the helm and walk the decks; near a helm, take her"), TEXT("right-stick click")},
 		{TEXT("On foot"), TEXT("W A S D walk · Shift run · Space jump · mouse look"), TEXT("left stick · RT · A · right stick")},
 		{TEXT("P"), TEXT("Jobs: a briefing (arrows for the others); again to leave one"), TEXT("Start")},

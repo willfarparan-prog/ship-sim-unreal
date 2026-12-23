@@ -5,6 +5,7 @@
 #include "ShipProfile.h"
 
 #include "ShipMenu.h"
+#include "ShipCar.h"
 
 #include "ShipCareer.h"
 #include "ShipData.h"
@@ -138,6 +139,17 @@ void AShipHUD::DrawHUD()
 	if (Game->bMenuOpen && Menu)
 	{
 		Menu->Draw(*this, Canvas, *Game);
+		return;
+	}
+	if (Game->Car)
+	{
+		Help(*Game);
+		if (Game->WeatherNoteLeft > 0)
+		{
+			const float W = WidthAs(Game->WeatherNote, 17, EFace::Bold) + 40*Scale;
+			Panel((Canvas->SizeX-W)/2, 32*Scale, W, 40*Scale);
+			Say(Game->WeatherNote, Canvas->SizeX/2, 42*Scale, 17, kInk, EFace::Bold, 0);
+		}
 		return;
 	}
 	const bool bConsole = Console && Game->ConsoleUp();
@@ -580,6 +592,31 @@ void AShipHUD::Help(AShipGameMode& Game)
 			Y += Step;
 		}
 	};
+	if (Game.Car && !Game.bOnFoot)
+	{
+		const ss::Car& Drive = Game.Car->Motion;
+		const float Left = Canvas->SizeX - 234*Scale, Top = Canvas->SizeY - 122*Scale;
+		Panel(Left, Top, 214*Scale, 102*Scale);
+		const int32 Speed = FMath::RoundToInt(std::hypot(Drive.speed, Drive.lateral) * 2.23694);
+		const FString Gear = Drive.speed < -.1 ? TEXT("R") : FString::Printf(TEXT("D%d"), Drive.gear);
+		Say(TEXT("CAYO   /   GT"), Left+16*Scale, Top+11*Scale, 13, kTraffic, EFace::Label);
+		Say(Gear, Left+196*Scale, Top+11*Scale, 15, kInk, EFace::Bold, 1);
+		Say(FString::FromInt(Speed), Left+14*Scale, Top+29*Scale, 45, kInk, EFace::Bold);
+		Say(TEXT("MPH"), Left+196*Scale, Top+53*Scale, 15, kDim, EFace::Label, 1);
+		for (int32 I = 0; I < 24; I++)
+			ShipStyle::RoundRect(Canvas, Left+(16+I*7.65f)*Scale, Top+84*Scale, 6*Scale, 5*Scale, Scale,
+				I*300 < Drive.rpm ? (I >= 20 ? kRed : kTraffic) : ShipStyle::Hex(0xffffff,.16f));
+		if (!Game.bHelp) { Hint(); return; }
+		const TCHAR* Driving[] = {
+			TEXT("W  accelerate     S  brake / reverse"),
+			TEXT("A D  steer        Space  handbrake"),
+			TEXT("V  camera         mouse  orbit"),
+			TEXT("F  get out        R  reset"),
+			TEXT("Tab  boat         H  hide help"),
+		};
+		KeyPanel(Driving, UE_ARRAY_COUNT(Driving), TEXT("DRIVING"));
+		return;
+	}
 	// On foot: walking keys, and what Tab would do in the middle near the bottom.
 	if (Game.bOnFoot)
 	{
@@ -596,6 +633,18 @@ void AShipHUD::Help(AShipGameMode& Game)
 		if (!Game.bHelp)
 		{
 			Hint();
+			return;
+		}
+		if (Game.Car)
+		{
+			const TCHAR* Street[] = {
+				TEXT("W A S D  walk     Shift  run"),
+				TEXT("F  drive          Space  jump"),
+				TEXT("V  camera         mouse  look"),
+				TEXT("Tab  boat         R  reset"),
+				TEXT("Esc  menu         H  hide help"),
+			};
+			KeyPanel(Street, UE_ARRAY_COUNT(Street), TEXT("OCEAN DRIVE"));
 			return;
 		}
 		const TCHAR* Walk[] = {
@@ -620,7 +669,8 @@ void AShipHUD::Help(AShipGameMode& Game)
 		TEXT("Q / E    bow thruster   Z  stop"),
 		TEXT("T  autopilot   [ ]  course"),
 		TEXT("G  anchor   I  engines   R  right the boat"),
-		TEXT("1-5  boats   V  view   M  map   H  help"),
+		TEXT("1-5  boats   M  map   H  help"),
+		TEXT("V  chase / helm / top / Ocean Drive"),
 		TEXT("B  bridge console   C radar/chart   ; ' range"),
 		TEXT(", .  wind     K  sea state     N  traffic"),
 		TEXT("Y  weather   U  weather clock   O  time of day"),

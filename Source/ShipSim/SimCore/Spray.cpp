@@ -15,7 +15,7 @@ inline double Smooth(double e0, double e1, double x)
 }
 } // namespace
 
-void Spray::Spawn(double x, double y, double z, double vx, double vy, double vz, double life, double size, double floorY, bool mist, double strength)
+void Spray::Spawn(double x, double y, double z, double vx, double vy, double vz, double life, double size, double floorY, int kind, double strength)
 {
 	if (static_cast<int>(drops.size()) >= max) return;
 	Drop d;
@@ -28,7 +28,8 @@ void Spray::Spawn(double x, double y, double z, double vx, double vy, double vz,
 	d.life = static_cast<float>(life);
 	d.size = static_cast<float>(size);
 	d.floorY = static_cast<float>(floorY);
-	d.mist = mist;
+	d.kind = kind;
+	d.seed = static_cast<float>(Rand());
 	d.strength = static_cast<float>(strength);
 	drops.push_back(d);
 }
@@ -79,7 +80,7 @@ Spray::State& Spray::Setup(const Vessel& v)
 	return states.emplace(&v, std::move(st)).first->second;
 }
 
-void Spray::Emit(Vessel& v, double dt)
+void Spray::Emit(Vessel& v, double dt, bool bowWave)
 {
 	slam = Slam();
 	if (dt <= 0) return;
@@ -113,8 +114,8 @@ void Spray::Emit(Vessel& v, double dt)
 		// spray leaves the chines, not the bow face.
 		const double skim = st.planing ? Smooth(6, 16, v.speed) : 0;
 		double rate = 0;
-		rate += std::min(std::pow(std::max(0.0, into - 3), 2) * 4, 60.0) * (1 - 0.85 * skim);
-		rate += std::pow(std::max(0.0, dImm - 1.5), 2) * 8 * (pt.s < 0.5 ? 1 : 0.4);
+		if (!bowWave) rate += std::min(std::pow(std::max(0.0, into - 3), 2) * 4, 60.0) * (1 - 0.85 * skim);
+		if (!bowWave || pt.s >= 0.5) rate += std::pow(std::max(0.0, dImm - 1.5), 2) * 8 * (pt.s < 0.5 ? 1 : 0.4);
 		if (st.planing && v.speed > 7 && imm > -0.15 && !pt.centre) rate += (v.speed - 7) * 0.9 * (pt.s < 0.75 ? 1 : 0.3);
 		rate *= budget;
 		if (rate <= 0) continue;
@@ -149,17 +150,19 @@ void Spray::Emit(Vessel& v, double dt)
 			}
 			if (Rand() < 0.12 && kick > 4)
 				Spawn(p.x + n.x * (pt.pad + 0.4 * sc), water + 0.3, p.z + n.z * (pt.pad + 0.4 * sc), v.vel.x * 0.85 + n.x * out0 * kick * 0.5, up0 * kick * 0.5,
-				      v.vel.z * 0.85 + n.z * out0 * kick * 0.5, 1.0 + Rand() * 0.8, (0.4 + Rand() * 0.4) * st.drop, water, true);
+				      v.vel.z * 0.85 + n.z * out0 * kick * 0.5, 1.0 + Rand() * 0.8, (0.4 + Rand() * 0.4) * st.drop, water, 1);
 		}
 	}
 
 	// Rooster tail: racing outboards near the surface throw a plume up and back.
-	if (st.planing && v.speed > 9 && v.engine > 0.3 && v.propWater < 0.6)
+	// (Her surface drives do at speed even in flat water, half out as they run.)
+	const double rooster = v.propWater < 0.6 ? 1 : bowWave ? 0.6 * Smooth(14, 26, v.speed) : 0;
+	if (st.planing && v.speed > 9 && v.engine > 0.3 && rooster > 0)
 	{
 		const Vec3 f = Vec3(0, 0, -1).Rotated(v.q);
 		const Vec3 p = v.propR.Rotated(v.q) + v.pos;
 		const double water = sea.SampleHeight(p.x, p.z);
-		st.roost += (v.speed - 9) * v.engine * 16 * dt;
+		st.roost += (v.speed - 9) * v.engine * 16 * rooster * dt;
 		int guard = 0;
 		while (st.roost >= 1 && guard++ < 12)
 		{
@@ -173,21 +176,24 @@ void Spray::Emit(Vessel& v, double dt)
 	}
 }
 
-void Spray::Update(double dt)
+void Spray::Update(double dt, double windX, double windZ)
 {
 	// Drops are heavy for their size and barely slowed by the air; mist is caught by it at once.
-	const float dragDrop = static_cast<float>(std::exp(-dt * 0.25)), dragMist = static_cast<float>(std::exp(-dt * 1.6));
+	// A lump of torn water lies between: it sheds its drops and slows as it does. All of them go the way the wind blows.
+	const float drags[3] = {static_cast<float>(std::exp(-dt * 0.25)), static_cast<float>(std::exp(-dt * 1.6)), static_cast<float>(std::exp(-dt * 0.8))};
+	const float falls[3] = {1.f, 0.25f, 0.85f};
+	const float wx = static_cast<float>(windX), wz = static_cast<float>(windZ);
 	const float fdt = static_cast<float>(dt);
 	size_t n = 0;
 	for (size_t i = 0; i < drops.size(); i++)
 	{
 		Drop d = drops[i];
-		const float drag = d.mist ? dragMist : dragDrop;
+		const float drag = drags[d.kind];
 		d.age += fdt;
-		d.vy -= static_cast<float>(G) * fdt * (d.mist ? 0.25f : 1.f);
-		d.vx *= drag;
+		d.vy -= static_cast<float>(G) * fdt * falls[d.kind];
+		d.vx = wx + (d.vx - wx) * drag;
 		d.vy *= drag;
-		d.vz *= drag;
+		d.vz = wz + (d.vz - wz) * drag;
 		d.x += d.vx * dt;
 		d.y += d.vy * dt;
 		d.z += d.vz * dt;

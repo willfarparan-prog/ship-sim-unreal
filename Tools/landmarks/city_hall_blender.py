@@ -447,24 +447,50 @@ def palm(x, y, height, crown, seed):
         BATCH.mesh(verts, faces, "Leaf", LEAF[colour_i], 1.0, occludes=False)
 
 
+def leaf_kite(c, t, b, sz, verts, faces, fold=0.28):
+    """A pointed leaf centred on c, long axis t, folded along its midrib (two planar halves, both faces)."""
+    n = t.cross(b).normalized()
+    base, tip = c - t * sz, c + t * sz
+    left, right = c - t * sz * 0.15 + b * sz * 0.5 + n * sz * fold, c - t * sz * 0.15 - b * sz * 0.5 + n * sz * fold
+    k = len(verts)
+    verts += [tuple(base), tuple(left), tuple(tip), tuple(right)]
+    faces += [(k, k + 1, k + 2), (k, k + 2, k + 3), (k + 2, k + 1, k), (k + 3, k + 2, k)]
+
+
+def leaf_group(cards, colours, size_lo, size_hi, rnd, fold=0.28):
+    """cards: [(centre, outward normal)]. Scatter small folded leaves over them, a few colours."""
+    groups = [([], []) for _ in colours]
+    for c, nrm in cards:
+        nrm = (nrm * 0.9 + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.5, 1))) * 0.55).normalized()
+        t = nrm.orthogonal().normalized()
+        t = (t * math.cos(a := rnd.uniform(0, math.tau)) + nrm.cross(t) * math.sin(a)).normalized()
+        b = nrm.cross(t).normalized()
+        gi = rnd.randrange(len(colours))
+        leaf_kite(c, t, b, rnd.uniform(size_lo, size_hi), groups[gi][0], groups[gi][1], fold)
+    for (vv, ff), col in zip(groups, colours):
+        if ff:
+            BATCH.mesh(vv, ff, "Leaf", col, 1.0, smooth=False, occludes=False)
+
+
+HEDGE_LEAF = [(52, 84, 36), (64, 98, 42), (78, 112, 48), (44, 72, 32), (92, 124, 56)]
+
+
 def shrub(x, y, rx, ry, h, n, seed):
     rnd = random.Random(seed)
-    verts, faces = [], []
-    for _ in range(n):
+    cards = []
+    for _ in range(n * 3):
         a, r = rnd.uniform(0, math.tau), math.sqrt(rnd.random())
-        cx, cy = x + rx * r * math.cos(a), y + ry * r * math.sin(a)
-        cz = h * math.sqrt(max(0.0, 1 - r * r)) * rnd.uniform(0.7, 1.0)
-        nrm = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(0.2, 1.2))).normalized()
-        t = nrm.orthogonal().normalized()
-        b = nrm.cross(t)
-        s = rnd.uniform(0.07, 0.12)
-        c = Vector((cx, cy, cz))
-        k = len(verts)
-        verts += [tuple(c - t * s), tuple(c + b * s * 0.5), tuple(c + t * s), tuple(c - b * s * 0.5)]
-        faces += [(k, k + 1, k + 2, k + 3), (k + 3, k + 2, k + 1, k)]
-    BATCH.mesh(verts, faces, "Leaf", LEAF[seed % len(LEAF)], 1.0, occludes=False)
-    v, f = blob_vf((x, y, 0.0), (rx * 0.85, ry * 0.85, h * 0.8), 2)
-    BATCH.mesh(v, f, "Leaf", (40, 58, 30), 1.0, smooth=True, occludes=False)
+        ex, ey = math.cos(a) * r, math.sin(a) * r
+        ez = math.sqrt(max(0.0, 1 - r * r))
+        # keep most leaves on the outer skin of the dome
+        if rnd.random() < 0.8:
+            r = rnd.uniform(0.0, 1.0) ** 0.5
+            ex, ey, ez = math.cos(a) * r, math.sin(a) * r, math.sqrt(max(0.0, 1 - r * r))
+        c = Vector((x + rx * ex, y + ry * ey, h * 0.85 * ez * rnd.uniform(0.92, 1.0)))
+        cards.append((c, Vector((ex / max(rx, 0.1), ey / max(ry, 0.1), ez / max(h, 0.1))).normalized() if (ex or ey or ez) else Vector((0, 0, 1))))
+    leaf_group(cards, HEDGE_LEAF, 0.045, 0.085, rnd)
+    v, f = blob_vf((x, y, 0.0), (rx * 0.82, ry * 0.82, h * 0.78), 2)
+    BATCH.mesh(v, f, "Leaf", (50, 78, 34), 1.0, smooth=True, occludes=False)
 
 
 def new_object_from_mesh(name, me):
@@ -1132,29 +1158,45 @@ def planter():
 
 
 def agave(x, y, s, seed):
+    """Fleshy blades: wide near the base, tapering to a spine, curving out, with a creased (V) section."""
     rnd = random.Random(seed)
-    cols = [(104, 136, 128), (122, 150, 138), (92, 124, 118)]
-    for ci in range(3):
+    cols = [(132, 166, 160), (150, 180, 168), (116, 150, 146)]
+    ring = [(9, 0.10, 0.45), (8, 0.45, 0.8), (6, 0.8, 1.15)]     # (blades, lift lo, lift hi)
+    for ci, (count, lo, hi) in enumerate(ring):
         verts, faces = [], []
-        for k in range(14):
-            a = math.tau * k / 14 + rnd.uniform(-0.15, 0.15) + ci * 0.2
-            lift = rnd.uniform(0.15, 1.0)
-            L = s * rnd.uniform(0.85, 1.2)
+        for k in range(count):
+            a = math.tau * (k + rnd.uniform(-0.2, 0.2)) / count + ci * 0.35
+            lift = rnd.uniform(lo, hi)
+            L = s * rnd.uniform(0.9, 1.25) * (0.85 + 0.15 * ci)
             d = Vector((math.cos(a), math.sin(a), 0.0))
             side = d.cross(Vector((0, 0, 1)))
-            base = Vector((x, y, 0.5))
-            segs = []
-            for t in (0.0, 0.3, 0.6, 0.85, 1.0):
-                p = base + d * (L * 0.9 * t) + Vector((0, 0, L * (lift * 1.1 * t - 0.45 * t * t * (1.0 - lift * 0.6))))
-                wd = 0.13 * s * (math.sin(math.pi * min(t * 1.05, 1.0)) * 0.8 + 0.2) if t < 1.0 else 0.0
-                segs.append((p, wd))
+            base = Vector((x, y, 0.45))
+            N = 9
+            pts = []
+            for i in range(N + 1):
+                t = i / N
+                pts.append(base + d * (L * 0.85 * t * (1.0 - 0.25 * lift)) + Vector((0, 0, L * (lift * 1.15 * t - 0.55 * t * t * (1.0 - lift * 0.55)))))
+            rows = []
+            for i, p in enumerate(pts):
+                t = i / N
+                tang = (pts[min(i + 1, N)] - pts[max(i - 1, 0)]).normalized()
+                up = tang.cross(side).normalized()
+                if up.z < 0:
+                    up = -up
+                w = 0.17 * s * ((1.0 - t) ** 0.75) * min(1.0, 0.45 + t * 5.0)
+                crease = w * 0.55 * (1.0 - t)
+                edge_l = p - side * w + up * crease * 0.55
+                edge_r = p + side * w + up * crease * 0.55
+                mid = p - up * crease * 0.25
+                rows.append((edge_l, mid, edge_r))
             k0 = len(verts)
-            for p, wd in segs:
-                verts += [tuple(p - side * wd), tuple(p + side * wd)]
-            for i in range(len(segs) - 1):
-                a0 = k0 + i * 2
-                faces += [(a0, a0 + 1, a0 + 3, a0 + 2), (a0 + 2, a0 + 3, a0 + 1, a0)]
-        BATCH.mesh(verts, faces, "Leaf", cols[ci], 1.0, occludes=False)
+            for rw in rows:
+                verts += [tuple(v) for v in rw]
+            for i in range(N):
+                for j in range(2):
+                    a0 = k0 + i * 3 + j
+                    faces += [(a0, a0 + 1, a0 + 4, a0 + 3), (a0 + 3, a0 + 4, a0 + 1, a0)]
+        BATCH.mesh(verts, faces, "Leaf", cols[ci], 1.0, smooth=True, occludes=False)
 
 
 def hedge_run(path, w, h, seed, base_z=0.0):
@@ -1164,11 +1206,12 @@ def hedge_run(path, w, h, seed, base_z=0.0):
     pts = []
     for (x0, y0, z0), (x1, y1, z1) in zip(path, path[1:]):
         L = math.hypot(x1 - x0, y1 - y0)
-        for i in range(int(L / 0.3)):
-            t = i / int(L / 0.3)
+        for i in range(max(1, int(L / 0.25))):
+            t = i / max(1, int(L / 0.25))
             pts.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t))
     pts.append(path[-1])
-    prof = [(-1.0, 0.0), (-1.0, 0.65), (-0.78, 0.92), (-0.4, 1.0), (0.4, 1.0), (0.78, 0.92), (1.0, 0.65), (1.0, 0.0)]
+    prof = [(-1.0, 0.0), (-1.0, 0.5), (-0.95, 0.72), (-0.82, 0.88), (-0.6, 0.97), (-0.3, 1.0),
+            (0.3, 1.0), (0.6, 0.97), (0.82, 0.88), (0.95, 0.72), (1.0, 0.5), (1.0, 0.0)]
     verts, faces, cards = [], [], []
     m = len(prof)
     for i, (x, y, z) in enumerate(pts):
@@ -1177,7 +1220,7 @@ def hedge_run(path, w, h, seed, base_z=0.0):
         tl = math.hypot(tx, ty) or 1.0
         nx, ny = -ty / tl, tx / tl
         for k, (u, v) in enumerate(prof):
-            wob = 1 + 0.13 * noise.noise(Vector((x * 1.9, y * 1.9, v * 2.0 + k * 0.3)))
+            wob = 1 + 0.07 * noise.noise(Vector((x * 1.3, y * 1.3, v * 1.5 + k * 0.2)))
             px, py, pz = x + nx * u * w / 2 * wob, y + ny * u * w / 2 * wob, z + v * h * wob
             verts.append((px, py, pz))
     for i in range(len(pts) - 1):
@@ -1186,35 +1229,23 @@ def hedge_run(path, w, h, seed, base_z=0.0):
             faces.append((a, b, b + 1, a + 1))
     for end in (0, len(pts) - 1):
         faces.append(tuple(end * m + k for k in range(m)))
-    BATCH.mesh(verts, faces, "Leaf", (40, 64, 28), 1.0, smooth=True, occludes=True, recalc=True)
-    # leaf cards over the skin
-    for i in range(0, len(pts), 1):
+    BATCH.mesh(verts, faces, "Leaf", (50, 78, 34), 1.0, smooth=True, occludes=True, recalc=True)
+    # small folded leaves over the skin, laid with the surface normal so they overlap like shingles
+    for i in range(len(pts)):
         x, y, z = pts[i]
         j0, j1 = max(i - 1, 0), min(i + 1, len(pts) - 1)
         tx, ty = pts[j1][0] - pts[j0][0], pts[j1][1] - pts[j0][1]
         tl = math.hypot(tx, ty) or 1.0
         nx, ny = -ty / tl, tx / tl
-        for _ in range(30):
+        for _ in range(70):
             k = rnd.randrange(1, m - 1)
             u, v = prof[k]
-            c = Vector((x + nx * u * w / 2 + rnd.uniform(-0.1, 0.1) * tx / tl,
-                        y + ny * u * w / 2 + rnd.uniform(-0.1, 0.1) * ty / tl, z + v * h))
-            out = Vector((nx * u, ny * u, 0.0)) + Vector((0, 0, 1.0 if v > 0.9 else 0.0))
-            nrm = (out.normalized() * 0.8 + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.3, 1))) * 0.5).normalized()
-            t = nrm.orthogonal().normalized()
-            b = nrm.cross(t)
-            sz = rnd.uniform(0.09, 0.15)
-            q = len(verts) + len(cards) * 0
-            cards.append((c, t, b, sz, rnd.randrange(len(LEAF))))
-    for ci in range(len(LEAF)):
-        vv, ff = [], []
-        for c, t, b, sz, idx in cards:
-            if idx != ci:
-                continue
-            k = len(vv)
-            vv += [tuple(c - t * sz), tuple(c + b * sz * 0.6), tuple(c + t * sz), tuple(c - b * sz * 0.6)]
-            ff += [(k, k + 1, k + 2, k + 3), (k + 3, k + 2, k + 1, k)]
-        BATCH.mesh(vv, ff, "Leaf", LEAF[ci], 1.0, occludes=False)
+            u += rnd.uniform(-0.04, 0.04)
+            c = Vector((x + nx * u * w / 2 + rnd.uniform(-0.15, 0.15) * tx / tl,
+                        y + ny * u * w / 2 + rnd.uniform(-0.15, 0.15) * ty / tl, z + v * h + rnd.uniform(0.0, 0.03)))
+            out = Vector((nx * u, ny * u, 0.0)) + Vector((0, 0, max(0.0, (v - 0.55) * 2.2)))
+            cards.append((c, out.normalized() if out.length > 1e-6 else Vector((0, 0, 1))))
+    leaf_group(cards, HEDGE_LEAF, 0.05, 0.09, rnd)
 
 
 def hedges():
