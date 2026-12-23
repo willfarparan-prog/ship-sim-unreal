@@ -1224,6 +1224,8 @@ def base():
             put(W3P, F, u, CH.WIN3[0], -0.42)
         wall(F, -CH.H1, CH.H1, [CH.STRING[1] - 0.02, CH.COPING[0] + 0.02], 0.3, (), length=1.4, colour=g, tops=[(CH.COPING[0], 0.6)], depth=0)
         wall(F, -CH.H1 + 0.02, CH.H1 - 0.02, [CH.COPING[0], CH.COPING[1] - 0.10], 0.5, (), length=1.4, colour=g, tops=[(CH.COPING[1], 1.0)], depth=0, much=0.45)
+        F.poly("Stone", [(-CH.H1 + 0.03, CH.STRING[0] - 0.10, -0.03), (CH.H1 - 0.03, CH.STRING[0] - 0.10, -0.03), (CH.H1 - 0.03, CH.STRING[1] + 0.20, -0.03), (-CH.H1 + 0.03, CH.STRING[1] + 0.20, -0.03)],
+               L(g) * 0.8, 0.2, want=(0, 0, 1))                   # behind the string course: its seams open far off, and the sun comes in
         for u in [x + 2.3 for x in (-18.4, -9.2, 0, 9.2, 13.8)]:  # the scuppers' little hoods
             F.bar("Enamel", u - 0.09, u + 0.09, CH.STRING[0] - 0.28, CH.STRING[0] - 0.06, 0.0, 0.10, (72, 68, 62), 0.7, "FLRTB")
     sq = square(CH.H1)
@@ -1388,11 +1390,6 @@ def porch(k, F):
         for x, w in ((lo, 1), (hi, -1)):
             F.poly("Stone", [(x, zz, -deep), (x, zz, -1.42), (x, zz + 0.16, -1.42), (x, zz + 0.16, -deep)], L(g) * 0.92, 0.2, want=(w, 0, 0))
     F.poly("Fabric", [(-a, zt, -1.42), (a, zt, -1.42), (a, zt, -0.02), (-a, zt, -0.02)], SHADE, 0.3, want=(0, -1, 0))
-    for d in (-0.25, -0.70, -1.15):                              # backing inside the entablature: the game's sun got through its thin face
-        for j in range(8):
-            x0, x1 = -a - 0.3 + (2 * a + 0.6) * j / 8, -a - 0.3 + (2 * a + 0.6) * (j + 1) / 8
-            for w in (1, -1):
-                F.poly("Stone", [(x0, zt + 0.015, d - 0.02 * (1 - w)), (x1, zt + 0.015, d - 0.02 * (1 - w)), (x1, CH.CORN[1], d - 0.02 * (1 - w)), (x0, CH.CORN[1], d - 0.02 * (1 - w))], L(g) * 0.8, 0.2, want=(0, 0, w))
     F.poly("Stone", [(-a, zt, -1.42), (a, zt, -1.42), (a, zt + 0.20, -1.42), (-a, zt + 0.20, -1.42)], L(g) * 0.92, 0.2, want=(0, 0, -1))
     F.poly("Stone", [(-a, zt - 0.02, -deep), (a, zt - 0.02, -deep), (a, zt + 0.20, -deep), (-a, zt + 0.20, -deep)], L(g) * 0.92, 0.2, want=(0, 0, 1))
     for u0, u1 in ((-al, -al / 3), (-al / 3, al / 3), (al / 3, al)):
@@ -1409,7 +1406,28 @@ def porch(k, F):
         F.poly("Fabric", [(-u, zt + 0.42, d0), (u, zt + 0.42, d0), (u, zt + 0.42, d1), (-u, zt + 0.42, d1)], SHADE, 0.3, want=(0, -1, 0))
     for d, w in ((-scr + 0.8, -1), (-scr - 0.8, 1), (-deep - 0.1, -1), (-door + 0.005, 1), (-deep + 0.05, 1)):      # the beams' cheeks
         F.poly("Stone", [(-a if d == -deep + 0.05 else -al, zt - 0.03, d), (a if d == -deep + 0.05 else al, zt - 0.03, d), (a if d == -deep + 0.05 else al, zt + 0.42, d), (-a if d == -deep + 0.05 else -al, zt + 0.42, d)], L(g) * 0.9, 0.2, want=(0, 0, w))
+    shell(F)
     doors(k, F)
+
+
+def shell(F):
+    """The portico's outside, which nobody sees: a roof over its ceiling, ends and a back. The game's
+    faces are one-sided and cast no shadow from behind, so without it the sun that finds a seam
+    anywhere in the storeys above falls straight through the ceiling onto the walls."""
+    a, al, top, bed = CH.ANTA[0] + 0.55, CH.ALCOVE + 0.55, CH.CAP[2] + 0.45, CH.CAP[2] + 0.015
+    back, deep, z0 = -CH.PORCH - 0.6, -CH.DOORWALL - 2.6, CH.FLOOR - 0.3
+    c = L(CH.GRANITE) * 0.8
+
+    def sheet(p, q, zs, want):                                   # an upright one, plan points (u, d)
+        F.poly("Stone", [(p[0], zs[0], p[1]), (q[0], zs[0], q[1]), (q[0], zs[1], q[1]), (p[0], zs[1], p[1])], c, 0.2, want=want)
+    for u0, u1, d0, d1 in ((-a, 0, -0.25, back), (0, a, -0.25, back), (-al, al, back, deep)):
+        F.poly("Stone", [(u0, top, d0), (u1, top, d0), (u1, top, d1), (u0, top, d1)], c, 0.2, want=(0, 1, 0))
+    for s in (-1, 1):
+        sheet((0, -0.25), (s * a, -0.25), (bed, top), (0, 0, 1))
+        sheet((s * a, -0.25), (s * a, back), (z0, top), (s, 0, 0))
+        sheet((s * a, back), (s * al, back), (z0, top), (0, 0, -1))
+        sheet((s * al, back), (s * al, deep), (z0, top), (s, 0, 0))
+    sheet((-al, deep), (al, deep), (z0, top), (0, 0, -1))
 
 
 def doors(k, F):
