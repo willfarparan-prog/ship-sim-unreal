@@ -1843,6 +1843,30 @@ stucco to the Blender renders. The surfaces wear the landmarks' Poly Haven scans
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py ralston
     Tools/landmarks/shots.sh ralston-corner -7489,-1450 0.72,-0.69 1.45 21.3 -ShipLookUp=14
 
+**The Ingraham Building**, 25 SE 2nd Avenue at SE 1st Street, downtown Miami: Schultze &
+Weaver's twelve-storey Florentine palazzo of 1926-27, `Tools/landmarks/ingraham.py`,
+modelled in Blender (`Tools/landmarks/ingraham_blender.py`) as it is today: every limestone
+block with its joints, the arched entrance with its coffered lobby, green "IB" canopy, brass
+doors and four spiked lanterns, the cartouche and medallions, the wrought-iron window
+grilles, the two-storey arcade with its colonnettes, the painted bracketed eave under a
+hipped barrel-tile roof, the green awnings, today's shopfronts and Fratelli Milano's tables
+under SE 1st Street's trees. Sources: the National Register nomination (88002958: history,
+materials, the surveyed 51.79 m front), OpenStreetMap way 467891279, Google Street View
+(March and August 2026) and satellite imagery (measurements only, no textures) and Wikimedia
+Commons, Category:Ingraham Building (details and colours). Measured by fitting cameras to
+the panoramas: bays, storeys, openings, cornices and the eave, to about 6 cm on SE 2nd
+Avenue and 10 cm on SE 1st Street. Estimates: every projection but the eave's, the east,
+north and light-court walls, the roof's slope and pavilion, the lobby's size, the shops'
+insides, the carvings' relief, the exact spots of trees and furniture, and the night
+lighting (no night photograph was found). `LIGHT` and `in_game()` in `ingraham.py` bring the
+game's lamps and colours to the photographs; `climb()` follows the game's sidewalk up to its
+kerb. The street trees are modelled trunks with the game's own Searsia boughs, and the
+surfaces wear the landmarks' Poly Haven scans.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/ingraham_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py ingraham
+    Tools/landmarks/shots.sh ing-night -7304,-1279.4 -0.75,0.66 1.6 21.3 -ShipLookUp=9
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time
