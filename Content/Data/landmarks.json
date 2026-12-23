@@ -5445,8 +5445,8 @@
       226,
       178
      ],
-     "lumens": 320,
-     "reach": 12.0
+     "lumens": 220,
+     "reach": 11.0
     },
     {
      "kind": "rect",
@@ -5533,8 +5533,8 @@
       226,
       178
      ],
-     "lumens": 90,
-     "reach": 10.0
+     "lumens": 45,
+     "reach": 9.0
     },
     {
      "kind": "rect",
@@ -5555,8 +5555,8 @@
       226,
       178
      ],
-     "lumens": 90,
-     "reach": 10.0
+     "lumens": 45,
+     "reach": 9.0
     },
     {
      "kind": "rect",
@@ -5577,8 +5577,8 @@
       226,
       178
      ],
-     "lumens": 90,
-     "reach": 10.0
+     "lumens": 45,
+     "reach": 9.0
     },
     {
      "kind": "rect",
@@ -5614,8 +5614,8 @@
       224,
       242
      ],
-     "lumens": 230,
-     "reach": 16.0
+     "lumens": 140,
+     "reach": 14.0
     },
     {
      "kind": "point",
@@ -5629,8 +5629,8 @@
       224,
       242
      ],
-     "lumens": 230,
-     "reach": 16.0
+     "lumens": 140,
+     "reach": 14.0
     },
     {
      "kind": "point",
@@ -5644,8 +5644,8 @@
       224,
       242
      ],
-     "lumens": 230,
-     "reach": 16.0
+     "lumens": 140,
+     "reach": 14.0
     },
     {
      "kind": "point",
@@ -5659,8 +5659,8 @@
       224,
       242
      ],
-     "lumens": 230,
-     "reach": 16.0
+     "lumens": 140,
+     "reach": 14.0
     }
    ],
    "props": []

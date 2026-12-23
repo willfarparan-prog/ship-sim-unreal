@@ -2377,9 +2377,15 @@ def lm_leaf_material():
     colour = node(material, unreal.MaterialExpressionVertexColor, -500, 0)
     rough = node(material, unreal.MaterialExpressionConstant, -300, 200, r=0.75)
     spec = node(material, unreal.MaterialExpressionConstant, -300, 300, r=0.25)
-    through = custom(material, -300, 100, "Through", "return VC.rgb * float3(0.5, 0.6, 0.25);", [("VC", colour)],
-                     unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    # Agaves (alpha 0.25: no other landmark uses 0.2 to 0.3 on Leaf, they use 1.0, 0.5 and 0.1) are
+    # blue-grey: lifted a little, and their light through the blade is not the green of a leaf's.
+    base = custom(material, -300, -100, "Base",
+                  "float ag = step(abs(VA - 0.25), 0.05); return lerp(VC.rgb, saturate(VC.rgb * 1.5), ag);",
+                  [("VC", colour), ("VA", (colour, "A"))], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    through = custom(material, -300, 100, "Through",
+                     "float ag = step(abs(VA - 0.25), 0.05); return VC.rgb * lerp(float3(0.5, 0.6, 0.25), float3(0.40, 0.42, 0.40), ag);",
+                     [("VC", colour), ("VA", (colour, "A"))], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(through, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
     mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)

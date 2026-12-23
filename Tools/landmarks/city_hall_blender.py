@@ -1196,7 +1196,7 @@ def agave(x, y, s, seed):
                 for j in range(2):
                     a0 = k0 + i * 3 + j
                     faces += [(a0, a0 + 1, a0 + 4, a0 + 3), (a0 + 3, a0 + 4, a0 + 1, a0)]
-        BATCH.mesh(verts, faces, "Leaf", cols[ci], 1.0, smooth=True, occludes=False)
+        BATCH.mesh(verts, faces, "Leaf", cols[ci], 0.25, smooth=True, occludes=False)   # 0.25 = agave: the game's Leaf material keeps these blue-grey
 
 
 def hedge_run(path, w, h, seed, base_z=0.0):

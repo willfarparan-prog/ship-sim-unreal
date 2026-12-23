@@ -144,19 +144,19 @@ def lights():
             point((x, y, SOFFIT - 0.15), WARM, 200, 9.0)
     rect((39.5, PORTICO_BACK - 0.4, 3.3), (0, -0.35, -0.2), 11.0, 0.5, WARM, 420, 8.0)
     # floods from the forecourt up the sailboat wall, the big column and the mural
-    rect((SAIL_C[0], -1.5, 0.15), (0, 0.55, 1), 3.2, 0.3, FLOOD, 320, 12.0)
+    rect((SAIL_C[0], -1.5, 0.15), (0, 0.55, 1), 3.2, 0.3, FLOOD, 220, 11.0)
     rect((COL_BIG[0] + 0.6, 1.5, 0.15), (0, 0.4, 1), 1.4, 0.3, FLOOD, 190, 10.0)
     for x, y in ((46.0, 0.5), (54.0, 5.0)):
         rect((x, y, 0.15), (0.25, 0.4, 1), 3.0, 0.3, FLOOD, 600, 15.0)
     # uplights in the hedge wash the L2 and L3 walls (estimated: the real front reads evenly lit at night;
-    # dimmed 300 -> 90 lm on 2026-12-23 so the front stops reading as a floodlit block)
+    # dimmed 300 -> 45 lm on 2026-12-23 so the front stops reading as a floodlit block)
     for x in (6.0, 14.0, 21.5):
-        rect((x, WALL_IN - 1.2, BERM_TOP + 0.2), (0, 0.18, 1), 6.0, 0.3, FLOOD, 90, 10.0)
+        rect((x, WALL_IN - 1.2, BERM_TOP + 0.2), (0, 0.18, 1), 6.0, 0.3, FLOOD, 45, 9.0)
     # the sign planter's wash
     rect((38.5, -2.2, 0.6), (0, 0.3, 0.1), 4.0, 0.3, COOL, 220, 6.0)
     # the lamp posts light the forecourt
     for x, y in LAMPS:
-        point((x, y, 7.6), COOL, 230, 16.0)
+        point((x, y, 7.6), COOL, 140, 14.0)
     return out
 
 
