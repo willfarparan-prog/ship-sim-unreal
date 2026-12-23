@@ -1388,6 +1388,11 @@ def porch(k, F):
         for x, w in ((lo, 1), (hi, -1)):
             F.poly("Stone", [(x, zz, -deep), (x, zz, -1.42), (x, zz + 0.16, -1.42), (x, zz + 0.16, -deep)], L(g) * 0.92, 0.2, want=(w, 0, 0))
     F.poly("Fabric", [(-a, zt, -1.42), (a, zt, -1.42), (a, zt, -0.02), (-a, zt, -0.02)], SHADE, 0.3, want=(0, -1, 0))
+    for d in (-0.25, -0.70, -1.15):                              # backing inside the entablature: the game's sun got through its thin face
+        for j in range(8):
+            x0, x1 = -a - 0.3 + (2 * a + 0.6) * j / 8, -a - 0.3 + (2 * a + 0.6) * (j + 1) / 8
+            for w in (1, -1):
+                F.poly("Stone", [(x0, zt + 0.015, d - 0.02 * (1 - w)), (x1, zt + 0.015, d - 0.02 * (1 - w)), (x1, CH.CORN[1], d - 0.02 * (1 - w)), (x0, CH.CORN[1], d - 0.02 * (1 - w))], L(g) * 0.8, 0.2, want=(0, 0, w))
     F.poly("Stone", [(-a, zt, -1.42), (a, zt, -1.42), (a, zt + 0.20, -1.42), (-a, zt + 0.20, -1.42)], L(g) * 0.92, 0.2, want=(0, 0, -1))
     F.poly("Stone", [(-a, zt - 0.02, -deep), (a, zt - 0.02, -deep), (a, zt + 0.20, -deep), (-a, zt + 0.20, -deep)], L(g) * 0.92, 0.2, want=(0, 0, 1))
     for u0, u1 in ((-al, -al / 3), (-al / 3, al / 3), (al / 3, al)):
@@ -1928,7 +1933,6 @@ def step_run(k, u0, u1, d0, z0, z1, n, tread, wrap=(0.0, 0.0), colour=None, clea
 
 def slabs(x0, x1, y0, y1, z, size, colours, spread=0.06, kind="Stucco", alpha=0.4, skip=None, gap=0.006, under=(70, 66, 60), jitter=False):
     """Paving in slabs, over a dark bed that shows as the joints."""
-    G.poly(kind, [(x0, y0, z - 0.012), (x1, y0, z - 0.012), (x1, y1, z - 0.012), (x0, y1, z - 0.012)], under, alpha, want=(0, 0, 1)) if skip is None else None
     sx, sy = size if isinstance(size, tuple) else (size, size)
     nx, ny = max(1, int(round((x1 - x0) / sx))), max(1, int(round((y1 - y0) / sy)))
     dx, dy = (x1 - x0) / nx, (y1 - y0) / ny
@@ -1939,6 +1943,8 @@ def slabs(x0, x1, y0, y1, z, size, colours, spread=0.06, kind="Stucco", alpha=0.
                 continue
             c = colours[RNG.randrange(len(colours))]
             c = dirty(tone(c, spread, 0.02), 0.05 + 0.22 * max(0.0, vn(a * 0.31 + b * 0.77 + 50) - 0.4), (84, 80, 72))
+            if skip is None:                                     # (piece by piece: courthouse.settle() bends the pavement)
+                G.poly(kind, [(a, b, z - 0.012), (a + dx, b, z - 0.012), (a + dx, b + dy, z - 0.012), (a, b + dy, z - 0.012)], under, alpha, want=(0, 0, 1))
             G.poly(kind, [(a + gap, b + gap, z), (a + dx - gap, b + gap, z), (a + dx - gap, b + dy - gap, z), (a + gap, b + dy - gap, z)], c, alpha, want=(0, 0, 1))
 
 
@@ -2111,7 +2117,11 @@ def street():
     slabs(w, e, s, CH.T_S + 0.05, z, (1.52, 1.52), pale, 0.05, under=(110, 104, 96))
     slabs(w, CH.T_W + 0.05, CH.T_S + 0.05, CH.T_N - 0.05, z, (1.27, 1.52), pale, 0.05, under=(110, 104, 96))
     slabs(CH.T_E - 0.05, e, CH.T_S + 0.05, CH.T_N - 0.05, z, (1.05, 1.52), pale, 0.05, under=(110, 104, 96))
-    G.poly("Ground", [(w, CH.T_N - 0.05, z), (e, CH.T_N - 0.05, z), (e, n, z), (w, n, z)], (236, 214, 198), 0.30, want=(0, 0, 1))
+    xs = [w, w + 1.5, w + 3.05, w + 4.05, *np.linspace(w + 8, e - 8, 15), e - 4.05, e - 3.05, e - 1.5, e]
+    ys = [CH.T_N - 0.05, CH.T_N + 3.4, 0.5 * (CH.T_N + n), n - 4.05, n - 3.05, n - 1.5, n]
+    for x0, x1 in zip(xs, xs[1:]):
+        for y0, y1 in zip(ys, ys[1:]):
+            G.poly("Ground", [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], (236, 214, 198), 0.30, want=(0, 0, 1))
     for k in range(20):                                          # a paler band by the curb
         x0, x1 = w + (e - w) * k / 20, w + (e - w) * (k + 1) / 20
         G.poly("Stucco", [(x0 + 0.006, n - 0.62, z + 0.006), (x1 - 0.006, n - 0.62, z + 0.006), (x1 - 0.006, n - 0.02, z + 0.006), (x0 + 0.006, n - 0.02, z + 0.006)], tone((186, 176, 164), 0.05), 0.45, want=(0, 0, 1))

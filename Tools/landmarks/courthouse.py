@@ -235,14 +235,27 @@ def settle(P):
     return P
 
 
-def in_game(kind, C_, N):
+def in_game(kind, C_, N, P):
     """The colours as the game needs them (linear): its sun is yellower than the photographs',
     and nothing bounces light up into the mouldings."""
     C_ = C_.copy()
     if kind == "Stone":
         C_[:, :3] *= (0.92, 0.95, 1.03)
         C_[:, :3] *= 1 + 0.9 * np.clip(-N[:, 2:3] - 0.15, 0, 1)
+    elif kind == "Fabric":                                     # the portico's ceiling glows by day
+        C_[:, :3] *= np.where(N[:, 2:3] < -0.7, 0.45, 1.0)
+    elif kind == "Stucco":                                     # the slates: quieter
+        t = ((abs(P[:, 2] - TERRACE) < 0.03) & (N[:, 2] > 0.9))[:, None]
+        C_[:, :3] = np.where(t, 0.35 * C_[:, :3] + 0.65 * C_[:, :3].mean(1, keepdims=True) * (0.98, 1.0, 1.0), C_[:, :3])
     return np.clip(C_, 0, 1)
+
+
+def lamp(q):
+    """A light as bright as the game needs it: its washes come out about three times the preview's."""
+    z = q["at"][2]
+    if q["kind"] == "point":
+        return 0.75 if z > 8 else 0.45
+    return 0.5 if z < 5 else 0.27 if z < 60 else 0.18 if z < 88 else 0.12
 
 
 def build():
@@ -254,9 +267,11 @@ def build():
             continue
         kind = name[:-2]
         P, N, C_, U = (data[kind + s].astype(float) for s in ("_P", "_N", "_C", "_U"))
-        m.parts[kind] = (list(settle(P)), list(N), list(U), list(in_game(kind, C_, N)))
+        m.parts[kind] = (list(settle(P)), list(N), list(U), list(in_game(kind, C_, N, P)))
     m.lights = lights()
     m.props.extend(props())
+    for q in m.lights:
+        q["lumens"] = round(q["lumens"] * lamp(q), 1)
     for q in m.lights + m.props:
         q["at"] = [round(float(v), 3) for v in settle(q["at"])]
     return m
