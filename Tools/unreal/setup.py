@@ -1960,7 +1960,7 @@ LANDMARKS = os.path.join(PROJECT, "Tools", "landmarks")
 LM = "/Game/Landmarks"
 LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground",
             "Marble", "Coral", "Tile", "Bronze", "BlockDim", "Block", "Casement", "Leaf", "Enamel",
-            "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "Quarry", "Clear", "Lobby"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
+            "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "Quarry", "Clear", "Lobby", "Pane"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
 
 
 def lm_material(name):
@@ -2100,6 +2100,91 @@ def lm_glass_material():
     mel.connect_material_property(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
     return lm_finish(material, "M_LandmarkGlass")
+
+
+def lm_pane_material():
+    """A hotel's window with depth behind it (Tools/landmarks/delano.py): the curtains hang a hand
+    behind the glass and the room goes on behind them, moving against the frame as one walks
+    by; the sky lies over it by its angle. Alpha picks what hangs there and whether it is lit,
+    as M_LandmarkGlass does. UV: u = metres from the window's middle; v = metres over its sill
+    + 8 x (its half width in decimetres, + 32 for a tall public room)."""
+    material = lm_material("M_LandmarkPaneGlass")
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    inputs = [("VC", colour), ("VA", (colour, "A")),
+              ("UV", node(material, unreal.MaterialExpressionTextureCoordinate, -900, 120)),
+              ("NW", node(material, unreal.MaterialExpressionVertexNormalWS, -900, 200)),
+              ("V", node(material, unreal.MaterialExpressionCameraVectorWS, -900, 280)),
+              ("Glow", param(material, "scalar", "Glow", 0.0, -900, 360)),
+              ("Day", param(material, "scalar", "Day", 0.0, -900, 440)),
+              ("Lit", param(material, "scalar", "Lit", 0.55, -900, 520)),
+              ("SkyK", param(material, "scalar", "Sky", 1.0, -900, 600)),
+              ("RoomK", param(material, "scalar", "Rooms", 1.5, -900, 680))]
+    code = (
+        "float3 N = normalize(NW), Vv = normalize(V);\n"
+        "float ndv = max(dot(N, Vv), 0.08);\n"
+        "float r = VA;\n"
+        "float h1 = frac(r * 57.31), h2 = frac(r * 91.7), h3 = frac(r * 23.9);\n"
+        "float k = floor(UV.y / 8.0);\n"
+        "bool tall = k > 31.5;\n"
+        "float halfw = (tall ? k - 32.0 : k) * 0.1;\n"
+        "float2 p = float2(UV.x, UV.y - k * 8.0);\n"
+        "// the way the eye's ray runs, a metre into the room\n"
+        "float3 T = normalize(cross(N, float3(0, 0, 1)));\n"
+        "float2 slope = clamp(float2(dot(-Vv, T), -Vv.z) / ndv, -6.0, 6.0);\n"
+        "// what hangs there\n"
+        "float2 c = p + slope * 0.16;\n"
+        "float soft = saturate(1.0 - fwidth(UV.x) / 0.05);       // the folds melt away far off\n"
+        "float fold = 0.5 + 0.5 * sin(c.x * 44.0 + sin(c.x * 9.0 + r * 40.0) * 1.7 + 0.25 * sin(c.y * 2.1));\n"
+        "fold = lerp(0.62, fold, soft);\n"
+        "float cover = 0.0, sheer = 0.0; float3 cloth = float3(0.70, 0.69, 0.66);\n"
+        "if (tall) { cover = step(halfw - 0.5, abs(c.x)); sheer = 0.35; }\n"
+        "else if (r < 0.42) {                    // a roller shade, part way down\n"
+        "  cover = step(lerp(0.05, 1.0, h1), c.y); cloth = float3(0.58, 0.60, 0.57); fold = 0.8;\n"
+        "} else if (r < 0.78) {                  // drawn, or nearly\n"
+        "  float gap = h1 < 0.55 ? -1.0 : halfw * 0.55 * h2;\n"
+        "  cover = step(gap, abs(c.x - (h3 - 0.5) * halfw * 0.5)); sheer = 0.25 * h2;\n"
+        "} else {                                // open: gathered at the ends, some behind a sheer\n"
+        "  cover = step(halfw - lerp(0.14, 0.42, h1), abs(c.x + (h3 - 0.5) * 0.2)); sheer = h2 < 0.4 ? 0.45 : 0.0;\n"
+        "}\n"
+        "float3 hung = cloth * lerp(0.52, 1.0, fold);\n"
+        "// the room: a box, the ray meets its nearest side\n"
+        "float top = tall ? 5.6 : 1.85, low = tall ? -0.6 : -1.0, wide = halfw + (tall ? 5.0 : 0.8), deep = tall ? 9.0 : 4.6;\n"
+        "float tz = slope.y > 0 ? (top - p.y) / max(slope.y, 1e-3) : (low - p.y) / min(slope.y, -1e-3);\n"
+        "float tx = (slope.x > 0 ? wide - p.x : -wide - p.x) / (abs(slope.x) < 1e-3 ? 1e-3 : slope.x);\n"
+        "float t = min(deep, min(tz, tx));\n"
+        "float2 q = p + slope * t;\n"
+        "float3 wall = lerp(float3(0.62, 0.60, 0.56), float3(0.50, 0.55, 0.58), step(0.6, h2));\n"
+        "if (t >= deep - 1e-3) {\n"
+        "  if (!tall && abs(q.x) < 0.95 && q.y < 0.35) wall = q.y < -0.35 ? float3(0.80, 0.79, 0.76) : float3(0.22, 0.17, 0.13);   // bed, headboard\n"
+        "  else if (!tall && abs(q.x) < 0.45 && q.y > 0.62 && q.y < 1.25) wall = float3(0.20, 0.30, 0.36);                        // a picture\n"
+        "} else if (tz < tx) wall = slope.y > 0 ? float3(0.74, 0.73, 0.70) : float3(0.26, 0.23, 0.20);\n"
+        "float3 lampAt = float3((h1 < 0.5 ? -1.0 : 1.0) * min(1.25, wide - 0.2), tall ? 3.0 : 0.25, deep - 0.35);\n"
+        "float3 off = float3(q, t) - lampAt;\n"
+        "float lamp = 0.16 + 1.5 / (1.0 + 2.2 * dot(off, off) / (tall ? 9.0 : 1.0));\n"
+        "float daylight = 0.30 / (1.0 + 0.55 * t * t);\n"
+        "// put together\n"
+        "float a = max(cover, sheer * (0.7 + 0.3 * fold));\n"
+        "float lit = step(1.0 - Lit, frac(r * 7.31 + 0.17));\n"
+        "float3 bulb = lerp(float3(1.0, 0.66, 0.36), float3(1.0, 0.80, 0.58), h3);\n"
+        "float glowc = lerp(0.45, 1.0, saturate(1.2 - 0.5 * length(c - lampAt.xy))) * (cover > 0.5 ? 0.42 : 0.8);\n"
+        "float3 night = lerp(wall * lamp, hung * glowc, a) * bulb * lit * Glow * RoomK;\n"
+        "// the sky and the street in the glass\n"
+        "float3 R = 2.0 * dot(N, Vv) * N - Vv;\n"
+        "float3 sky = lerp(float3(0.58, 0.66, 0.76), float3(0.16, 0.30, 0.56), pow(saturate(R.z), 0.55));\n"
+        "float skyline = 0.05 + 0.035 * sin(atan2(R.y, R.x) * 23.0) + 0.03 * sin(atan2(R.y, R.x) * 57.0);\n"
+        "sky = lerp(sky, float3(0.15, 0.16, 0.14), smoothstep(0.012, -0.012, R.z - skyline));\n"
+        "float F = 0.11 + 0.89 * pow(1.0 - saturate(dot(N, Vv)), 5.0);\n"
+        "Emit = sky * F * Day * SkyK + (wall * daylight * (1.0 - a) * Day + night) * (1.0 - F);\n"
+        "Roughness = 0.05;\n"
+        "return lerp(wall * 0.04, hung * 0.72, a) * (1.0 - F) * lerp(float3(1, 1, 1), float3(0.86, 0.95, 0.93), 0.7);\n")
+    shade = custom(material, -450, 0, "Hotel window", code, inputs, f3, [("Emit", f3), ("Roughness", f1)])
+    spec = node(material, unreal.MaterialExpressionConstant, -300, 300, r=0.5)
+    mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(shade, "Emit", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(shade, "Roughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    return lm_finish(material, "M_LandmarkPaneGlass")
 
 
 def lm_curtain_material():
@@ -2742,7 +2827,7 @@ LM_SHEER = {"SM_ArshtGlass"}               # meshes of translucent glass: Nanite
 def lm_kept_materials():
     """The landmark materials as they are saved, not rebuilt (SHIPSIM_LANDMARKS_KEEP=1, with
     SHIPSIM_LANDMARKS naming the meshes): so one new building does not rewrite every material."""
-    names = {k: "M_Landmark" + k for k in LM_KINDS if k not in ("Clear", "Lobby")}
+    names = {k: "M_Landmark" + k for k in LM_KINDS if k not in ("Clear", "Lobby", "Pane")}
     names.update({k: "M_Landmark" + k + "Glass" for k in ("Curtain", "Block", "BlockDim", "Casement", "Shop")})
     return {k: library.load_asset(LM + "/" + n) for k, n in names.items() if library.does_asset_exist(LM + "/" + n)}
 
@@ -2796,6 +2881,8 @@ def import_landmarks():
         mats.update({"Shop": lm_shop_material(), "Plaster": lm_plaster_material(), "Foliage": lm_foliage_material()})
         mats.update({"Ashlar": lm_ashlar_material(), "Terracotta": lm_terracotta_material(), "Coursed": lm_coursed_material()})
     mats.update({"Clear": lm_clear_material(), "Lobby": lm_lobby_material()})
+    if not only or "SM_Delano" in only:
+        mats["Pane"] = lm_pane_material()
     source = os.path.join(LANDMARKS, "models")
     for file in sorted(os.listdir(source)):
         if not file.endswith(".glb"):

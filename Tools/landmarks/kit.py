@@ -22,6 +22,8 @@ import numpy as np
 #   Fabric  awnings and umbrellas, both sides of the cloth: colour = cloth
 #   Stone   keystone (oolite) cladding: colour = paint over it; alpha = how weathered
 #   Ground  the game's ground scans, by alpha (GROUND): colour = a tint over the scan
+#   Pane    a hotel window with depth behind the glass (uv: metres from its middle; metres over its
+#           sill + 8 x its half width in decimetres, + 32 if tall); alpha = which room (as Glass)
 #   Curtain a tower's curtain-wall glass: reflects the sky by day, rooms lit at night;
 #           colour = the glass's tint; alpha = which room (as Glass), storeys 3.2 m
 #   Marble, Coral, Tile, Bronze  painted surfaces (Tools/textures/postoffice.py): pink veined
@@ -46,7 +48,7 @@ import numpy as np
 #   Foliage cards of scanned leaves, cut out (uv: into webster_maps.py's leaf.png)
 MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone", "Ground", "Curtain",
              "Marble", "Coral", "Tile", "Bronze", "Block", "Casement", "Leaf", "Enamel",
-             "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "BlockDim", "Quarry", "Clear", "Lobby"]
+             "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "BlockDim", "Quarry", "Clear", "Lobby", "Pane"]
 
 # Ground's alpha: which surface (Tools/unreal/setup.py's lm_ground_material).
 GROUND = {

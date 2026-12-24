@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 
 from kit import lin  # noqa: E402
 
-LANDMARKS = ["colony", "carlyle", "beacon", "celino", "miami_circle", "waldorf", "marlin", "post_office", "plymouth", "collins_12th", "cardozo", "breakwater", "webster", "casa_casuarina", "dyer", "sefc", "clevelander", "olympia", "panorama", "one_thousand_museum", "paramount", "newworld", "gesu", "lincoln_1111", "burdines", "bass", "city_hall", "lincoln_road_mall", "trinity_cathedral", "essex_house", "ralston", "ingraham", "courthouse", "cultural_center", "arsht", "arsht_glass", "dupont"]
+LANDMARKS = ["colony", "carlyle", "beacon", "celino", "miami_circle", "waldorf", "marlin", "post_office", "plymouth", "collins_12th", "cardozo", "breakwater", "webster", "casa_casuarina", "dyer", "sefc", "clevelander", "olympia", "panorama", "one_thousand_museum", "paramount", "newworld", "gesu", "lincoln_1111", "burdines", "bass", "city_hall", "lincoln_road_mall", "trinity_cathedral", "essex_house", "ralston", "ingraham", "courthouse", "cultural_center", "arsht", "arsht_glass", "dupont", "delano"]
 OUT = os.path.join(HERE, "models")
 DATA = os.path.join(PROJECT, "Content", "Data", "landmarks.json")
 PREVIEW = os.path.join(PROJECT, "Saved", "Landmarks")
@@ -150,7 +150,7 @@ def render(mesh, eye, at, fov, night, size=(900, 1100)):
             colour = base * (6.0 if night else 0.9) + (0.6 if night else 0.2)
         elif mat in ("Block", "BlockDim"):
             colour = base * 0.55 + (np.array([0.8, 0.6, 0.35]) if night else 0)
-        elif mat in ("Glass", "Curtain", "Casement"):
+        elif mat in ("Glass", "Curtain", "Casement", "Pane"):
             # lit as M_LandmarkGlass lights them (Lit 0.55)
             colour = base * 0.35 + (np.array([1.0, 0.75, 0.45]) * ((C[:, 0, 3:4] * 7.31 + 0.17) % 1.0 >= 0.45) * 0.8 if night else 0)
         else:

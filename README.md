@@ -2033,6 +2033,29 @@ leaves are the game's own Searsia (Poly Haven).
 To import one new building without rewriting every landmark material, set
 `SHIPSIM_LANDMARKS="SM_Arsht SM_ArshtGlass" SHIPSIM_LANDMARKS_KEEP=1` with the landmarks step.
 
+**The Delano**, 1685 Collins Avenue at 17th Street, Miami Beach (Robert Swartburg, 1947; reopened
+in 2026), `Tools/landmarks/delano.py`, modelled in Blender (`Tools/landmarks/delano_blender.py`):
+the white pleated tower with its corner windows, the fin that climbs to a diamond crown with
+ribbed wings and thin metal lettering, the portico with its white drapes and bowed canopy, the
+gridded lobby doors, octagonal portholes and studs, and a forecourt of grey pavers, clipped
+trees, palms, topiary, a lantern pier, a bell desk and a luggage cart. Sources: OpenStreetMap way
+263592326 (place and outline), two Wikimedia Commons photographs ("Delano South Beach.jpg" and
+"Miami Beach - Delano Hotel, under renovation.jpg"), Google Street View (July 2024 and August
+2026) and satellite imagery (measurements only, no textures). Measured by fitting cameras to
+them, to about 0.2 m across and 0.5 m in height. Estimates: every projection, the portico's
+inside, the back, most of the south side, the roof's plant, the exact spots of the planting, and
+all the night lighting (no night photograph of the front was found). The parasol, bell desk and
+cart are street life, not copied from a photograph; the game's date palms stand in for sabal
+palms; the pool garden behind is not modelled. The porch's ceiling wears the canvas material,
+whose undersides glow by day, as the standard lighting has no bounced light. Its windows wear a
+material of their own (`M_LandmarkPaneGlass`, kind `Pane`): curtains and shades hang behind the
+glass, a furnished room goes on behind them and shifts as one walks by, and the sky lies over it;
+the rooms are invented. The rest wears the landmarks' Poly Haven scans.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/delano_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py delano
+    Tools/landmarks/shots.sh delano-night -1200.5,-3253.45 -0.85,0.53 3.0 21.3 -ShipLookUp=31
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time
