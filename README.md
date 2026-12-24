@@ -1984,6 +1984,30 @@ game's kerbs (`KERBS` and `settle()`). It wears the landmarks' Poly Haven scans.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py courthouse
     Tools/landmarks/shots.sh court-day -7800.3,-1403.7 0.42,0.907 8.2 15 -ShipLookUp=48
 
+**The Alfred I. duPont Building**, 169 East Flagler Street, downtown Miami (Marsh &
+Saxelbye, 1937-39; seventeen storeys for the Florida National Bank & Trust Company),
+`Tools/landmarks/dupont.py`, modelled in Blender (`Tools/landmarks/dupont_blender.py`): the
+black granite street storey slab by slab, its two recessed entrances with reeded jambs, brass
+doors and agave grilles and a lobby behind them, the octagonal windows, the shops; the tall
+banking floor with its cast grilles, incised name and carved belt; the green window strips,
+pleated Deco parapets and stepped crown, stained by rain as in 2026. Sources: the National
+Register nomination (88002984: architects, storeys, materials), OpenStreetMap way 467891295
+(place, 52.9 by 43.55 m), Google Street View (2021-2026; measurements only, no textures) and
+Wikimedia Commons photographs (Category:Alfred I. DuPont Building). Measured by fitting
+cameras to the panoramas, to about 0.1 m below the belt and 0.3 m at the top. Estimates: every
+depth and projection, the light court, the sides of the set-back storeys, the roof and its
+machine room (up to OSM's 79.2 m; the crown measures 75.6), the lobby's size, the shops'
+insides, the bank's window mural, the street's trees and furniture, and all the night
+lighting (no night photograph was found): warm lamps in the lobby, under the entrances'
+soffits, on the gilt names, in the shops, at the street posts and washing up the stone.
+Compromises: the sidewalk shed that has hidden the street storey since 2026 is left out, so the
+shops are those of 2021-2024; two shops go unnamed; Flagler Street's pavement runs to the
+game's kerb, 6.95 m out. It wears the landmarks' Poly Haven scans.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/dupont_blender.py -- --render day night street match
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py dupont
+    Tools/landmarks/shots.sh dupont-day -7340,-1385 -0.50,0.866 6.5 15 -ShipLookUp=40
+
 **The Adrienne Arsht Center for the Performing Arts**, 1300 Biscayne Boulevard, Miami (Cesar
 Pelli, 2006), `Tools/landmarks/arsht.py`, modelled in Blender (`Tools/landmarks/arsht_blender.py`,
 helpers in `arsht_kit.py`) as it stands in 2026: the Ziff Ballet Opera House and the Knight
