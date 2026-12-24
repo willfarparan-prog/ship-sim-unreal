@@ -46,7 +46,7 @@ import numpy as np
 #   Foliage cards of scanned leaves, cut out (uv: into webster_maps.py's leaf.png)
 MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone", "Ground", "Curtain",
              "Marble", "Coral", "Tile", "Bronze", "Block", "Casement", "Leaf", "Enamel",
-             "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "BlockDim", "Quarry"]
+             "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "BlockDim", "Quarry", "Clear", "Lobby"]
 
 # Ground's alpha: which surface (Tools/unreal/setup.py's lm_ground_material).
 GROUND = {

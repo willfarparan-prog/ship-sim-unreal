@@ -1960,7 +1960,7 @@ LANDMARKS = os.path.join(PROJECT, "Tools", "landmarks")
 LM = "/Game/Landmarks"
 LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground",
             "Marble", "Coral", "Tile", "Bronze", "BlockDim", "Block", "Casement", "Leaf", "Enamel",
-            "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "Quarry"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
+            "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "Quarry", "Clear", "Lobby"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
 
 
 def lm_material(name):
@@ -2680,6 +2680,73 @@ def lm_terracotta_material():
     return lm_finish(material, name)
 
 
+def lm_clear_material():
+    """Thin tinted glass you see through, into a modelled lobby (Tools/landmarks/arsht.py):
+    by day the sky's reflection over a pale teal haze, by night nearly clear. Translucent, so
+    its mesh is one of its own without Nanite (LM_SHEER)."""
+    name = "M_LandmarkClearGlass"
+    material = lm_material(name)
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    f1, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    inputs = [("VC", node(material, unreal.MaterialExpressionVertexColor, -900, 0)),
+              ("NW", node(material, unreal.MaterialExpressionVertexNormalWS, -900, 100)),
+              ("V", node(material, unreal.MaterialExpressionCameraVectorWS, -900, 180)),
+              ("Glow", param(material, "scalar", "Glow", 0.0, -900, 260)),
+              ("Day", param(material, "scalar", "Day", 0.0, -900, 340)),
+              ("SkyK", param(material, "scalar", "Sky", 1.15, -900, 420)),
+              ("Haze", param(material, "scalar", "Haze", 0.24, -900, 500))]
+    code = (
+        "float3 N = normalize(NW), Vv = normalize(V);\n"
+        "float ndv = saturate(dot(N, Vv));\n"
+        "float3 R = 2.0 * dot(N, Vv) * N - Vv;\n"
+        "float3 sky = lerp(float3(0.50, 0.62, 0.76), float3(0.10, 0.23, 0.54), pow(saturate(R.z), 0.55));\n"
+        "sky = lerp(sky, float3(0.09, 0.10, 0.09), saturate(-R.z * 5.0));\n"
+        "float F = 0.10 + 0.90 * pow(1.0 - ndv, 5.0);\n"
+        "float h = Haze * saturate(Day) + 0.05;          // its fired dots and dust, lit by the sky\n"
+        "Opacity = saturate(F + h * (1.0 - F));\n"
+        "float3 body = VC.rgb * 0.42 * Day * SkyK;\n"
+        "float3 night = float3(0.004, 0.006, 0.012);\n"
+        "return (sky * F * Day * SkyK + body * h * (1.0 - F)) / Opacity + night;\n")
+    shade = custom(material, -450, 0, "Clear glass", code, inputs, f3, [("Opacity", f1)])
+    mel.connect_material_property(shade, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(shade, "Opacity", unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(material)
+    library.save_asset(LM + "/" + name)
+    return material
+
+
+def lm_lobby_material():
+    """A modelled interior behind M_LandmarkClearGlass: its own colour, with the light the game
+    does not bounce into it (Day), and warm lamplight at night (Glow); alpha = how much.
+    Alpha 1 is an LED screen, lit in its own colours by day and night."""
+    name = "M_LandmarkLobbyGlass"          # ("Glass": the game gives those their Glow and Day)
+    material = lm_material(name)
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    glow = custom(material, -450, 200, "Lobby",
+                  "if (VA > 0.985) return VC.rgb * (1.4 * Glow + 0.95 * Day);   // a lit screen, its own colours\n"
+                  "return VC.rgb * VA * (float3(1.0, 0.62, 0.33) * Glow * Lamps + float3(0.92, 1.0, 1.0) * Day * Sun);",
+                  [("VC", colour), ("VA", (colour, "A")), ("Glow", param(material, "scalar", "Glow", 0.0, -900, 200)),
+                   ("Day", param(material, "scalar", "Day", 0.0, -900, 280)), ("Lamps", param(material, "scalar", "Lamps", 0.62, -900, 360)),
+                   ("Sun", param(material, "scalar", "Sun", 0.22, -900, 440))], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    rough = node(material, unreal.MaterialExpressionConstant, -300, 400, r=0.7)
+    mel.connect_material_property(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    return lm_finish(material, name)
+
+
+LM_SHEER = {"SM_ArshtGlass"}               # meshes of translucent glass: Nanite does not draw it
+
+
+def lm_kept_materials():
+    """The landmark materials as they are saved, not rebuilt (SHIPSIM_LANDMARKS_KEEP=1, with
+    SHIPSIM_LANDMARKS naming the meshes): so one new building does not rewrite every material."""
+    names = {k: "M_Landmark" + k for k in LM_KINDS if k not in ("Clear", "Lobby")}
+    names.update({k: "M_Landmark" + k + "Glass" for k in ("Curtain", "Block", "BlockDim", "Casement", "Shop")})
+    return {k: library.load_asset(LM + "/" + n) for k, n in names.items() if library.does_asset_exist(LM + "/" + n)}
+
+
 def import_landmarks():
     only = os.environ.get("SHIPSIM_LANDMARKS", "").split()
     casa = "SM_CasaCasuarina"
@@ -2717,14 +2784,18 @@ def import_landmarks():
             library.save_asset(final)
             log("landmark %s: mesh refreshed with existing materials" % name)
         return
-    road_textures(LM_SCANS + ["Lawn", "Pavers", "Walk", "Wild"] + [t for t, *_ in LM_SURFACES.values()])
-    mats = {"Stucco": lm_wall_material("Stucco"), "Stone": lm_wall_material("Stone"), "Paint": lm_paint_material(),
+    keep = bool(only) and os.environ.get("SHIPSIM_LANDMARKS_KEEP") == "1"
+    if not keep:
+        road_textures(LM_SCANS + ["Lawn", "Pavers", "Walk", "Wild"] + [t for t, *_ in LM_SURFACES.values()])
+    mats = lm_kept_materials() if keep else {"Stucco": lm_wall_material("Stucco"), "Stone": lm_wall_material("Stone"), "Paint": lm_paint_material(),
             "Glass": lm_glass_material(), "Neon": lm_neon_material(), "Fabric": lm_fabric_material(),
             "Ground": lm_ground_material(), "Curtain": lm_curtain_material(),
             "Block": lm_block_material(), "BlockDim": lm_block_material(True), "Casement": lm_casement_material(), "Leaf": lm_leaf_material(), "Enamel": lm_enamel_material()}
-    mats.update({kind: lm_surface_material(kind) for kind in LM_SURFACES})
-    mats.update({"Shop": lm_shop_material(), "Plaster": lm_plaster_material(), "Foliage": lm_foliage_material()})
-    mats.update({"Ashlar": lm_ashlar_material(), "Terracotta": lm_terracotta_material(), "Coursed": lm_coursed_material()})
+    if not keep:
+        mats.update({kind: lm_surface_material(kind) for kind in LM_SURFACES})
+        mats.update({"Shop": lm_shop_material(), "Plaster": lm_plaster_material(), "Foliage": lm_foliage_material()})
+        mats.update({"Ashlar": lm_ashlar_material(), "Terracotta": lm_terracotta_material(), "Coursed": lm_coursed_material()})
+    mats.update({"Clear": lm_clear_material(), "Lobby": lm_lobby_material()})
     source = os.path.join(LANDMARKS, "models")
     for file in sorted(os.listdir(source)):
         if not file.endswith(".glb"):
@@ -2733,7 +2804,7 @@ def import_landmarks():
         if name in (casa, clevelander) or (only and name not in only):
             continue
         final = LM + "/" + name
-        mesh = nav_import(os.path.join(source, file), final, True)
+        mesh = nav_import(os.path.join(source, file), final, name not in LM_SHEER)
         if not mesh:
             continue
         slots = mesh.get_editor_property("static_materials")

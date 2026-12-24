@@ -1984,6 +1984,31 @@ game's kerbs (`KERBS` and `settle()`). It wears the landmarks' Poly Haven scans.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py courthouse
     Tools/landmarks/shots.sh court-day -7800.3,-1403.7 0.42,0.907 8.2 15 -ShipLookUp=48
 
+**The Adrienne Arsht Center for the Performing Arts**, 1300 Biscayne Boulevard, Miami (Cesar
+Pelli, 2006), `Tools/landmarks/arsht.py`, modelled in Blender (`Tools/landmarks/arsht_blender.py`,
+helpers in `arsht_kit.py`) as it stands in 2026: the Ziff Ballet Opera House and the Knight
+Concert Hall in their stepped granite, each with a glass wall you see through into a lobby of
+galleries, stairs and lamps; the marquees with their bulbs; the stair towers; the Carnival Tower
+(the 1929 Sears tower); the Carnival Arts Bridge over the boulevard; the Thomson Plaza's zigzag
+paving, benches, royal palms and shade trees; the corner LED screens. Sources: OpenStreetMap ways
+314061996, 316752905 and 199543159 (plans), fourteen Google Earth views whose addresses state the
+camera (`arsht_measure.py`: roof corners to about 0.2-0.6 m), Street View of 2026 and Wikimedia
+Commons photographs (measurements only, no textures). Estimates: the lobbies, the Ziff's north
+side, the backs of the parapets, the entrance drives' height and every lamp's strength. The
+posters on the screens are our own. Compromise: the pavements run to the game's own kerbs
+(`GAME_WEST`, `GAME_EAST`), as its Biscayne Boulevard is about 4 m narrower than the real one.
+186 lights. The see-through glass is a mesh of its own, `SM_ArshtGlass` (`arsht_glass.py`, with the
+screens), without Nanite, which does not draw translucent surfaces; its material is `M_LandmarkClearGlass`, and the lobbies
+and screens wear `M_LandmarkLobbyGlass`. It wears the landmarks' Poly Haven scans, and its trees'
+leaves are the game's own Searsia (Poly Haven).
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/arsht_blender.py -- day ziff knight night_ziff
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py arsht arsht_glass
+    Tools/landmarks/shots.sh arsht-ziff -7248,-2800 0.31,0.95 3.3 21.3 -ShipLookUp=14
+
+To import one new building without rewriting every landmark material, set
+`SHIPSIM_LANDMARKS="SM_Arsht SM_ArshtGlass" SHIPSIM_LANDMARKS_KEEP=1` with the landmarks step.
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time
