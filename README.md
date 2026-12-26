@@ -1984,6 +1984,17 @@ game's kerbs (`KERBS` and `settle()`). It wears the landmarks' Poly Haven scans.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py courthouse
     Tools/landmarks/shots.sh court-day -7800.3,-1403.7 0.42,0.907 8.2 15 -ShipLookUp=48
 
+**The Freedom Tower** (the Miami News Tower), 600 Biscayne Boulevard, Miami: Schultze &
+Weaver's 1925 Spanish Renaissance Revival tower after Seville's Giralda, restored and reopened
+by Miami Dade College in 2025 (`Tools/landmarks/freedom_tower.py`, modelled by
+`freedom_tower_blender.py`, about 950k triangles). Sources, no textures taken: the National
+Historic Landmark nomination (NPS 79000665), OpenStreetMap way 290629021, camera solves over
+Google Street View (2026) and Wikimedia Commons close views. Modelled: the scored base, the
+carved portal and banners, the shaft, the scalloped walk, bell stage, lantern, copper dome and
+galleon, the tiled rear wing, steps, planters and palms. Floodlit at night, with a warm
+doorway and street lamps. Estimates: projections and reveals, the west side and rear roofs,
+the carvings and the night lighting.
+
 **The Alfred I. duPont Building**, 169 East Flagler Street, downtown Miami (Marsh &
 Saxelbye, 1937-39; seventeen storeys for the Florida National Bank & Trust Company),
 `Tools/landmarks/dupont.py`, modelled in Blender (`Tools/landmarks/dupont_blender.py`): the
