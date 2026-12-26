@@ -348,8 +348,8 @@ def cafe(m):
 
 
 def street(m):
-    """Coconut palms on the sidewalk either side, as in the photographs."""
-    for x, y, yaw, scale in ((-3.2, -3.6, 25, 2.1), (15.2, -3.4, 140, 2.2)):
+    """The coconut palm on the sidewalk to the left; the one to the right is in the Boulevard's model."""
+    for x, y, yaw, scale in ((-3.2, -3.6, 25, 2.1),):
         m.props.append({"mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm", "at": [x, y, -0.25], "yaw": yaw, "scale": scale})
 
 

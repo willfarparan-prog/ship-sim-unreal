@@ -2067,6 +2067,48 @@ the rooms are invented. The rest wears the landmarks' Poly Haven scans.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py delano
     Tools/landmarks/shots.sh delano-night -1200.5,-3253.45 -0.85,0.53 3.0 21.3 -ShipLookUp=31
 
+**South Beach, the first seven of a hundred** (`Tools/landmarks/SOUTH_BEACH.md` has the list, the order
+and the recipe). All seven are modelled in Blender with one toolkit, `Tools/landmarks/deco_kit.py`
+(walls along a line with openings, ledges, windows with curtains, letters, awnings, umbrellas, café
+furniture, palms and plants), each in two files: `<name>.py` (sources, sizes, cameras, lights) and
+`<name>_blender.py` (the model). Sizes come from Street View panoramas solved together, with
+OpenStreetMap's front width as the scale. Pictures were only looked at and measured; none is used as a
+texture.
+
+- **The Tides**, 1220 Ocean Drive (L. Murray Dixon, 1936), `tides.py`: ten beige storeys and a roof
+  tower, the keystone portal with three pink panels and portholes, amber floods. The hotel is closed
+  (August 2026); the café on its terrace is the one of May 2017. Invented: which rooms are lit, the
+  pool deck. Left out: the footbridge over the alley.
+- **Waldorf Towers**, 860 Ocean Drive at 9th Street (Albert Anis, 1937), `waldorf_towers.py`: the round
+  corner with its glass lantern, orange ledges washed blue, red neon names on both streets, the
+  striped awning and magenta porch, the big fig tree at the corner.
+- **The Leslie**, 1244 Ocean Drive (Albert Anis, 1937), `leslie.py`: yellow and white, the fluted centre
+  with its bay windows, a wide canopy, yellow awnings and rattan chairs. LESLIE is not lit itself:
+  grey letters on a lit wall, as in a picture of November 2020. The café's lamps are a guess.
+- **The Avalon**, 700 Ocean Drive at 7th Street (Albert Anis, 1941), `avalon.py`: white with sea-green
+  edges, the yellow corner tower, AVALON in open letters on both streets, green strips on the ledges by
+  night, the silver buttonwood wound with green lights.
+- **The Cavalier**, 1320 Ocean Drive, `cavalier.py`: a white centre bay with painted panels in relief,
+  gold seahorses on the doors, navy awnings. By night white floods, aqua corners and a gold café, as in
+  the hotel's own picture; the light on the name is a guess.
+- **The Starlite**, 750 Ocean Drive, `starlite.py`: turquoise bands, a tiled tower with three pink box
+  windows, red neon letters on the ledge and a blue blade sign, a dress shop and a gelato counter. Night
+  colours are matched by eye to visitors' pictures. The shopfronts have no glass.
+- **The Boulevard**, 740 Ocean Drive, `boulevard.py`: white with a red-edged stepped bay and its ship
+  relief, BOULEVARD HOTEL in red neon, red awnings and umbrellas, the café with its menu board. The front
+  is 12.19 m, not the map's 13.30 m (Street View and the Starlite next door agree). Which rooms are lit
+  is partly a guess.
+
+Their leaves are the `Sprig` material (`M_LandmarkSprig`): cut-out cards of small twigs, drawn by
+`Tools/textures/deco_sprigs.py` and tinted by vertex colour. The Tides, the Leslie and the
+Cavalier stood as plain boxes in the `collins_12th` block; it leaves them out now, but only if it is built
+after them, in a command of its own.
+
+    Tools/landmarks/bl.sh tides --render day night street match
+    Tools/roads/.venv/bin/python Tools/landmarks/build.py tides waldorf_towers leslie avalon cavalier starlite boulevard
+    Tools/roads/.venv/bin/python Tools/landmarks/build.py collins_12th
+    Tools/landmarks/shots.sh tides-night -1297.9,-2249.4 0.989,0.148 2.6 21.3 -ShipLookUp=18
+
 ### Street, beach and dock props
 
 `Game/ShipProps` furnishes the land round the camera, a 500 m tile at a time

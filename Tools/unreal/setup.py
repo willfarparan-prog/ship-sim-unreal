@@ -1960,7 +1960,7 @@ LANDMARKS = os.path.join(PROJECT, "Tools", "landmarks")
 LM = "/Game/Landmarks"
 LM_KINDS = ["Stucco", "Paint", "Curtain", "Glass", "Neon", "Fabric", "Stone", "Ground",
             "Marble", "Coral", "Tile", "Bronze", "BlockDim", "Block", "Casement", "Leaf", "Enamel",
-            "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "Quarry", "Clear", "Lobby", "Pane"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
+            "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "Quarry", "Clear", "Lobby", "Pane", "Sprig"]  # Curtain before Glass: its material is M_LandmarkCurtainGlass
 
 
 def lm_material(name):
@@ -2612,6 +2612,57 @@ def lm_foliage_material():
     return lm_finish(material, name)
 
 
+def lm_sprig_texture():
+    """The twigs of South Beach's hedges and trees (Tools/textures/deco_sprigs.py), as T_Deco_sprigs."""
+    path = "/Game/Textures/Landmarks/T_Deco_sprigs"
+    source = os.path.join(LANDMARKS, "models", "deco_tex", "sprigs.png")
+    saved = os.path.join(PROJECT, "Content", "Textures", "Landmarks", "T_Deco_sprigs.uasset")
+    if library.does_asset_exist(path) and os.path.exists(saved) and os.path.getmtime(saved) > os.path.getmtime(source):
+        return library.load_asset(path)
+    task = unreal.AssetImportTask()
+    task.filename = source
+    task.destination_path = "/Game/Textures/Landmarks"
+    task.destination_name = "T_Deco_sprigs"
+    task.automated = True
+    task.replace_existing = True
+    task.save = False
+    assets.import_asset_tasks([task])
+    texture = library.load_asset(path)
+    texture.set_editor_property("srgb", True)
+    texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
+    texture.set_editor_property("never_stream", True)
+    # (small mips lose the leaves' thin edges: keep as much leaf in each, or crowns go bare far off)
+    texture.set_editor_property("do_scale_mips_for_alpha_coverage", True)
+    texture.set_editor_property("alpha_coverage_thresholds", unreal.Vector4(0.0, 0.0, 0.0, 0.4))
+    library.save_asset(path)
+    return texture
+
+
+def lm_sprig_material():
+    """Cards of leafy twigs (hedges, bushes, street trees; deco_kit.py's sprigs()): the vertex colour is
+    the leaf's, times 1.45 (the texture's own mean is a half; Blender's preview takes 2.3, but the game's
+    sun is stronger beside its walls and paler leaves went white); the sun comes through them."""
+    name = "M_LandmarkSprig"
+    material = lm_material(name)
+    material.set_editor_property("two_sided", True)
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    material.set_editor_property("opacity_mask_clip_value", 0.4)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    twig = node(material, unreal.MaterialExpressionTextureSample, -900, -200, texture=lm_sprig_texture())
+    colour = node(material, unreal.MaterialExpressionVertexColor, -900, 0)
+    shade = custom(material, -450, 0, "Sprig", "Through = Tex * VC * float3(0.62, 0.78, 0.31);\nreturn saturate(Tex * VC * 1.45);\n",
+                   [("Tex", (twig, "RGB")), ("VC", colour)], f3, [("Through", f3)])
+    rough = node(material, unreal.MaterialExpressionConstant, -300, 200, r=0.5)
+    spec = node(material, unreal.MaterialExpressionConstant, -300, 300, r=0.35)
+    wire(shade, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    wire(shade, "Through", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    wire(twig, "A", unreal.MaterialProperty.MP_OPACITY_MASK)
+    wire(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    wire(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    return lm_finish(material, name)
+
+
 # The Dyer Federal Building's textures (Tools/textures/dyer_maps.py).
 DYER_TEX = os.path.join(LANDMARKS, "models", "dyer_tex")
 
@@ -2883,6 +2934,8 @@ def import_landmarks():
     mats.update({"Clear": lm_clear_material(), "Lobby": lm_lobby_material()})
     if not only or "SM_Delano" in only:
         mats["Pane"] = lm_pane_material()
+    if "Sprig" in os.environ.get("SHIPSIM_LANDMARKS_REDO", "").split():     # (make it again, though it is saved)
+        mats.pop("Sprig", None)
     source = os.path.join(LANDMARKS, "models")
     for file in sorted(os.listdir(source)):
         if not file.endswith(".glb"):
@@ -2898,6 +2951,8 @@ def import_landmarks():
         for i, slot in enumerate(slots):
             slot_name = str(slot.get_editor_property("material_slot_name"))
             kind = next((k for k in LM_KINDS if k.lower() in slot_name.lower()), None)
+            if kind == "Sprig" and kind not in mats:                   # (made the first time a building wears it)
+                mats[kind] = lm_sprig_material()
             if kind:
                 mesh.set_material(i, mats[kind])
             else:

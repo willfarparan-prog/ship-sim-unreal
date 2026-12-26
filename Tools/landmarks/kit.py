@@ -46,9 +46,10 @@ import numpy as np
 #   Brick   buff brick in stretcher bond (olympia_maps.py), 1.26 x 1.242 m a tile (uv: metres): colour = a tint
 #   Quarry  the Cultural Center's plaza tile (cultural_maps.py), 4.2672 m a repeat (uv: metres): colour = a tint
 #   Foliage cards of scanned leaves, cut out (uv: into webster_maps.py's leaf.png)
+#   Sprig   cards of leafy twigs, cut out, both sides (uv: into deco_sprigs.py's sprigs.png): colour = the leaf
 MATERIALS = ["Stucco", "Paint", "Glass", "Neon", "Fabric", "Stone", "Ground", "Curtain",
              "Marble", "Coral", "Tile", "Bronze", "Block", "Casement", "Leaf", "Enamel",
-             "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "BlockDim", "Quarry", "Clear", "Lobby", "Pane"]
+             "Shop", "Plaster", "Foliage", "Ashlar", "Terracotta", "Brick", "Coursed", "BlockDim", "Quarry", "Clear", "Lobby", "Pane", "Sprig"]
 
 # Ground's alpha: which surface (Tools/unreal/setup.py's lm_ground_material).
 GROUND = {
