@@ -49,3 +49,13 @@ Content/Sound/Sea/
 # imported locally (Tools/navaids/models.py, setup.py "navaids").
 Tools/navaids/pk25/
 Content/Navaids/PK25/
+
+# Marinas: the free Fab models (CC BY, credited in Tools/marinas/assets.json and the README),
+# gathered into $SHIPSIM_ASSETS/Fab/Marinas and imported locally (setup.py "marinas" step).
+Content/Marinas/
+# Props: the same for the street, beach and dock props (Tools/props, setup.py "props" step).
+Content/Props/
+# Rocks: the same for the limestone, riprap and concrete scans (Tools/rocks, setup.py "rocks" step),
+# and the surveys they are placed from (Tools/rocks/fetch.py).
+Content/Rocks/
+Tools/rocks/src/

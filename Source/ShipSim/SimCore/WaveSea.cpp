@@ -202,6 +202,8 @@ bool WaveSea::Pick(double t, SeaPair& out)
 	const auto& B = snaps[std::min<size_t>(i + 1, snaps.size() - 1)];
 	out.a = A;
 	out.b = B;
+	out.before = i > 0 ? snaps[i - 1] : nullptr;
+	out.after = static_cast<size_t>(i) + 2 < snaps.size() ? snaps[i + 2] : nullptr;
 	const double span = B->t - A->t;
 	out.f = span > 0 ? Clamp((t - A->t) / span, 0, 1) : 0;
 	out.invDt = span > 0 ? 1 / span : 0;
@@ -294,6 +296,23 @@ void WaveSea::Current(double x, double z, double& ox, double& oz)
 double WaveSea::DepthAt(double x, double z)
 {
 	return world ? world->ChartedDepth(x, z, &basins) : 1000;
+}
+
+void WaveSea::Trains(double x, double z, std::vector<WaveTrain>& out)
+{
+	(void)x;
+	(void)z;
+	out.clear();
+	const std::shared_ptr<const FftSpectrum> sp = Spectrum();
+	if (!sp) return;
+	// The spectrum's height is the wind sea and the swell together. A
+	// sheltered spot has a younger wind sea (shorter, from the fetch laws: the
+	// peak period goes as fetch^0.33, and shelter is sqrt(fetch)) and less swell.
+	const double swell = swellHeight * sp->ShelterScale(0, shelter);
+	const double wind = std::sqrt(std::max(sp->sigHeight * sp->sigHeight - swellHeight * swellHeight, 0.0)) * sp->ShelterScale(1, shelter);
+	const double period = sp->peakPeriod * Clamp(std::pow(Clamp(shelter, 0.0, 1.0), 0.66), 0.3, 1.0);
+	if (wind > 0.01) out.push_back({wind * wind / 8, period, Wrap360(windFrom + 180)});
+	if (swell > 0.01) out.push_back({swell * swell / 8, swellPeriod, Wrap360(swellFrom + 180)});
 }
 
 double WaveSea::ShelterAt(double x, double z) const

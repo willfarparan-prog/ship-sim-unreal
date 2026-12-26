@@ -118,8 +118,8 @@ void UShipConsole::Paint(AShipGameMode& Game, bool bScope, bool bDials)
 		ss::DrawTelegraph(Sheet(Telegraph, 118, 118), Sys.order, V.engine);
 		Upload(Telegraph);
 	}
-	const int32 Count = FMath::Min(2, static_cast<int32>(Sys.engines.size()));
-	const double Size = Count > 1 || Cfg.telegraph ? 74 : 92;
+	const int32 Count = FMath::Min(3, static_cast<int32>(Sys.engines.size()));
+	const double Size = Count > 2 ? 50 : Count > 1 || Cfg.telegraph ? 74 : 92;
 	for (int32 I = 0; I < Count; I++)
 	{
 		const std::string Label = Sys.engines.size() > 1 ? Sys.engines[I].name + " RPM" : "RPM";
@@ -307,8 +307,8 @@ void UShipConsole::Draw(AHUD& InHud, UCanvas* InCanvas, AShipGameMode& Game, con
 	{
 		const float X = Panel(Cfg.telegraph ? TEXT("ENGINE TELEGRAPH") : Sys.engines.size() > 1 ? TEXT("ENGINES") : TEXT("ENGINE"), 214);
 		const float Top = 26;
-		const int32 Count = FMath::Min(2, static_cast<int32>(Sys.engines.size()));
-		const float Size = Count > 1 || Cfg.telegraph ? 74 : 92;
+		const int32 Count = FMath::Min(3, static_cast<int32>(Sys.engines.size()));
+		const float Size = Count > 2 ? 50 : Count > 1 || Cfg.telegraph ? 74 : 92;
 		float Tall = Size * Count, Beside = 0;
 		if (Cfg.telegraph)
 		{
@@ -340,7 +340,8 @@ void UShipConsole::Draw(AHUD& InHud, UCanvas* InCanvas, AShipGameMode& Game, con
 		{
 			const ss::Engine& E = Sys.engines[I];
 			const TCHAR* State = E.state == ss::EngineState::Running ? TEXT("running") : E.state == ss::EngineState::Starting ? TEXT("starting…") : TEXT("stopped");
-			Bx += Button(Text(E.name) + TEXT(" ") + State, *FString::Printf(TEXT("Engine%d"), I + 1), Bx, Y,
+			// Three engines: the names alone fit across, the button's colour says the rest.
+			Bx += Button(Count > 2 ? Text(E.name) : Text(E.name) + TEXT(" ") + State, *FString::Printf(TEXT("Engine%d"), I + 1), Bx, Y,
 				E.state == ss::EngineState::Running ? 1 : E.state == ss::EngineState::Starting ? 2 : 0, I) + 3;
 		}
 		Rows(ss::EngineRows(V), X + 7, Y + 22, 202, 11);

@@ -15,7 +15,8 @@ BoatDef BoatDef::FromJson(const Json& j)
 
 	const Json& p = j["physics"];
 	PhysicsDef& f = d.physics;
-	f.KG = p["KG"].Num();
+	f.classicKG = p["KG"].Num();
+	f.KG = p["tuned"]["KG"].Num(f.classicKG);
 	f.kRoll = p["kRoll"].Num();
 	f.kPitch = p["kPitch"].Num();
 	f.kYaw = p["kYaw"].Num();
@@ -56,11 +57,36 @@ BoatDef BoatDef::FromJson(const Json& j)
 	f.finZero = fn["zeroSpeed"].Num(0);
 	f.finDamping = fn["damping"].Num(0.3);
 	f.finHold = fn["hold"].Num(0);
+	// The game's own figures: under physics.tuned (Tools/export/tuned.json) for
+	// the browser's boats, or in physics for the extra ones.
+	const Json& tl = p["tuned"]["load"].IsNull() ? p["load"] : p["tuned"]["load"];
+	LoadDef& ld = f.load;
+	ld.deadweight = Clamp(tl["deadweight"].Num(ld.deadweight), 0.0, 0.95);
+	ld.cargoKG = tl["cargoKG"].Num(f.KG);
+	ld.cargoFloor = tl["cargoFloor"].Num(0);
+	ld.cargoLCG = tl["cargoLCG"].Num(0);
+	ld.ballast = tl["ballast"].Num(0);
+	ld.ballastKG = tl["ballastKG"].Num(1);
+	ld.ballastLCG = tl["ballastLCG"].Num(ld.cargoLCG);
+	ld.slackFSM = tl["slackFSM"].Num(0);
+	ld.permeability = tl["permeability"].Num(0.85);
+	ld.permeabilityLoaded = tl["permeabilityLoaded"].Num(ld.permeability);
+	ld.pumps = tl["pumps"].Num(0);
+	const Json& tw = p["tuned"]["wind"].IsNull() ? p["wind"] : p["tuned"]["wind"];
+	f.windCdt = tw["cdt"].Num(0.9);
+	f.windCdl = tw["cdl"].Num(0.7);
+	f.windDelta = tw["delta"].Num(0.6);
 
 	d.profileTop = j["profile"]["top"].Num();
 	d.profileMinZ = j["profile"]["minZ"].Num();
 	d.profileMaxZ = j["profile"]["maxZ"].Num();
 
+	for (const Json& fl : j["flare"].items)
+	{
+		FlareDef fd{fl["z"].Num(), fl["dz"].Num(), {}};
+		for (const Json& pt : fl["pts"].items) fd.pts.emplace_back(pt.At(0).Num(), pt.At(1).Num());
+		if (fd.pts.size() >= 2) d.flare.push_back(fd);
+	}
 	for (const Json& pl : j["pillars"].items)
 		d.pillars.push_back({pl["x"].Num(), pl["y"].Num(), pl["z"].Num(), pl["area"].Num(), pl["top"].Num(), pl["house"].Truthy(), pl["capped"].Truthy()});
 	for (const Json& pt : j["waterline"].items)
@@ -104,6 +130,19 @@ BoatDef BoatDef::FromJson(const Json& j)
 	d.spawnZ = j["spawn"]["z"].Num();
 	d.spawnHeading = j["spawn"]["heading"].Num();
 	return d;
+}
+
+void AddBoat(std::vector<BoatDef>& fleet, const Json& extra)
+{
+	BoatDef def = BoatDef::FromJson(extra["boat"]);
+	const std::string old = extra["replaces"].Str();
+	for (BoatDef& d : fleet)
+		if (!old.empty() && d.id == old)
+		{
+			d = std::move(def);
+			return;
+		}
+	fleet.push_back(std::move(def));
 }
 
 std::vector<BoatDef> LoadBoats(const Json& root)

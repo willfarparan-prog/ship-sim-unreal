@@ -57,12 +57,17 @@ void FShipSession::Start()
 		Boat.Shelter = Boat.ShelterTarget = Sea.ShelterAt(X, Z);
 		Sea.shelter = Boat.Shelter;
 		Boat.Vessel->Place(X, Z, Def.spawnHeading);
+		// Testing: -ShipLoad=<0..1> loads every boat (0 in ballast, 1 full: her design load).
+		static const double StartLoad = [] { double V = 1; FParse::Value(FCommandLine::Get(), TEXT("ShipLoad="), V); return V; }();
+		if (StartLoad < 1) Boat.Vessel->SetLoad(StartLoad);
 		Boat.PrevPos = Boat.Vessel->pos;
 		Boat.PrevQ = Boat.Vessel->q;
 		Boats.push_back(std::move(Boat));
 	}
 	Active = FMath::Clamp(Active, 0, static_cast<int32>(Boats.size()) - 1);
 	BowWaves.clear();
+	HullShapes.clear();
+	HullLines.assign(Boats.size(), ss::HullLine());
 	Trails.clear();
 	for (const FSimBoat& Boat : Boats)
 	{
@@ -70,6 +75,7 @@ void FShipSession::Start()
 		for (const ss::BowWaveHull& Each : ShipData::BowWaveHulls())
 			if (Each.id == Boat.Vessel->def->id) Hull = &Each;
 		BowWaves.push_back(Hull && Hull->st.size() == ss::BowWave::NS + 1 ? std::make_unique<ss::BowWave>(*Hull) : nullptr);
+		HullShapes.push_back(Hull);
 		ss::Ribbon Trail;
 		if (Hull) Trail.Configure(Hull->wakeWidth, Hull->wakeLife, Hull->wakeSpread, Hull->wakeInterval);
 		else Trail.Configure(4, 30, 0.25, 0.25);
@@ -222,7 +228,9 @@ void FShipSession::StepWeather(double Dt)
 		Here = ss::WxLocal();
 		Here.windSpeed = Sea.windSpeed;
 		Here.windFrom = Sea.windFrom;
-		Here.clouds = 0.25;
+		// Testing: -ShipClouds=<0..1>, the cloud cover of fixed weather (to set the sea beside photographs).
+		static const double FixedClouds = [] { double V = 0.25; FParse::Value(FCommandLine::Get(), TEXT("ShipClouds="), V); return FMath::Clamp(V, 0.0, 1.0); }();
+		Here.clouds = FixedClouds;
 	}
 	bWxDriving = bWxChanging;
 	Daylight = ss::DaylightFor(ss::SunDirection(Wx.Hour()).y, Here.clouds);
@@ -315,6 +323,17 @@ void FShipSession::ReleaseWeather(bool bWasChanging)
 void FShipSession::Switch(int32 Index)
 {
 	if (Index >= 0 && Index < static_cast<int32>(Boats.size())) Active = Index;
+}
+
+bool FShipSession::SetLoad(double Load)
+{
+	if (Job.Mission) return false;
+	FSimBoat& Boat = CurrentBoat();
+	Sea.shelter = Boat.Shelter;
+	Boat.Vessel->SetLoad(Load);
+	Boat.PrevPos = Boat.Vessel->pos;
+	Boat.PrevQ = Boat.Vessel->q;
+	return true;
 }
 
 void FShipSession::SetSeaPreset(int32 Index)
@@ -422,6 +441,31 @@ void FShipSession::Advance(double Dt)
 		ShelterTimer = 0;
 		UpdateShelter();
 	}
+}
+
+void FShipSession::FindHullLines(const ss::Vec3& Eye)
+{
+	// The sea as it is drawn this frame, and the boats where they are drawn on it.
+	const double Was = Sea.time, WasShelter = Sea.shelter;
+	Sea.time = RenderTime();
+	for (int32 I = 0; I < static_cast<int32>(Boats.size()); I++)
+	{
+		const ss::Vessel& V = *Boats[I].Vessel;
+		ss::HullLine Line;
+		Line.wet = true;
+		if (HullShapes[I] && std::hypot(V.pos.x - Eye.x, V.pos.z - Eye.z) < 500 + V.def->L)
+		{
+			ss::Vec3 Pos;
+			ss::Quat Q;
+			Pose(Boats[I], Pos, Q);
+			Sea.shelter = Boats[I].Shelter;
+			Line = ss::FindHullLine(*HullShapes[I], V, Sea, Pos, Q);
+		}
+		if (I == Active) Wake.SetWet(Line.wet, Line.aft, Line.fore);
+		HullLines[I] = Line;
+	}
+	Sea.time = Was;
+	Sea.shelter = WasShelter;
 }
 
 void FShipSession::FlyWakes(double Dt, const ss::Vec3& Eye)
@@ -559,13 +603,16 @@ void FShipSession::FlySpray(double Dt)
 		ss::Vessel& V = *Boat.Vessel;
 		if (!bSpray || !Boat.bLive || std::hypot(V.pos.x - Player.x, V.pos.z - Player.z) > kSprayRange) continue;
 		Sea.shelter = Boat.Shelter;
-		Spray.Emit(V, Dt);
+		// (The water against her bow throws its own: FlyWakes.)
+		Spray.Emit(V, Dt, bBowWaves && BowWaves[&Boat - Boats.data()] != nullptr);
 		// A hard slam leaves white water on the sea behind it.
 		const ss::Spray::Slam Slam = Spray.LastSlam();
 		if (&V == &Current() && Slam.amount > 0) Wake.Splash(Slam.x, Slam.z, Slam.r, Slam.amount);
 	}
 	if (bSpray) Spindrift(Dt);
-	Spray.Update(Dt);
+	// (the wind a few metres up, less than at the mast)
+	const double Blows = FMath::DegreesToRadians(Sea.windFrom + 180), Wind = Sea.windSpeed * 0.6;
+	Spray.Update(Dt, FMath::Sin(Blows) * Wind, -FMath::Cos(Blows) * Wind);
 	Sea.time = Was;
 	Sea.shelter = WasShelter;
 }

@@ -108,6 +108,11 @@ namespace roads
 {
 /** Height of the land (the browser's LAND_H) and of a road surface on it. */
 constexpr double kLand = 2.5, kLift = 0.2;
+/** How far the kerb raises the verge and sidewalk over the road beside them (m),
+ *  and how much lower their outside edge is (they fall a little towards it). */
+constexpr double kKerb = 0.15, kKerbFall = 0.05;
+/** How far the lawn behind a sidewalk slopes down to the land (m). */
+constexpr double kBerm = 1.5;
 /** The map squares the meshes are cut into (m). */
 constexpr double kSquare = 2000;
 

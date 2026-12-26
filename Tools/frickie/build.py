@@ -702,6 +702,19 @@ def figures(hull_rays, side_rays, model, lamps):
             capped = in_house(x, zof(s)) or s > PLATFORM_S
             pillars.append({"x": x, "y": y, "z": zof(s), "area": dx * L / nz, "top": deck(s), "house": False, "capped": capped})
     columns = list(pillars)
+    # Her flare: at each station, the section from the columns' side (her
+    # breadth at the waterline) out to her side, up to the main deck (the sim
+    # mirrors it to port). Above the water she is wider than the columns.
+    flare = []
+    for k in range(nz):
+        s = (k + 0.5) / nz
+        half = max(breadth(s, T), 0.05)
+        top = min(deck(s), MAIN_DECK) - 0.1
+        if top - T < 0.1:
+            continue
+        curve = [[half, T]] + [[max(breadth(s, T + (top - T) * t), half), T + (top - T) * t] for t in (1 / 3, 2 / 3, 1)]
+        if curve[-1][0] - half >= max(0.02, 0.01 * curve[-1][0]):
+            flare.append({"z": zof(s), "dz": L / nz, "pts": [[round(x, 4), round(y, 4)] for x, y in curve]})
     for h in HOUSES:
         dz = (h["z1"] - h["z0"]) / h["rows"]
         for k in range(h["rows"]):
@@ -806,6 +819,7 @@ def figures(hull_rays, side_rays, model, lamps):
         },
         "profile": {"top": float(every[:, 1].max()), "minZ": float(every[:, 2].min()), "maxZ": float(every[:, 2].max())},
         "pillars": pillars,
+        "flare": flare,
         "waterline": points(max(8, round(L / 12))),
         "fenderPoints": points(n_fender),
         "fenderStep": L / n_fender,

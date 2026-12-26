@@ -58,6 +58,7 @@ private:
 		int32 W = 0, H = 0;
 		double Hz = 10, T = 0, Glow = 1;
 		bool bLit = false;
+		bool bRound = false;  // a dial's face, over one printed on the model: put away when the screens sleep
 	};
 
 	UPROPERTY(Transient)

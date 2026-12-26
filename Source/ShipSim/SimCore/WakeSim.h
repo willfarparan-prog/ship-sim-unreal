@@ -58,6 +58,8 @@ public:
 
 	/** Advance by a frame of dt seconds with `v` as the boat that makes the wake. */
 	void Update(double dt, const Vessel& v);
+	/** The part of her length in the water (HullLine's aft and fore), where alone she churns foam; all of it unless told. */
+	void SetWet(bool wet, double aft, double fore) { wetOn = wet; wetAft = aft; wetFore = fore; }
 	/** Stop making a wake (and drop what is there). */
 	void Clear();
 	/** White water laid on the sea round world (x, z), radius r (m), amount 0..1. */
@@ -77,6 +79,10 @@ private:
 	{
 		Pose now, prev;
 		double speed = 0, thrust = 0, gain = 0.35;
+		double plane = 0;  // 0 displacement .. 1 fully planing (only the after part is wet)
+		double draft = 1;  // her draft at rest (m)
+		bool wet = true;   // in the water at all, and the part of her that is (shares of half her length)
+		double wetAft = -1, wetFore = 1;
 		int shiftX = 0, shiftZ = 0;
 		int splashes = 0;
 		Splashed splash[8];
@@ -98,6 +104,8 @@ private:
 	bool haveLast = false;
 	double acc = 0;
 	std::vector<Splashed> splashes;
+	bool wetOn = true;
+	double wetAft = -1, wetFore = 1;
 	void Reset(const Vessel& v);
 	Pose PoseOf(const Vessel& v) const;
 	void Post(Job&& job);

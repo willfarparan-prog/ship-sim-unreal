@@ -1,4 +1,5 @@
 #include "ShipSound.h"
+#include "Car.h"
 
 #include "ShipSession.h"
 
@@ -265,4 +266,32 @@ void AShipSound::Show(FShipSession& Session, const ss::Vec3& Eye, bool bInside, 
 	}
 	Session.Whistles.Reset();
 	Sea(Session, Eye, bInside, Dt);
+}
+
+void AShipSound::Street(FShipSession& Session, const ss::Car* Motion, float Dt)
+{
+	// Keep the existing volume, pause and audio thread. Four firing pulses
+	// per revolution, plus tyre scrub proportional to lateral velocity.
+	Time += Dt;
+	Session.Whistles.Reset();
+	ss::SoundTargets Road;
+	Road.windGain = .018;
+	if (Motion)
+	{
+		auto& E = Road.engine[0];
+		E.fire = Motion->rpm / 15;
+		E.sub = E.fire * .5;
+		E.lfo = Motion->rpm / 120;
+		E.gain = .105 + .29 * Motion->load + .13 * Motion->rpm / 7100;
+		E.gainTc = .06;
+		E.lp = 440 + E.fire * (2.5 + 4 * Motion->load);
+		E.mechHz = 800 + E.fire * 3;
+		E.mechGain = .12 + .21 * Motion->load;
+		Road.scrapeGain = FMath::Clamp((FMath::Abs(Motion->lateral) - 1) * .09, 0., .35);
+		Road.scrapeHz = 1260;
+		Road.windGain += FMath::Abs(Motion->speed) * .003;
+	}
+	Speaker->Synth->Set(Road);
+	if (SeaCalm) SeaCalm->SetVolumeMultiplier(.001f);
+	if (SeaRough) SeaRough->SetVolumeMultiplier(.001f);
 }

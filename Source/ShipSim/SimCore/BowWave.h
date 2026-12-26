@@ -21,6 +21,15 @@
 //
 // Each boat's sections and how far her model reaches out at each height come
 // from Content/Data/bowwave.json (Tools/export/bowwave.mjs).
+//
+// That is the browser's strip, which Tools/parity/bowwave.sh still checks
+// (Vessel::classicHydro). The game draws a finer one, the skin, from the same
+// stations: the crest leans out over its face and breaks up into lumps that run
+// aft, it is white where the water tumbles and only milky where it does not, and
+// it starts where the bow really enters the water. Its height is that of the
+// steady wave less what breaking takes out of it, from the angle at which the
+// whole forebody opens rather than the blunt nose of the stem alone. Spray comes
+// off the crest as it tumbles, and in sheets off a bow that drives into a wave.
 #pragma once
 
 #include "SimJson.h"
@@ -53,6 +62,24 @@ struct BowWaveHull
 };
 std::vector<BowWaveHull> LoadBowWaveHulls(const Json& root);
 
+/**
+ * Where the water meets a hull now, for the foam against it: her wet length
+ * (between the foremost and the aftermost section the water reaches) and how
+ * far out the water's edge lies along it, each side. A bow lifted clear, or a
+ * boat in the air, has none there.
+ */
+struct HullLine
+{
+	static constexpr int N = 8;  // points along the wet length, from its after end forward
+	bool wet = false;            // some of her is in the water
+	double x = 0, z = 0;         // the middle of the wet length (world, m)
+	double halfLength = 0;       // half the wet length (m)
+	double out[2][N] = {};       // from the line through her middle to the water's edge (m): starboard, port
+	double aft = -1, fore = 1;   // the wet length's ends as shares of half her length, + forward of amidships
+};
+/** The waterline of a hull lying at pos, turned by q, in the sea as it is now. */
+HullLine FindHullLine(const BowWaveHull& hull, const Vessel& v, Sea& sea, const Vec3& pos, const Quat& q);
+
 class BowWave
 {
 public:
@@ -76,6 +103,25 @@ public:
 	double flowPast = 0;  // how far the water has streamed past the hull (m), for the foam pattern
 	double time = 0, scale = 1;
 
+	// The skin (see the top), side by side: starboard, then port; each row from
+	// the hull outwards. foam: how white; churn: how full of bubbles the water
+	// under it is; body: how solidly the lifted water itself shows.
+	static constexpr int MS = 3 * NS, MR = 18;
+	static constexpr int kSkin = 2 * (MS + 1) * MR;
+	std::vector<float> skinPos, skinNormal, skinFlow, skinFoam, skinChurn, skinBody;
+	static const std::vector<uint32_t>& SkinIndices();
+	double grain = 1;  // the size of the lumps on it (m), fixed for each boat
+
+	/** The breaking crest, for the foam it leaves on the sea (Game/ShipWakeField): metres from where the bow enters the water. */
+	struct Breaker
+	{
+		double enter = 0;   // where that is, metres aft of the stem
+		double start = 0;   // the crest leaves the hull
+		double width = 0;   // of the white water
+		double amount = 0;  // 0..1, how much of it there is
+	};
+	Breaker breaker;
+
 	// Optional: crest spray goes here; a slam's white water is handed on (to the wake simulation).
 	Spray* spray = nullptr;
 	std::function<void(double x, double z, double r, double amount)> splash;
@@ -88,5 +134,21 @@ private:
 	uint32_t seed = 12345;
 	double Random();
 	void Normals();
+
+	/** What a station hands to the skin. */
+	struct Row
+	{
+		static constexpr int A = 4, K = 5;
+		Vec3 p, n;
+		double wet = 0, X = 0, h = 0, crest = 0, off = 0, cw = 0.5, Wc = 1, Wt = 1, slam = 0, ph = 0, rise = 0, end = 1, top = 0.1;
+		double water[A] = {};  // the sea from the hull out to the strip's edge
+		double climb[K] = {};  // how far the hull reaches out above the waterline, up to `top`
+	};
+	std::vector<Row> rows;
+	double opening = 0;        // the forebody's half angle at the waterline, radians
+	double entry[2] = {0, 0};  // where each side enters the water, metres aft of the stem, smoothed
+	double tumble[2] = {0, 0}; // how much of each side's wave breaks, 0..1
+	void Skin(double U, double plane);
+	void Throw(const Vessel& v, double dt, const Row& r, int k, double ds, double tumbling, double wUp, double bowness, double whisk);
 };
 }  // namespace ss

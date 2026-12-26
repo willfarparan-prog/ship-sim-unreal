@@ -17,6 +17,7 @@
 #include "ShipSound.generated.h"
 
 class FShipSession;
+namespace ss { struct Car; }
 
 /** Testing (-ShipSoundDump=file.wav): everything that was played. */
 struct FShipSoundTape
@@ -56,6 +57,7 @@ public:
 
 	/** Every frame, after the sim and the camera. Radio calls go on screen. */
 	void Show(FShipSession& Session, const ss::Vec3& Eye, bool bInside, float Dt);
+	void Street(FShipSession& Session, const ss::Car* Motion, float Dt);
 	/** Your horn, held down or let go. */
 	void Horn(FShipSession& Session, bool bOn);
 	/** A manoeuvring signal: blast lengths in seconds, a second apart. */

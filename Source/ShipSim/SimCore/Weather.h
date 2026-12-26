@@ -62,6 +62,7 @@ struct WxLocal
 	double clouds = 0;                   // 0..1
 	double squall = 0;                   // 0..1: how near a squall's gust front
 	double fogVis = kInfinity;           // m, in the fog alone
+	double hazeVis = 30000;              // m, in the haze alone (no fog or rain)
 	double visibility = 30000;           // m, all told
 };
 
