@@ -895,42 +895,54 @@ def grounds():
     G.poly("Stone", [(W, D, -0.14), (ka, D, -0.14), (ka, D, 0.018), (W, D, 0.018)], c, 0.3, want=(0, 1, 0))      # its end at the alley
     G.poly("Stone", [(ka - 0.15, D, 0.018), (ka, D, 0.018), (ka, D, 0.03), (ka - 0.15, D, 0.03)], (186, 182, 172), 0.3, want=(0, 1, 0))      # and the kerbs' ends
     G.poly("Stone", [(x0, ky(x0) + 0.15, 0.018), (x0, ky(x0), 0.018), (x0, ky(x0), 0.03), (x0, ky(x0) + 0.15, 0.03)], (186, 182, 172), 0.3, want=(-1, 0, 0))
-    r = 2.6                                                                           # the rounded kerb at the corner
-    X, Y = kx(yb), ky(W + 2)
-    cx, cy = X - r, Y + r
-    nx, ny = max(1, round((cx - W) / size)), max(1, round((yb - cy) / size))
-    for i in range(nx):
-        a, b = W + (cx - W) * i / nx, W + (cx - W) * (i + 1) / nx
-        for j in range(max(1, round((yb - Y - 0.15) / size))):
-            m = max(1, round((yb - Y - 0.15) / size))
-            p, q = Y + 0.15 + (yb - Y - 0.15) * j / m, Y + 0.15 + (yb - Y - 0.15) * (j + 1) / m
-            cell([(a, p), (b, p), (b, q), (a, q)])
-        col = tone(yellow, 0.05)
-        G.poly("Stone", [(a, Y, 0.03), (b, Y, 0.03), (b, Y + 0.15, 0.03), (a, Y + 0.15, 0.03)], col, 0.2, want=Z)
-        G.poly("Stone", [(a, Y, -0.14), (b, Y, -0.14), (b, Y, 0.03), (a, Y, 0.03)], col * 0.9, 0.3, want=(0, -1, 0))
-        G.poly("Stone", [(a, Y + 0.15, 0.0), (b, Y + 0.15, 0.0), (b, Y + 0.15, 0.03), (a, Y + 0.15, 0.03)], col * 0.8, 0.3, want=(0, 1, 0))
-    for j in range(ny):
-        a, b = cy + (yb - cy) * j / ny, cy + (yb - cy) * (j + 1) / ny
-        m = max(1, round((X - 0.15 - cx) / size))
+    def corner(r):
+        """The rounded kerb at the corner."""
+        X, Y = kx(yb), ky(W + 2)
+        cx, cy = X - r, Y + r
+        nx, ny = max(1, round((cx - W) / size)), max(1, round((yb - cy) / size))
+        for i in range(nx):
+            a, b = W + (cx - W) * i / nx, W + (cx - W) * (i + 1) / nx
+            for j in range(max(1, round((yb - Y - 0.15) / size))):
+                m = max(1, round((yb - Y - 0.15) / size))
+                p, q = Y + 0.15 + (yb - Y - 0.15) * j / m, Y + 0.15 + (yb - Y - 0.15) * (j + 1) / m
+                cell([(a, p), (b, p), (b, q), (a, q)])
+            col = tone(yellow, 0.05)
+            G.poly("Stone", [(a, Y, 0.03), (b, Y, 0.03), (b, Y + 0.15, 0.03), (a, Y + 0.15, 0.03)], col, 0.2, want=Z)
+            G.poly("Stone", [(a, Y, -0.14), (b, Y, -0.14), (b, Y, 0.03), (a, Y, 0.03)], col * 0.9, 0.3, want=(0, -1, 0))
+            G.poly("Stone", [(a, Y + 0.15, 0.0), (b, Y + 0.15, 0.0), (b, Y + 0.15, 0.03), (a, Y + 0.15, 0.03)], col * 0.8, 0.3, want=(0, 1, 0))
+        for j in range(ny):
+            a, b = cy + (yb - cy) * j / ny, cy + (yb - cy) * (j + 1) / ny
+            m = max(1, round((X - 0.15 - cx) / size))
+            for i in range(m):
+                p, q = cx + (X - 0.15 - cx) * i / m, cx + (X - 0.15 - cx) * (i + 1) / m
+                cell([(p, a), (q, a), (q, b), (p, b)])
+            col = tone(yellow, 0.05)
+            G.poly("Stone", [(X - 0.15, a, 0.03), (X, a, 0.03), (X, b, 0.03), (X - 0.15, b, 0.03)], col, 0.2, want=Z)
+            G.poly("Stone", [(X, a, -0.14), (X, b, -0.14), (X, b, 0.03), (X, a, 0.03)], col * 0.9, 0.3, want=(1, 0, 0))
+            G.poly("Stone", [(X - 0.15, a, 0.0), (X - 0.15, b, 0.0), (X - 0.15, b, 0.03), (X - 0.15, a, 0.03)], col * 0.8, 0.3, want=(-1, 0, 0))
+        m = 8
         for i in range(m):
-            p, q = cx + (X - 0.15 - cx) * i / m, cx + (X - 0.15 - cx) * (i + 1) / m
-            cell([(p, a), (q, a), (q, b), (p, b)])
-        col = tone(yellow, 0.05)
-        G.poly("Stone", [(X - 0.15, a, 0.03), (X, a, 0.03), (X, b, 0.03), (X - 0.15, b, 0.03)], col, 0.2, want=Z)
-        G.poly("Stone", [(X, a, -0.14), (X, b, -0.14), (X, b, 0.03), (X, a, 0.03)], col * 0.9, 0.3, want=(1, 0, 0))
-        G.poly("Stone", [(X - 0.15, a, 0.0), (X - 0.15, b, 0.0), (X - 0.15, b, 0.03), (X - 0.15, a, 0.03)], col * 0.8, 0.3, want=(-1, 0, 0))
-    m = 8
-    for i in range(m):
-        t0, t1 = -PI / 2 + PI / 2 * i / m, -PI / 2 + PI / 2 * (i + 1) / m
-        at = lambda rr, t: (cx + rr * math.cos(t), cy + rr * math.sin(t))  # noqa: E731
-        for ra, rb in ((0.0, 0.8), (0.8, 1.62), (1.62, r - 0.15)):
-            q = [at(ra, t0), at(rb, t0), at(rb, t1), at(ra, t1)]
-            q = q[1:] + q[:1] if ra else q[:3]
-            G.poly("Stone", [(*p, 0.028) for p in q], tone(c, 0.04), 0.2, want=Z)
-        col = tone(yellow, 0.05)
-        G.poly("Stone", [(*at(r - 0.15, t0), 0.03), (*at(r, t0), 0.03), (*at(r, t1), 0.03), (*at(r - 0.15, t1), 0.03)], col, 0.2, want=Z)
-        G.poly("Stone", [(*at(r, t0), -0.14), (*at(r, t1), -0.14), (*at(r, t1), 0.03), (*at(r, t0), 0.03)], col * 0.9, 0.3, want=(math.cos(t0), math.sin(t0), 0))
-        G.poly("Stone", [(*at(r - 0.15, t0), 0.0), (*at(r - 0.15, t1), 0.0), (*at(r - 0.15, t1), 0.03), (*at(r - 0.15, t0), 0.03)], col * 0.8, 0.3, want=(-math.cos(t0), -math.sin(t0), 0))
+            t0, t1 = -PI / 2 + PI / 2 * i / m, -PI / 2 + PI / 2 * (i + 1) / m
+            at = lambda rr, t: (cx + rr * math.cos(t), cy + rr * math.sin(t))  # noqa: E731
+            for ra, rb in ((0.0, r * 0.31), (r * 0.31, r * 0.62), (r * 0.62, r - 0.15)):
+                q = [at(ra, t0), at(rb, t0), at(rb, t1), at(ra, t1)]
+                q = q[1:] + q[:1] if ra else q[:3]
+                G.poly("Stone", [(*p, 0.028) for p in q], tone(c, 0.04), 0.2, want=Z)
+            col = tone(yellow, 0.05)
+            G.poly("Stone", [(*at(r - 0.15, t0), 0.03), (*at(r, t0), 0.03), (*at(r, t1), 0.03), (*at(r - 0.15, t1), 0.03)], col, 0.2, want=Z)
+            G.poly("Stone", [(*at(r, t0), -0.14), (*at(r, t1), -0.14), (*at(r, t1), 0.03), (*at(r, t0), 0.03)], col * 0.9, 0.3, want=(math.cos(t0), math.sin(t0), 0))
+            G.poly("Stone", [(*at(r - 0.15, t0), 0.0), (*at(r - 0.15, t1), 0.0), (*at(r - 0.15, t1), 0.03), (*at(r - 0.15, t0), 0.03)], col * 0.8, 0.3, want=(-math.cos(t0), -math.sin(t0), 0))
+    # The real corner's radius is about 2.6; the game's is square and would show outside it, so 1.0. The first
+    # round only draws the same random numbers as before, to keep the hedge and the tree as they were.
+    poly, G.poly = G.poly, lambda *a, **k: None
+    corner(2.6)
+    G.poly = poly
+    then = RNG.bit_generator.state if hasattr(RNG, "bit_generator") else RNG.getstate()
+    corner(1.0)
+    if hasattr(RNG, "bit_generator"):
+        RNG.bit_generator.state = then
+    else:
+        RNG.setstate(then)
     # the beds
     for b in (BED, HEDGE):
         e = 0.24

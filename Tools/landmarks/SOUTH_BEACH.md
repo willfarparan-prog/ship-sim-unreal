@@ -52,7 +52,7 @@ sprig cards (material Sprig, 2 triangles each; kinds small, broad, lance, bloom,
 pavement is modelled at its real size and density: `tree(x, y, h, spread, stems, kind, size, greens, fork,
 clear=, rough=0.3)` (12,000-30,000 triangles; rough
 makes the dips between its boughs: 0 is a clipped ball, which no street tree is), then check that the front still reads from the road. The real palms have ONE
-trunk: `coconut(x, y, h, lean, fr)`, 12,000 triangles, for the ones by the building; `deco.palm` (a pair of
+trunk: `coconut(x, y, h, lean, fr)`, 22,000 triangles since 2026-12-27 (narrow leaflets that hang, straw-coloured old fronds; hotels 1-8 but the Waldorf Towers still have the stiffer one until they are rebuilt), for the ones by the building; `deco.palm` (a pair of
 trunks, no triangles here) only where the real ones stand in pairs or far off.
 Corner lots: `walk_round(x_far, y_far, y_back, right=)` paves both streets and the rounded, yellow-painted kerb.
 Also: `awning(retract=True)`, `umbrella(base="square")`, `sign(back=True)` for letters that stand free.
@@ -72,6 +72,12 @@ downloads. Blender only through `bl.sh` (it queues for the Mac's two places).
 
 - `FOOTPRINT` is one rectangle (x0, y0, x1, y1). The game cannot read a list of corners: for an
   L or a U set `FOOTPRINT = None` and `FOOTPRINTS = [rectangle, ...]`.
+- The game's own verge and sidewalk climb 5 cm from their outer edge to the kerb and would cover flat paving
+  there: `deco.load` raises what stands on them by the same (`deco.lift`), so pave flat in Blender, at 0.03 (paving at 0.0
+  flickers through the game's: `WALK_UP`, as in tides.py). A corner's kerb: radius 1.0, or the game's square
+  corner shows outside it.
+- Letters with outline tubes a few pixels wide vanish at night from across the street: make their faces
+  `kind="Neon", alpha=0.42` (a soft glow) with the tubes on top, as the Edison's blade has.
 - A sidewalk is `Stone` 0.22, never `Ground` 0.45: the game multiplies that one by a dark concrete scan,
   and rose squares come out maroon (the Tides and the Leslie, first import).
 - Leaves are lit more strongly in the game than in Blender: the material holds them back (1.45 against the
@@ -80,6 +86,12 @@ downloads. Blender only through `bl.sh` (it queues for the Mac's two places).
   colours and set `GAME_TINT = {"Fabric": (0.55, 0.50, 0.42)}` in `<name>.py`: only strong colours take it.
   Reds turn coral, canvas and enamel alike: boulevard.py's `_game()` is a tint that deepens only those.
 - Red neon on a wall washed red disappears: keep the wash behind the letters to 13 to 30 lm.
+- Lit letters that are white by day but coloured by night: a `Neon` face shows about a third of its colour by day,
+  so keep the tint light (Hotel Victor's pale blue: 194, 220, 255).
+- A ledge light's `reach` counts from its middle: make it half the strip's length plus about 3 m, or the game shows
+  a dome of light in the middle of the wall (Hotel Victor: 3.4 was too short for 8.8 m, now 7.5).
+- Lapped boards need a drawn shadow line (victor_blender.py `boards`): 3 cm lips alone break into specks.
+- Brick red paving goes salmon: tint `Stone` as victor.py's `_paving()` does.
 - Look for the game's own street trees before choosing a camera: one stands right across from the Boulevard.
 - Lights that were right in the game, in lumens: a ledge's wash 25 to 90 a piece, a facade flood 150 on beige (460
   burned out) but 60 on a white front, or painted panels bleach, a lamp on a tree 70 (260 turned it white), a porch 100, a neon porch 260. Lights and props
@@ -97,9 +109,6 @@ downloads. Blender only through `bl.sh` (it queues for the Mac's two places).
   side bays, a white centre bay standing proud with three window columns, painted carved panels (teal, coral,
   gold) between the windows and in vertical strips, CAVALIER incised in a grey panel at the top, flagpole, navy
   awnings, cream umbrellas, rattan chairs, blue lamps on the front, double doors with gold seahorse-like figures.
-- **Hotel Victor** (40 x 44 m, U-shaped: outline 8 corners, open court to the street). The viewpoint
-  25.782300,-80.130210 opens a user's 2016 night picture facing the park: use Google's own Aug 2026 drive
-  instead (panorama W of the Tides, 25.7830948,-80.130093, and step south). Casa Casuarina is on its left.
 - **Starlite** (12 x 39 m; Boulevard on its left, Wet Willie's on its right). Dec 2023 panorama at
   25.777680,-80.131190, heading 283. Four storeys, cream; turquoise bands round the window rows, a lilac tiled
   tower at the right with a turquoise frame, three pink box windows stepping off its edge, a vertical STARLITE
@@ -108,6 +117,9 @@ downloads. Blender only through `bl.sh` (it queues for the Mac's two places).
   25.7775458,-80.131223, heading 283 (and the edge of the Starlite's of 2023). Three storeys, white; a red-edged
   stepped bay at the right with a ship relief at its top, BOULEVARD HOTEL in big red neon letters above long red
   awnings, white cafe chairs.
+
+- **Toolkit faults** found by Hotel Victor's builder: `umbrella` ribs can break through the canvas (look from above),
+  the kit's glass is opaque (a glass rail: edges, joints and clamps only), `tiles(keep=)` leaves gaps along curves.
 
 ## In the game before this list (18)
 
@@ -139,13 +151,13 @@ downloads. Blender only through `bl.sh` (it queues for the Mac's two places).
 | 3 | The Leslie | 1244 Ocean Drive | `leslie` | 380861927 | 16 x 40, h ? | in game |
 | 4 | The Avalon | 700 Ocean Drive | `avalon` | 380861898 | 22 x 39, h ? | in game |
 | 5 | The Cavalier | 1320 Ocean Drive | `cavalier` | 255402236 | 13 x 38, h ? | in game |
-| 6 | Hotel Victor | 1144 Ocean Drive | `victor` | 301712972 | 40 x 44, h ? | - |
+| 6 | Hotel Victor | 1144 Ocean Drive | `victor` | 301712972 | 42.3 x 39, h 27 (map 1.4 m too wide) | in game |
 | 7 | The Starlite | 750 Ocean Drive | `starlite` | 380861941 | 12 x 39, h ? | in game |
 | 8 | The Boulevard | 740 Ocean Drive | `boulevard` | 380861902 | 14 x 38, h ? | in game |
-| 9 | Congress Hotel | 1036 Ocean Drive | `congress` | 380875534 | 12 x 38, h ? | - |
-| 10 | Edison Hotel | 960 Ocean Drive | `edison` | 380875540 | 16 x 38, h ? | - |
-| 11 | News Cafe | 800 Ocean Drive | `news_cafe` | 380861924 | 15 x 39, h ? | - |
-| 12 | National Hotel | 1677 Collins Avenue | `national` | 263592327 | 29 x 109, h ? | - |
+| 9 | Congress Hotel | 1036 Ocean Drive | `congress` | 380875534 | 12.2 x 38.2, h 13.3 | in game |
+| 10 | Edison Hotel | 960 Ocean Drive | `edison` | 380875540 | 15.7 x 37.5, h 19.0 | in game |
+| 11 | News Cafe | 800 Ocean Drive | `news_cafe` | 380861924 | 15 x 39, h ? | building |
+| 12 | National Hotel | 1677 Collins Avenue | `national` | 263592327 | 29 x 109, h ? | building |
 | 13 | The Raleigh | 1775 Collins Avenue | `raleigh` | 263592316 | 29 x 38, h ? | - |
 | 14 | Loews / St. Moritz | 1601 Collins Avenue | `loews` | 100348830 | 70 x 136, h ? | - |
 | 15 | The Betsy | 1440 Ocean Drive | `betsy` | 337803266 | 36 x 36, h ? | - |

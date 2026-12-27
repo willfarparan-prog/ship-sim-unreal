@@ -2067,8 +2067,8 @@ the rooms are invented. The rest wears the landmarks' Poly Haven scans.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py delano
     Tools/landmarks/shots.sh delano-night -1200.5,-3253.45 -0.85,0.53 3.0 21.3 -ShipLookUp=31
 
-**South Beach, the first seven of a hundred** (`Tools/landmarks/SOUTH_BEACH.md` has the list, the order
-and the recipe). All seven are modelled in Blender with one toolkit, `Tools/landmarks/deco_kit.py`
+**South Beach, the first ten of a hundred** (`Tools/landmarks/SOUTH_BEACH.md` has the list, the order
+and the recipe). All ten are modelled in Blender with one toolkit, `Tools/landmarks/deco_kit.py`
 (walls along a line with openings, ledges, windows with curtains, letters, awnings, umbrellas, café
 furniture, palms and plants), each in two files: `<name>.py` (sources, sizes, cameras, lights) and
 `<name>_blender.py` (the model). Sizes come from Street View panoramas solved together, with
@@ -2098,14 +2098,29 @@ texture.
   relief, BOULEVARD HOTEL in red neon, red awnings and umbrellas, the café with its menu board. The front
   is 12.19 m, not the map's 13.30 m (Street View and the Starlite next door agree). Which rooms are lit
   is partly a guess.
+- **Hotel Victor**, 1144 Ocean Drive, `victor.py`: L. Murray Dixon's white tower of 1937 with its grooved
+  pylon, rounded eyebrows and porthole rings, the later south wing, the raised pool court with its shops, the
+  Mercato Mare terrace and the Café Americano corner. Eight panoramas of August 2026 (2.9 px); the map draws
+  the front 1.4 m too wide. Night: an orange strip along every ledge, pale blue letters, from photographs.
+  Guesses: the alley side, the roofs, the middle of the pool deck and how strong the lights are.
+- **Congress Hotel**, 1036 Ocean Drive, `congress.py`: white, with CONGRESS down both faces of a sharp fin,
+  HOTEL on the bowed canopy, blue-edged eyebrows and two cast panels of scrolls beside the door of the Surf
+  Style shop. Three panoramas of August 2026 (2.0 px); the front is taken as 40 ft, 12.19 m (map 12.06).
+  Night, from photographs: no neon, two blue floods on the canopy, warm lamps. Guesses: both sides behind
+  the first 7 m, the back, the roof, the shop's inside. The shop windows have no glass.
+- **The Edison**, 960 Ocean Drive, on the corner of 10th Street, `edison.py`: Henry Hohauser's Mediterranean
+  hotel of 1935, with its arcades, twisted column, pierced parapet, the red EDISON blade, the café under big
+  umbrellas and the palm court. Seven panoramas of August 2026 (1.4 px); front 15.65 m (map 15.40). Night:
+  the blade follows a photograph; the lilac floods are real lamps but their colour is a guess, as are the
+  rooms, the court's far end and the roofs.
 
 Their leaves are the `Sprig` material (`M_LandmarkSprig`): cut-out cards of small twigs, drawn by
-`Tools/textures/deco_sprigs.py` and tinted by vertex colour. The Tides, the Leslie and the
-Cavalier stood as plain boxes in the `collins_12th` block; it leaves them out now, but only if it is built
+`Tools/textures/deco_sprigs.py` and tinted by vertex colour. The Tides, the Leslie, the
+Cavalier and Hotel Victor stood as plain boxes in the `collins_12th` block; it leaves them out now, but only if it is built
 after them, in a command of its own.
 
     Tools/landmarks/bl.sh tides --render day night street match
-    Tools/roads/.venv/bin/python Tools/landmarks/build.py tides waldorf_towers leslie avalon cavalier starlite boulevard
+    Tools/roads/.venv/bin/python Tools/landmarks/build.py tides waldorf_towers leslie avalon cavalier starlite boulevard victor congress edison
     Tools/roads/.venv/bin/python Tools/landmarks/build.py collins_12th
     Tools/landmarks/shots.sh tides-night -1297.9,-2249.4 0.989,0.148 2.6 21.3 -ShipLookUp=18
 

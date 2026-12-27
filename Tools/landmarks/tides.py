@@ -47,6 +47,7 @@ import deco
 W, D, H = 27.44, 28.7, 41.1                 # the map: 27.44 checked by the solve (its scale); D = tower and podium; H = the roof tower's deck
 OSM_WAYS = [435564762]
 SITE = {"front_south": [-1299.88, -2235.85], "front_north": [-1295.83, -2262.99], "back_hint": [-1314.6, -2254.4]}
+WALK_UP = 0.025                      # its paving lies at 0.0, level with the game's own sidewalk: raised on export (deco.lift)
 LOT = [-1.0, -11.6, 28.6, 29.4]
 FOOTPRINT = [0, 0, W, D]
 SUN = (134.0, 42.0)

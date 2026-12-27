@@ -253,6 +253,35 @@ class Lights(list):
         self.rect(((x0 + x1) / 2, y - out, z), (0, 1, 0), x1 - x0, 0.25, colour, lumens, reach)
 
 
+def lift(mod, P):
+    """Points raised with the game's own verge and sidewalk, which climb 5 cm from their outer edge to the
+    kerb (Roads.h, kKerbFall): flat paving goes under them there. The kerb's face also comes 1.5 cm
+    forward, clear of the game's."""
+    up, out = np.zeros(len(P)), np.zeros((len(P), 2))
+    for r in roads(mod, 60.0):
+        for side, s in (("left", 1), ("right", -1)):
+            wide = float(sum(r[side]))
+            if wide < 0.3:
+                continue
+            for a, b in zip(r["pts"][:-1], r["pts"][1:]):
+                a, b = np.array(a, float), np.array(b, float)
+                ln = np.linalg.norm(b - a)
+                if ln < 0.01:
+                    continue
+                t = (b - a) / ln
+                n = np.array([-t[1], t[0]]) * s
+                q = P[:, :2] - (a + n * r["half"])
+                along, d = q @ t, q @ n                                      # d: how far behind this kerb
+                on = (along > -0.3) & (along < ln + 0.3) & (d > -0.3) & (d < wide)
+                more = np.where(P[:, 2] > -0.005, getattr(mod, "WALK_UP", 0.0), 0.0)  # (paving that lies at 0.0; its joints' bed stays low)
+                up = np.where(on, np.maximum(up, more + 0.05 * (1 - np.maximum(d, 0) / wide)), up)
+                out[on & (np.abs(d) < 0.02)] = -n * 0.015
+    P = P.copy()
+    P[:, 2] += up
+    P[:, :2] += out
+    return P
+
+
 def load(name, lights, props):
     """build(): what Blender wrote as a kit.Mesh, with the lights and the game's props."""
     from kit import Mesh
@@ -270,7 +299,7 @@ def load(name, lights, props):
             elif tint is not None:                                      # (strong colours only: white cloth is right as it is)
                 strong = C[:, :3].min(1) < 0.6 * C[:, :3].max(1)
                 C[strong, :3] *= tint
-            m.parts[kind] = (list(P), list(N), list(U), list(C))
+            m.parts[kind] = (list(lift(sys.modules[name], P)), list(N), list(U), list(C))
     m.lights = list(lights)
     m.props = list(props)
     return m

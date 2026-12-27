@@ -1937,8 +1937,9 @@ def broadleaf(x, y, z, h=1.6, n=9, colour=(62, 104, 44), tip=None):
 
 
 def coconut(x, y, h, lean=(-0.45, 0.1), fr=2.9, n=22):
-    """A single coconut palm, h to its crown: ringed grey trunk, arching fronds (11,000 triangles; the
-    game's own palm, deco.palm, is a pair of trunks and costs nothing here)."""
+    """A single coconut palm, h to its crown: ringed grey trunk, loose arching fronds whose narrow leaflets
+    hang, the oldest ones straw-coloured against the trunk (about 1,000 triangles a frond; the game's own
+    palm, deco.palm, is a pair of trunks and costs nothing here)."""
     b, top = np.array([x, y, -0.05]), np.array([x + lean[0], y + lean[1], h])
     at = lambda t: b + (top - b) * t + np.array([lean[0], lean[1], 0]) * (-0.55 * t * (1 - t))  # noqa: E731
     m = round(h / 0.125)                                                             # a leaf scar every 12 cm: a dark line, a pale swell
@@ -1955,39 +1956,52 @@ def coconut(x, y, h, lean=(-0.45, 0.1), fr=2.9, n=22):
                 G.poly("Enamel", [p0 + u * r0, p0 + v * r0, p1 + v * r1, p1 + u * r1], c, 0.9, normals=[u, v, v, u], want=u + v)
     G.poly("Enamel", [at(1.0) + u * rad(1.0) * 1.03 for u in ds[:-1]], (112, 101, 88), 0.9, want=Z)
     clump(tuple(top + Z * 0.02), 0.20, 0.20, 0.26, 90, 0.16, greens=[(150, 118, 76), (124, 96, 62), (168, 138, 92)])        # the fibre under the crown
+    unit = lambda v: v / max(np.linalg.norm(v), 1e-9)  # noqa: E731
+    straw, dry = L((186, 164, 104)), max(2, round(n * 0.14))
     for k in range(n):
-        a = 2.39996 * k + RNG.uniform(-0.15, 0.15)
-        el = math.radians(82 - 98 * (k / (n - 1)) ** 0.85)
-        o, side = np.array([math.cos(a), math.sin(a), 0.0]), np.array([-math.sin(a), math.cos(a), 0.0])
-        ln = fr * RNG.uniform(0.88, 1.08) * (0.72 if k < 3 else 1.0)
-        rib, e = [top + Z * 0.05], el
+        a = 2.39996 * k + RNG.uniform(-0.22, 0.22)
+        old = k / (n - 1)
+        dead = k >= n - dry
+        el = math.radians(84 - 112 * old ** 0.9 + RNG.uniform(-5, 5)) - (math.radians(18) if dead else 0)
+        ln = fr * RNG.uniform(0.86, 1.08) * (0.74 if k < 3 else 0.84 if dead else 1.0)
+        turn = RNG.uniform(-0.028, 0.028)                                            # no frond lies in one plane
+        rib, e, az = [top + Z * 0.05], el, a
         for i in range(14):
+            o = np.array([math.cos(az), math.sin(az), 0.0])
             rib.append(rib[-1] + (o * math.cos(e) + Z * math.sin(e)) * ln / 14)
-            e -= math.radians(3.2 + 5.0 * (i / 14)) * (0.8 + 0.5 * math.cos(el))
-        c0 = [(116, 146, 40), (146, 168, 52), (100, 130, 38), (178, 184, 72)][k % 4] if k < n - 3 else (176, 152, 84)
-        tube("Enamel", rib, [0.026 * (1 - 0.8 * i / 14) for i in range(15)], (158, 164, 84), 0.6, 3)
-        for i in range(31):
-            u = 0.14 + 0.86 * (i + 0.5) / 31
+            e = max(e - math.radians(2.6 + 6.4 * (i / 14)) * (0.75 + 0.55 * max(0.0, math.cos(el))), math.radians(-86))
+            az += turn
+        c0 = [(112, 136, 48), (134, 152, 60), (98, 124, 46), (156, 164, 78)][k % 4] if not dead else [(176, 150, 92), (152, 126, 80)][k % 2]
+        tube("Enamel", rib, [0.028 * (1 - 0.85 * i / 14) for i in range(15)], (164, 164, 92) if not dead else (170, 146, 96), 0.6, 4)
+        cnt = 44
+        for i in range(cnt):
+            u = 0.13 + 0.87 * (i + 0.5) / cnt
             j = min(13, int(u * 14))
             p = rib[j] + (rib[j + 1] - rib[j]) * (u * 14 - j)
-            fwd = rib[j + 1] - rib[j]
-            fwd /= np.linalg.norm(fwd)
-            up = np.cross(fwd, side)
+            fwd = unit(rib[j + 1] - rib[j])
+            side = unit(np.cross(fwd, Z)) if abs(fwd[2]) < 0.97 else np.array([-math.sin(az), math.cos(az), 0.0])
+            up = np.cross(side, fwd)
             up = up if up[2] > 0 else -up
-            ll = 0.74 * math.sin(PI * min(1.0, 0.16 + 0.80 * u)) ** 0.6 * RNG.uniform(0.9, 1.1)
             for sg in (1, -1):
-                d = side * sg * 0.80 + fwd * 0.55 + up * 0.12
-                d /= np.linalg.norm(d)
-                q1 = p + d * ll * 0.5 - Z * 0.05 * ll
-                q2 = p + d * ll - Z * RNG.uniform(0.30, 0.48) * ll
-                w = fwd * 0.032
-                nn = np.cross(d, fwd)
-                nn = nn / np.linalg.norm(nn)
-                nn = nn if nn[2] > 0 else -nn
+                if dead and RNG.random() < 0.18:
+                    continue                                                        # gaps where leaflets have dropped
+                ll = fr * 0.30 * math.sin(PI * min(1.0, 0.17 + 0.79 * u)) ** 0.62 * RNG.uniform(0.86, 1.12)
+                d = unit(side * sg * 0.78 + fwd * (0.42 + 0.45 * u) + up * RNG.uniform(0.10, 0.34))
+                sag = RNG.uniform(0.34, 0.62) * (0.8 + 0.6 * old) * (1.5 if dead else 1.0)
+                w = unit(fwd - d * (fwd @ d)) * 0.0185 * (0.8 if dead else 1.0)
+                pts, dd = [p], d
+                for f in (0.34, 0.36, 0.30):
+                    pts.append(pts[-1] + dd * ll * f)
+                    dd = unit(dd - Z * sag)
                 c = tone(c0, 0.10, 0.03)
-                for qd in ([p - w * 0.7, p + w * 0.7, q1 + w, q1 - w], [q1 - w, q1 + w, q2]):
-                    G.poly("Leaf", qd, c, 0.1, want=nn)
-                    G.poly("Leaf", [v - nn * 0.0012 for v in qd], c * 0.85, 0.1, want=-nn)
+                tip = c * 0.72 + straw * 0.28 if not dead else c * 0.9
+                for (q0, q1), (w0, w1), (e0, e1) in zip(zip(pts[:-1], pts[1:]), ((0.55, 1.0), (1.0, 0.72), (0.72, 0.0)), ((c, c), (c, c), (c, tip))):
+                    nn = unit(np.cross(q1 - q0, w))
+                    nn = nn if nn[2] > 0 else -nn
+                    qd = [q0 - w * w0, q0 + w * w0, q1 + w * w1, q1 - w * w1] if w1 else [q0 - w * w0, q0 + w * w0, q1]
+                    cs = [e0, e0, e1, e1] if w1 else [e0, e0, e1]
+                    G.poly("Leaf", qd, cs, 0.1, want=nn)
+                    G.poly("Leaf", [v - nn * 0.0012 for v in qd], [v * 0.85 for v in cs], 0.1, want=-nn)
 
 
 # --- Roofs ---------------------------------------------------------------------------------------------------------
