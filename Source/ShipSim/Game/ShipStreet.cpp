@@ -5,6 +5,7 @@
 #include "ShipProps.h"
 #include "ShipWalker.h"
 #include "ShipWorld.h"
+#include "ShipWeather.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -137,6 +138,7 @@ void AShipGameMode::StreetInput(APlayerController* PC, float Dt)
 			else
 			{
 				Car->SeatDriver(nullptr);
+				Car->CameraIndex = 0;
 				Car->Motion = {};
 				Car->Drive(.01, 0, 0, false);
 				Car->Lamps(false, false);
@@ -158,7 +160,7 @@ void AShipGameMode::StreetInput(APlayerController* PC, float Dt)
 	}
 	if (Hit(EKeys::V) || Hit(EKeys::Gamepad_FaceButton_Top))
 	{
-		Car->CameraIndex = (Car->CameraIndex+1)%3;
+		Car->CameraIndex = (Car->CameraIndex+1) % AShipCar::ViewCount;
 		bSnap = true;
 	}
 	float MX = 0, MY = 0;
@@ -169,7 +171,7 @@ void AShipGameMode::StreetInput(APlayerController* PC, float Dt)
 		+ Axis(EKeys::Gamepad_RightTriggerAxis) - Axis(EKeys::Gamepad_LeftTriggerAxis);
 	const double Wheel = (Down(EKeys::D) || Down(EKeys::Right)) - (Down(EKeys::A) || Down(EKeys::Left)) + Axis(EKeys::Gamepad_LeftX);
 	Car->Drive(Dt, FMath::Clamp(Pedal, -1., 1.), FMath::Clamp(Wheel, -1., 1.), Down(EKeys::SpaceBar) || Down(EKeys::Gamepad_FaceButton_Bottom));
-	Car->Lamps(true, Session.Night > .12);
+	Car->Lamps(true, Session.Night > .12, WeatherActor ? WeatherActor->ExposureStops() : 0);
 }
 
 // -ShipDriveTest -ShipShots=...  Exercise the actual input path, including
@@ -183,17 +185,19 @@ void AShipGameMode::DriveTest()
 		{4,EKeys::W,TEXT("street.png"),true}, {6.2,EKeys::W,nullptr,false,true},
 		{6.6,EKeys::F,TEXT("door.png")}, {6.85,EKeys::Invalid}, {7.23,EKeys::Invalid,TEXT("driver.png")},
 		{7.6,EKeys::W,TEXT("chase.png"),true},
-		{9.1,EKeys::V,TEXT("moving.png")}, {9.9,EKeys::V,TEXT("hood.png")},
+		{8.3,EKeys::V,TEXT("moving.png")}, {8.8,EKeys::Invalid,TEXT("cockpit.png")},
+		{9.6,EKeys::V,TEXT("speed.png")}, {10.1,EKeys::V,TEXT("hood.png")},
 		{10.6,EKeys::W,TEXT("wide.png"),false,true}, {10.8,EKeys::SpaceBar,nullptr,true},
-		{11,EKeys::V}, {14,EKeys::SpaceBar,nullptr,false,true}, {14.3,EKeys::F},
-		{15.2,EKeys::Tab,TEXT("exit.png")}, {16.4,EKeys::Invalid,TEXT("boat.png")}
+		{11,EKeys::V}, {11.5,EKeys::V}, {14.25,EKeys::D,nullptr,true},
+		{14.75,EKeys::D,TEXT("steer.png"),false,true}, {15,EKeys::SpaceBar,nullptr,false,true}, {15.3,EKeys::F},
+		{16.2,EKeys::Tab,TEXT("exit.png")}, {17.4,EKeys::Invalid,TEXT("boat.png")}
 	};
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	// With -ShipDrive the launcher has already put us on the street.
 	if (ShotStep == 0 && Car) ShotStep = 3;
 	if (ShotStep >= UE_ARRAY_COUNT(Steps))
 	{
-		if (ShotTime > 18) FPlatformMisc::RequestExit(false);
+		if (ShotTime > 19) FPlatformMisc::RequestExit(false);
 		return;
 	}
 	const FStep& S = Steps[ShotStep];

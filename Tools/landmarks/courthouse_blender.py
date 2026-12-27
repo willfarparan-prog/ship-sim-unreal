@@ -897,6 +897,8 @@ def doric(F, half=False):
     z0, (ze, za, zt) = CH.FLOOR, CH.CAP
     g = CH.GRANITE
     fluted(F, z0, ze - 0.16, 0.71, 0.585, 12 if half else 20, 7, g, a0, a1)
+    if not half:                                                 # a solid heart: far off the drums' joints open, and the sun shone through
+        spin(F, [(0.61, z0 + 0.01), (0.485, ze + 0.02), (0.485, za + 0.05)], L(g) * 0.8, 16)
     n = 24 if half else 36
     spin(F, [(0.585, ze - 0.16), (0.592, ze - 0.13), (0.575, ze - 0.12), (0.575, ze - 0.02), (0.600, ze - 0.015), (0.600, ze + 0.03), (0.585, ze + 0.035), (0.610, ze + 0.05), (0.610, ze + 0.09)]
          + curve((0.610, ze + 0.09), (0.765, za - 0.06), 0.22, 6) + curve((0.765, za - 0.06), (0.755, za), 0.3, 3), L(g) * 0.97, n, a0, a1)

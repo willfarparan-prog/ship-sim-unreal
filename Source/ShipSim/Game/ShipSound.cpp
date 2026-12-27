@@ -270,7 +270,7 @@ void AShipSound::Show(FShipSession& Session, const ss::Vec3& Eye, bool bInside, 
 
 void AShipSound::Street(FShipSession& Session, const ss::Car* Motion, float Dt)
 {
-	// Keep the existing volume, pause and audio thread. Four firing pulses
+	// Keep the existing volume, pause and audio thread. Five V10 firing pulses
 	// per revolution, plus tyre scrub proportional to lateral velocity.
 	Time += Dt;
 	Session.Whistles.Reset();
@@ -279,10 +279,10 @@ void AShipSound::Street(FShipSession& Session, const ss::Car* Motion, float Dt)
 	if (Motion)
 	{
 		auto& E = Road.engine[0];
-		E.fire = Motion->rpm / 15;
+		E.fire = Motion->rpm / 12;
 		E.sub = E.fire * .5;
 		E.lfo = Motion->rpm / 120;
-		E.gain = .105 + .29 * Motion->load + .13 * Motion->rpm / 7100;
+		E.gain = .105 + .29 * Motion->load + .13 * Motion->rpm / ss::Car::Redline;
 		E.gainTc = .06;
 		E.lp = 440 + E.fire * (2.5 + 4 * Motion->load);
 		E.mechHz = 800 + E.fire * 3;

@@ -8,7 +8,7 @@ root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir(
 os.environ['SHIPSIM_STEPS'] = 'car'
 setup = runpy.run_path(str(root/'Tools'/'unreal'/'setup.py'))
 lib = unreal.EditorAssetLibrary
-for name in ['SM_Cayo', 'SM_CayoWheel']:
+for name in ['SM_Cayo', 'SM_CayoWheel', 'SM_CayoSteering']:
     folder = '/Game/Cars/' + name[3:]
     source = str(root/'Saved'/'Car'/(name+'.glb'))
     setup['import_file'](source, folder)

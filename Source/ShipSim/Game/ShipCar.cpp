@@ -8,6 +8,8 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Kismet/KismetRenderingLibrary.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -16,8 +18,8 @@ AShipCar::AShipCar()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	UBoxComponent* Hull = CreateDefaultSubobject<UBoxComponent>(TEXT("Hull"));
 	Hull->SetupAttachment(RootComponent);
-	Hull->SetRelativeLocation(FVector(0, 0, 64));
-	Hull->SetBoxExtent(FVector(224, 98, 57));
+	Hull->SetRelativeLocation(FVector(0, 0, 61));
+	Hull->SetBoxExtent(FVector(224, 98, 55));
 	Hull->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	Hull->SetCollisionResponseToAllChannels(ECR_Ignore);
 	Hull->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
@@ -25,19 +27,31 @@ AShipCar::AShipCar()
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cayo"));
 	Body->SetupAttachment(RootComponent);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SteeringWheel = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SteeringWheel"));
+	SteeringWheel->SetupAttachment(Body);
+	SteeringWheel->SetRelativeLocation(FVector(28.5, -37.4, 62.7));
+	SteeringWheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CabinLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("DashLight"));
+	CabinLight->SetupAttachment(Body);
+	CabinLight->SetRelativeLocation(FVector(-2, -29, 92));
+	CabinLight->SetIntensityUnits(ELightUnits::Candelas);
+	CabinLight->SetAttenuationRadius(96);
+	CabinLight->SetSourceRadius(12);
+	CabinLight->SetCastShadows(false);
+	CabinLight->SetVisibility(false);
 	for (int32 I = 0; I < 4; I++)
 	{
 		auto* Tire = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Wheel%d"), I));
 		Tire->SetupAttachment(RootComponent);
 		Tire->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Tire->SetRelativeLocation(FVector(I < 2 ? 138 : -138, I % 2 ? 83 : -83, 35));
+		Tire->SetRelativeLocation(FVector(I < 2 ? ss::Car::Wheelbase * 50 : -ss::Car::Wheelbase * 50, I % 2 ? 83 : -83, 35));
 		Wheels.Add(Tire);
 	}
 	for (int32 I = 0; I < 2; I++)
 	{
 		auto* Beam = CreateDefaultSubobject<USpotLightComponent>(I ? TEXT("Right") : TEXT("Left"));
 		Beam->SetupAttachment(Body);
-		Beam->SetRelativeLocationAndRotation(FVector(234, I ? 56 : -56, 56), FRotator(-5, I ? 4 : -4, 0));
+		Beam->SetRelativeLocationAndRotation(FVector(221, I ? 67 : -67, 54), FRotator(-5, I ? 4 : -4, 0));
 		Beam->SetCastShadows(false);
 		Beam->SetInnerConeAngle(7);
 		Beam->SetOuterConeAngle(24);
@@ -68,12 +82,29 @@ bool AShipCar::Park()
 	{
 		auto* Shell = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Cars/Cayo/SM_Cayo/StaticMeshes/SM_Cayo.SM_Cayo"));
 		auto* Rim = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Cars/CayoWheel/SM_CayoWheel/StaticMeshes/SM_CayoWheel.SM_CayoWheel"));
-		if (!Shell || !Rim) return false;
+		auto* Steering = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Cars/CayoSteering/SM_CayoSteering/StaticMeshes/SM_CayoSteering.SM_CayoSteering"));
+		if (!Shell || !Rim || !Steering) return false;
 		Body->SetStaticMesh(Shell);
+		SteeringWheel->SetStaticMesh(Steering);
 		for (auto& Tire : Wheels) Tire->SetStaticMesh(Rim);
+		Clear = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Clear.M_Clear"));
 		for (int32 I = 0; I < Body->GetNumMaterials(); ++I)
-			if (Body->GetMaterial(I) && Body->GetMaterial(I)->GetName() == TEXT("Stop"))
-				BrakeLights = Body->CreateDynamicMaterialInstance(I);
+		{
+			UMaterialInterface* Mat = Body->GetMaterial(I);
+			if (!Mat) continue;
+			const FString Name = Mat->GetName();
+			if (Name == TEXT("Stop")) BrakeLights = Body->CreateDynamicMaterialInstance(I);
+			if (Name == TEXT("SolarGlass")) { Windows = Mat; WindowSlot = I; }
+			if (Name == TEXT("DriverDisplay"))
+			{
+				auto* Screen = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Screen.M_Screen"));
+				if (!Screen) continue;
+				Display = UKismetRenderingLibrary::CreateRenderTarget2D(this, 900, 360, RTF_RGBA16f, FLinearColor::Black, false);
+				if (!Display) continue;
+				Instruments = Body->CreateDynamicMaterialInstance(I, Screen);
+				Instruments->SetTextureParameterValue(TEXT("Face"), Display);
+			}
+		}
 	}
 	SeatDriver(nullptr);
 	Motion = {};
@@ -83,8 +114,24 @@ bool AShipCar::Park()
 	return true;
 }
 
-void AShipCar::Lamps(bool bOn, bool bNight)
+void AShipCar::Lamps(bool bOn, bool bNight, double ExposureStops)
 {
+	const bool bDriverView = bOn && CameraIndex == Cockpit;
+	if (bInside != bDriverView)
+	{
+		bInside = bDriverView;
+		if (Driver) Driver->SetHiddenInGame(bInside);
+		if (Windows && Clear) Body->SetMaterial(WindowSlot, bInside ? Clear.Get() : Windows.Get());
+	}
+	CabinLight->SetVisibility(bOn);
+	const double Gain = FMath::Pow(2., -ExposureStops);
+	if (bOn) CabinLight->SetIntensity((bNight ? .045 : .24) * Gain);
+	if (Instruments)
+	{
+		Instruments->SetScalarParameterValue(TEXT("Brightness"), bOn ? (bNight ? 1.2f : 2.3f) : 0.f);
+		Instruments->SetScalarParameterValue(TEXT("Gain"), Gain);
+		if (bOn) DrawInstruments();
+	}
 	for (auto& Beam : Beams) Beam->SetVisibility(bOn && bNight);
 	TailSpill->SetVisibility(bOn && Motion.braking);
 	if (BrakeLights) BrakeLights->SetScalarParameterValue(TEXT("EmissiveStrength"), bOn && Motion.braking ? 32 : 3);
@@ -138,21 +185,21 @@ void AShipCar::Drive(double Dt, double Pedal, double Wheel, bool Handbrake)
 		bool bSupported = true;
 		for (int32 J = 0; J < 4; ++J)
 		{
-			FVector Contact = Next + Heading.RotateVector(FVector(J < 2 ? 138 : -138, J%2 ? 83 : -83, 0));
+			FVector Contact = Next + Heading.RotateVector(FVector(J < 2 ? ss::Car::Wheelbase * 50 : -ss::Car::Wheelbase * 50, J%2 ? 83 : -83, 0));
 			if (!Ground(Contact)) { bSupported = false; break; }
 			Z[J] = Contact.Z;
 		}
 		FHitResult Hit;
-		const FVector Lift(0,0,83);
+		const FVector Lift(0,0,77);
 		if (!bSupported || GetWorld()->SweepSingleByChannel(Hit, P+Lift, Next+Lift, Heading.Quaternion(), ECC_Vehicle,
-			FCollisionShape::MakeBox(FVector(222, 96, 43)), Query))
+			FCollisionShape::MakeBox(FVector(222, 96, 39)), Query))
 		{
 			Motion.speed = Motion.lateral = Motion.yawRate = 0;
 			break;
 		}
 		Next.Z = (Z[0]+Z[1]+Z[2]+Z[3]) * .25;
 		P = Next;
-		R = FRotator(FMath::RadiansToDegrees(FMath::Atan2(Z[0]+Z[1]-Z[2]-Z[3], 552.0)), Yaw,
+		R = FRotator(FMath::RadiansToDegrees(FMath::Atan2(Z[0]+Z[1]-Z[2]-Z[3], 200 * ss::Car::Wheelbase)), Yaw,
 			FMath::RadiansToDegrees(FMath::Atan2(Z[0]+Z[2]-Z[1]-Z[3], 332.0)));
 	}
 	SetActorLocationAndRotation(P, R);
@@ -161,10 +208,13 @@ void AShipCar::Drive(double Dt, double Pedal, double Wheel, bool Handbrake)
 
 void AShipCar::Pose()
 {
+	// Rotate around the tilted steering column. Limit animation travel for the flat-bottom rim.
+	const double Angle = 34. * std::tanh(Motion.steer * 15.);
+	SteeringWheel->SetRelativeRotation(FRotator(-14, 0, Angle));
 	Body->SetRelativeRotation(FRotator(FMath::RadiansToDegrees(Motion.pitch), 0, FMath::RadiansToDegrees(Motion.roll)));
 	for (int32 I = 0; I < 4; I++)
 	{
-		const double Turn = I < 2 ? FMath::RadiansToDegrees(Motion.steer) : 0;
+		const double Turn = FMath::RadiansToDegrees(I < 2 ? Motion.steer : Motion.rearSteer);
 		Wheels[I]->SetRelativeRotation(FRotator(FMath::RadiansToDegrees(Motion.spin) * (I%2 ? 1 : -1), Turn + (I%2 ? 180 : 0), 0));
 	}
 }
@@ -185,23 +235,31 @@ void AShipCar::View(ACameraActor* Camera, double Dt, double Look, double Tilt, b
 	}
 	FVector Eye;
 	FRotator ViewRotation;
-	if (CameraIndex == 1)
+	if (CameraIndex == Cockpit)
 	{
-		Eye = GetActorTransform().TransformPosition(FVector(79, -33, 122));
+		Orbit = FMath::Clamp(Orbit, -82., 82.);
+		Elevation = FMath::Clamp(Elevation, -24., 19.);
+		const FTransform& Cabin = Body->GetComponentTransform();
+		Eye = Cabin.TransformPosition(FVector(-24.4, -37.4, 96.1));
+		ViewRotation = Cabin.TransformRotation(FRotator(-13.5 + Elevation, Orbit, 0).Quaternion()).Rotator();
+	}
+	else if (CameraIndex == Hood)
+	{
+		Eye = GetActorTransform().TransformPosition(FVector(88, -33, 107));
 		ViewRotation = FRotator(R.Pitch-7, R.Yaw, R.Roll * .55);
 	}
 	else
 	{
-		const bool Far = CameraIndex == 2;
+		const bool Far = CameraIndex == HighChase;
 		ViewRotation = FRotator((Far ? -19 : -12) + Elevation + R.Pitch*.6, ViewYaw + Orbit, 0);
-		const FVector Pivot = GetActorLocation() + FVector(0,0,Far ? 155 : 122);
+		const FVector Pivot = GetActorLocation() + FVector(0,0,Far ? 147 : 107);
 		Eye = Pivot - ViewRotation.Vector() * ((Far ? 1040 : 695) + FMath::Min(95., V*2));
 		FHitResult Hit;
 		if (GetWorld()->SweepSingleByChannel(Hit, Pivot, Eye, FQuat::Identity, ECC_Camera,
 			FCollisionShape::MakeSphere(18), FCollisionQueryParams(SCENE_QUERY_STAT(CarCamera), false, this))) Eye = Hit.Location;
 	}
 	Camera->SetActorLocationAndRotation(Eye, ViewRotation);
-	Camera->GetCameraComponent()->SetFieldOfView((CameraIndex == 1 ? 86 : 74) + FMath::Min(12., V*.32));
+	Camera->GetCameraComponent()->SetFieldOfView(CameraIndex == Cockpit ? 93 : (CameraIndex == Hood ? 86 : 74) + FMath::Min(12., V*.32));
 }
 
 // The on-foot skin uses Manny's bone names. Pose a separate copy inside
@@ -218,7 +276,7 @@ void AShipCar::SeatDriver(USkeletalMesh* Mesh)
 	Driver->SetupAttachment(Body);
 	Driver->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Driver->SetSkinnedAssetAndUpdate(Mesh);
-	const FTransform Seat(FRotator(0,-90,0), FVector(-19,-38.6,-40), FVector(.92));
+	const FTransform Seat(FRotator(0,-90,0), FVector(-19,-38.6,-56), FVector(.92));
 	Driver->SetRelativeTransform(Seat);
 	Driver->RegisterComponent();
 
@@ -251,9 +309,9 @@ void AShipCar::SeatDriver(USkeletalMesh* Mesh)
 		Aim(A, B, Mid);
 		Aim(B, C, Along*D - Mid);
 	};
-	Reach(TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), FVector(42,-51,27), FVector(0,0,1));
-	Reach(TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r"), FVector(42,-26,27), FVector(0,0,1));
-	Reach(TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), FVector(22,-54,80), FVector(0,-.28,-1));
-	Reach(TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"), FVector(22,-21,80), FVector(0,.28,-1));
+	Reach(TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), FVector(42,-51,22), FVector(0,0,1));
+	Reach(TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r"), FVector(42,-26,22), FVector(0,0,1));
+	Reach(TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), FVector(22,-54,63), FVector(0,-.28,-1));
+	Reach(TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"), FVector(22,-21,63), FVector(0,.28,-1));
 	Driver->MarkRefreshTransformDirty();
 }

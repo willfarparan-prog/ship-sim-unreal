@@ -33,7 +33,6 @@ paint = finish('Tangerine', (.86, .119, .009), .235, .54, coat=1)
 glass = finish('SolarGlass', (.024, .048, .068), .105, .42, coat=.9)
 glass.surface_render_method = 'BLENDED'
 glass.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value = .58
-leather = finish('Saddle', (.136, .053, .021), .51)
 carmine = finish('Caliper', (.72, .024, .008), .29, .32, coat=.7)
 lens = finish('Projector', (.025, .047, .078), .104, .64, coat=1)
 ruby = finish('Ruby', (.255, .003, .005), .155, .42, coat=1)
@@ -107,6 +106,7 @@ def badge(text, x, z, size, mat):
     scene.collection.objects.link(obj)
     obj.location, obj.rotation_euler = (x,0,z), (pi/2,0,-pi/2)
     curve.materials.append(mat)
+    return obj
 
 
 def seq(a, b, n):
@@ -125,314 +125,486 @@ def profile(x, pts):
     return pts[-1][1]
 
 
+# Longitudinal stations in metres. The arch centres match the physics contacts.
+rear, nose = -2.23, 2.245
+axles = (-1.31, 1.31)
+deck, cowl = -1.66, 1.26
+
+
 def width(x):
-    return profile(x,[(-2.27,.873),(-2.12,.945),(-1.52,1.006),(-.47,.946),
-                      (.48,.933),(1.39,.983),(1.96,.924),(2.28,.82)])
+    return profile(x,[(rear,.892),(-2.02,.972),(-1.38,1.004),(-.85,.981),
+                      (-.41,.935),(.57,.928),(1.31,.979),(1.88,.948),(nose,.846)])
 
 
 def shoulder(x):
-    return profile(x,[(-2.27,.868),(-1.58,.963),(-.48,.919),(.66,.877),
-                      (1.35,.889),(1.86,.796),(2.28,.611)])
+    return profile(x,[(rear,.85),(-1.51,.903),(-.84,.871),(-.12,.806),
+                      (.64,.762),(1.12,.793),(1.38,.797),(1.67,.727),(nose,.493)])
 
 
 def hood(x):
-    return profile(x,[(-2.27,.923),(-1.96,.92),(-1.55,.961),(-.2,.982),
-                      (.91,.885),(1.65,.78),(2.28,.646)])
+    return profile(x,[(rear,.881),(-1.66,.912),(-.57,.884),(.63,.792),
+                      (cowl,.739),(1.83,.601),(nose,.463)])
 
 
 def arch(x):
-    d = abs(abs(x)-1.38)
-    return .355+sqrt(max(0,.397**2-d*d)) if d <= .397 else .165
+    d = abs(abs(x)-1.31)
+    return .35+sqrt(max(0,.385**2-d*d)) if d <= .385001 else .139
 
 
-# The bumper sweeps back towards each wheel. Keep the edge and light
-# housings on the same curved surface as the stamped wings.
 def bow(y):
-    return .105*y*y + .087*(y/.8)**6
+    return .105*y*y + .087*(y/.83)**6
 
 
 def flank(x, y, z):
-    fade = max(0, (abs(x)-1.82)/.46)
-    return x - (1 if x>0 else -1)*fade**2*bow(y), y, z
+    bend = max(0, (abs(x)-1.74)/.51)
+    return x - (1 if x>0 else -1)*bend**2*bow(y), y, z
 
 
-def press(x, base, h):
-    # Two hard lines on the shoulder and a shallow concavity above the sill.
-    waist = max(0, 1-(abs(x)/1.05)**4)**2
-    return [(1,h-.076),(.995,h-.089),(.99,h-.098),
-            (.983-.008*waist,.78*(h-.1)+.22*base),
-            (.98-.031*waist,.43*(h-.1)+.57*base),
-            (.979-.034*waist,.29*(h-.1)+.71*base),
-            (.978-.025*waist,.23*(h-.1)+.77*base),
-            (.979,.14*(h-.1)+.86*base),(.987,base+.031),
-            (.982,base+.008),(.976,base),(.90,base-.005)]
+def upper(x):
+    h, f = shoulder(x), hood(x)
+    # Planar bonnet, chamfer, fender and crisp upper character line.
+    return [(0,f),(.24,f-.003),(.429,f-.009),(.44,f-.007),(.473,f+.009),
+            (.49,f+.012),(.62,.68*f+.32*h+.014),(.77,h+.016),(.852,h+.019),
+            (.926,h+.015),(.973,h+.004),(.996,h-.014),(1,h-.023)]
 
 
-def shut(x,z,s):
-    points = [(.962,shoulder(x)+.005),(.997,shoulder(x)-.046)] + press(x,.165,shoulder(x))
-    for (a,u),(b,v) in zip(points,points[1:]):
+def press(x):
+    h, base = shoulder(x)-.023, arch(x)
+    waist = max(0,1-(abs(x)/.99)**4)
+    return [(1,h),(.999,.93*h+.07*base),(.99-.013*waist,.87*h+.13*base),
+            (.988-.069*waist,.28*h+.72*base),(.99-.069*waist,.24*h+.76*base),
+            (.99-.009*waist,.122*h+.878*base),(.993,.10*h+.90*base),
+            (.99,.019*h+.981*base),(.984,base),(.885,base-.007)]
+
+
+def shut(x,z,s,d=.002):
+    for (a,u),(b,v) in zip(press(x),press(x)[1:]):
         if u >= z >= v:
-            return (x,s*(width(x)*(a+(b-a)*(u-z)/(u-v))+.001),z)
-    return (x,s*width(x)*.962,z)
+            return flank(x,s*(width(x)*(a+(b-a)*(u-z)/(u-v))+d),z)
+    return flank(x,s*(width(x)+d),z)
 
 
-xs = sorted(set([round(x,6) for x in seq(-2.27,2.28,165)] + [-1.63,.958] +
-                [c+.397*cos(i*pi/62) for c in [-1.38,1.38] for i in range(63)]))
-for side in [-1,1]:
-    rows = []
-    for x in xs:
-        w, h, f, base = width(x)*side, shoulder(x), hood(x), arch(x)
-        stations = [(0,f),(.25,f-.003),(.42,f-.016),(.52,f-.017),
-                    (.575,f-.006),(.61,f+.014),(.638,f+.016),(.694,.64*f+.36*h+.01),
-                    (.778,h+.017),(.853,h+.024),(.916,h+.02),(.962,h+.005),(.99,h-.023),(.997,h-.046)]
-        rows.append([flank(x,w*y,z) for y,z in stations + press(x,base,h)])
-    skin('Sculpted flank',[r[9:] for r in rows],paint,side<0)
-    for test in (lambda x:x<=-1.63,lambda x:x>=.958):
-        skin('Coachwork',[r[:10] for x,r in zip(xs,rows) if test(x)],paint,side<0)
-    skin('Interior shoulder',[[r[9],(r[9][0],side*.737,.833)] for x,r in zip(xs,rows)
-                              if -1.63<=x<=.958],black,side>0)
-    for x in [-2.27,2.28]:
-        w = side*width(x)
+def bonnet(x,y,d=0):
+    for (a,u),(b,v) in zip(upper(x),upper(x)[1:]):
+        if a <= abs(y) <= b:
+            return flank(x,y*width(x),u+(v-u)*(abs(y)-a)/(b-a)+d)
+
+
+def path(points, n=10):
+    return [tuple(a+(b-a)*t for a,b in zip(p,q)) for p,q in zip(points,points[1:])
+            for t in seq(0,1,n)[:-1]]+[points[-1]]
+
+
+xs = sorted(set([round(x,6) for x in seq(rear,nose,174)] + [deck,cowl] +
+                [c+s*.388 for c in axles for s in [-1,1]] +
+                [c+.385*cos(i*pi/62) for c in axles for i in range(63) if i not in (1,61)]))
+for s in [-1,1]:
+    rows = [[flank(x,s*width(x)*y,z) for y,z in upper(x)[:-1]+press(x)] for x in xs]
+    skin('Quarter panel',[r[8:] for r in rows],paint,s<0)
+    for test in (lambda x:x<=deck,lambda x:x>=cowl):
+        skin('Coachwork',[r[:9] for x,r in zip(xs,rows) if test(x)],paint,s<0)
+    skin('Window ledge',[[r[8],(x,s*.724,shoulder(x)-.025)] for x,r in zip(xs,rows)
+                         if deck<=x<=cowl],paint,s>0)
+    for x in [rear,nose]:
         end = 1 if x>0 else -1
-        # Fill the return where the pressed bumper turns under the fender.
-        skin('Bumper return',[[flank(x,w*y,z),flank(x-.062*end,w*.881,z)] for y,z in
-                              press(x,.165,shoulder(x))],paint,side>0)
-    for cx in [-1.38,1.38]:
+        skin('Bumper return',[[flank(x,s*width(x)*y,z),flank(x-.044*end,s*width(x)*.89,z)]
+                              for y,z in press(x)],paint,s>0)
+    for cx in axles:
         def lip(t,r,offset):
             x = cx+r*cos(t)
-            return (x,side*(width(x)*.978+offset),.355+r*sin(t))
+            return (x,s*(width(x)*.985+offset),.35+r*sin(t))
         angles = seq(0,pi,68)
-        skin('Pressed arch',[[lip(t,r,d) for r,d in [(.388,-.021),(.389,.003),(.393,.01),
-             (.398,.012),(.414,.009),(.431,-.01)]] for t in angles],paint,side<0)
-        skin('Arch liner',[[lip(t,.389,-.012), (cx+.39*cos(t),side*.62,.355+.39*sin(t))]
-                           for t in angles],black,side>0)
-        # Calipers remain attached to the upright as the rotor turns.
-        box('Caliper',(cx+(.148 if cx<0 else -.148),side*.895,.358),(.086,.066,.228),carmine,.027)
-        box('Bridge',(cx+(.157 if cx<0 else -.157),side*.929,.358),(.042,.01,.153),carmine,.005)
-    skin('Aero sill', [[(x,side*(width(x)*y),z+(.055*x**6)) for y,z in
-         [(.942,.178),(1,.135),(1.012,.124),(1.01,.11),(.99,.101),(.876,.106)]]
-         for x in seq(-.969,.969,30)],trim,side<0)
-    shutline = [(-.65,.924),(-.724,.864),(-.765,.819),(-.794,.764),(-.81,.65),(-.815,.48),
-                (-.821,.321),(-.81,.28),(-.779,.257),(-.733,.246),(-.67,.244),(.69,.244),
-                (.75,.251),(.792,.277),(.811,.328),(.819,.65),(.816,.76),(.794,.82),(.74,.877)]
-    path = []
-    for (a,b),(c,d) in zip(shutline,shutline[1:]):
-        path.extend(shut(a+(c-a)*t,b+(d-b)*t,side) for t in seq(0,1,10)[:-1])
-    pipe('Door shut',path,.0031,black,7)
-    for a,b,col in [(1.887,2.086,amber),(-2.114,-1.907,ruby)]:
-        pipe('Side marker',[flank(x,side*width(x)*.997,shoulder(x)-.08)
-                           for x in seq(a,b,17)],.007,col)
-    box('Handle recess',(-.551,side*.949,.778),(.202,.018,.039),black,.009,(0,0,-side*.05))
-    box('Flush handle',(-.555,side*.959,.78),(.182,.009,.024),paint,.004,(0,0,-side*.05))
-    pipe('Hood seam',[flank(x,side*width(x)*.576,hood(x)-.005) for x in seq(.96,2.255,44)],.003,trim)
-    for z in [.659,.68,.701]:
-        pipe('Wing vent',[shut(x,z+.055*(x-.88),side) for x in seq(.858,.972,10)],.006,trim)
-    box('Wing',(.63,side*.926,.916),(.074,.211,.043),trim,.02,(0,.05,side*-.5))
-    # Curved mirror shell with an inset silvered rear face.
+        skin('Pressed arch',[[lip(t,r,d) for r,d in [(.376,-.022),(.377,.002),(.38,.011),
+             (.384,.014),(.405,.014),(.417,-.005)]] for t in angles],paint,s<0)
+        skin('Arch liner',[[lip(t,.377,-.012), (cx+.38*cos(t),s*.62,.35+.38*sin(t))]
+                           for t in angles],black,s>0)
+        offset = .15 if cx<0 else -.15
+        box('Caliper',(cx+offset,s*.895,.358),(.086,.066,.228),carmine,.027)
+        box('Bridge',(cx+offset,s*.929,.358),(.042,.01,.153),carmine,.005)
+    skin('Aero sill', [[(x,s*width(x)*y,z+.044*x**6) for y,z in
+         [(.915,.168),(1,.124),(1.035,.119),(1.034,.094),(.99,.091),(.82,.096)]]
+         for x in seq(-.92,.92,30)],trim,s<0)
+    shutline = [(-.56,.824),(-.534,.756),(-.435,.65),(-.189,.304),(-.141,.261),
+                (.66,.236),(.747,.249),(.802,.315),(.844,.612),(.84,.706),(.812,.754)]
+    pipe('Door shut',[shut(x,z,s) for x,z in path(shutline,15)],.003,black,7)
+    # A recessed duct below the leading edge of each rear haunch. A raised
+    # blade runs from the trailing edge of the door down into the sill.
+    duct = [(-.873,.325,.588),(-.789,.235,.645),(-.535,.231,.679),(-.22,.255,.275)]
+    skin('Side inlet',[[shut(x,lo+(hi-lo)*t,s,.009) for t in seq(0,1,18)]
+                       for x,lo,hi in path(duct)],black,s>0)
+    blade = [(-.892,.65,.007),(-.733,.688,.016),(-.525,.706,.046),
+             (-.462,.643,.066),(-.24,.332,.079),(-.155,.244,.052),(.31,.19,.012),(.767,.17,.006)]
+    skin('Air blade',[[shut(x,z+dz,s,d*scale) for dz,scale in
+         [(-.034,.14),(-.022,1),(.006,1),(.018,.89),(.045,.02)]]
+         for x,z,d in path(blade,9)],paint,s>0,False,False)
+    for a in [1,2]:
+        skin('Inlet return',[[shut(x,row[a],s,.008),shut(x,row[a],s,.029),
+                               shut(x,row[a]+(.019 if a==2 else -.019),s,.005)]
+                              for row in path(duct) for x in [row[0]]],trim,s>0,False,False)
+    for j in range(3):
+        pipe('Duct vane',[shut(x,.327+.082*j+.108*(x+.772),s,.018)
+                           for x in seq(-.79,-.356-.062*j,18)],.008,trim)
+    for a,b,col in [(1.81,2.039,amber),(-2.172,-1.94,ruby)]:
+        pipe('Side marker',[shut(x,shoulder(x)-.052,s) for x in seq(a,b,17)],.006,col)
+    for z,mat,r,d in [(.734,black,.017,.001),(.735,paint,.009,.015)]:
+        pipe('Flush handle',[shut(x,z-.056*(x+.38),s,d) for x in seq(-.46,-.278,12)],r,mat)
+    pipe('Bonnet seam',[bonnet(x,s*.436,.001) for x in seq(cowl,nose-.022,44)],.0026,trim)
+    box('Mirror stalk',(.69,s*.928,.812),(.065,.228,.037),trim,.014,(s*.29,.05,s*-.43))
     def mirror(t,x,sc):
-        return (.565+x,side*(1.067+.115*sc*cos(t)),.974+.056*sc*sin(t)+.009*cos(t)*sc)
-    skin('Mirror shell',[[mirror(t,x,sc) for t in seq(0,2*pi,44)[:-1]] for x,sc in
-         [(-.062,.93),(-.056,1),(-.026,1.018),(.021,.93),(.056,.74),(.079,.48),(.089,.001)]],paint,side>0,True)
-    skin('Mirror surround',[[mirror(t,x,sc) for t in seq(0,2*pi,44)[:-1]] for x,sc in
-         [(-.056,.97),(-.069,.952),(-.072,.86),(-.067,.83)]],trim,side<0,True)
-    skin('Mirror lens',[[mirror(t,x,sc) for t in seq(0,2*pi,44)[:-1]] for x,sc in
-         [(-.066,.87),(-.07,.001)]],alloy,side<0,True)
+        return (.631+x,s*(1.057+.115*sc*cos(t)),.851+.049*sc*sin(t)+.018*cos(t)*sc)
+    for name,material,pairs,reverse in [
+            ('Mirror shell',paint,[(-.062,.93),(-.056,1),(-.026,1.018),(.021,.93),(.056,.74),(.079,.48),(.089,.001)],s>0),
+            ('Surround',trim,[(-.056,.97),(-.069,.952),(-.072,.86),(-.067,.83)],s<0),
+            ('Mirror lens',alloy,[(-.066,.87),(-.07,.001)],s<0)]:
+        skin(name,[[mirror(t,x,sc) for t in seq(0,2*pi,44)[:-1]]
+                   for x,sc in pairs],material,reverse,True)
     pipe('Indicator',[mirror(0,x,sc) for x,sc in [(-.053,1),(-.022,1.02),(.022,.94),(.056,.76)]],.004,amber)
 
-box('Floor',(0,0,.265),(4.39,1.361,.225),black,.073)
-box('Rear bulkhead',(-1.196,0,.632),(.938,1.566,.61),trim,.11)
-box('Instrument panel',(.74,0,.665),(.569,1.54,.43),rubber,.068)
-box('Instrument hood',(.526,.381,.872),(.25,.423,.129),trim,.062)
-box('Centre tunnel',(.036,0,.45),(1.264,.225,.254),trim,.07)
+box('Floor',(0,0,.191),(4.22,1.361,.134),black,.055)
+box('Rear bulkhead',(-1.162,0,.537),(1.018,1.568,.711),trim,.1)
+# The driver's side is +Y in Blender. Position on the dashboard is measured
+# looking forward, so the left edge of the instrument display has the largest Y.
+suede = finish('Alcantara',(.036,.038,.044),.72)
+hide = finish('Nappa',(.022,.023,.027),.435)
+satin = finish('SatinAluminium',(.33,.353,.388),.31,.67)
+thread = finish('Mandarin',(.95,.158,.009),.45,.03)
+screen = finish('DriverDisplay',(.003,.006,.012),.18)
+illum = finish('KeyLight',(.78,.88,1),.36,glow=.46)
+bronze = finish('Copper',(.84,.328,.024),.24,.69)
+
+
+def panel(name,x,outline,depth,material,bevel=.002,tilt=0):
+    # Extrude a YZ outline into the dash. The visible face looks toward -X.
+    n = len(outline)
+    area = sum(a*d-b*c for (a,b),(c,d) in zip(outline,outline[1:]+outline[:1]))
+    if area < 0:
+        outline = outline[::-1]
+    verts = [(x+dx+tilt*z,y,z) for dx in (0,depth) for y,z in outline]
+    faces = [tuple(range(n))[::-1],tuple(range(n,2*n))]
+    for i in range(n):
+        j = (i+1)%n
+        faces.append((i,j,n+j,n+i))
+    return part(name,verts,faces,material,bevel)
+
+
+def hexagon(y,z,w,h,cut):
+    return [(y+a,z+b) for a,b in [(-w+cut,-h),(w-cut,-h),(w,0),
+                                   (w-cut,h),(-w+cut,h),(-w,0)]]
+
+
+def lettering(word,x,y,z,size,material):
+    obj = badge(word,x,z,size,material)
+    obj.location.y = y
+    obj.data.extrude = .0004
+
+
+box('Dash core',(.806,0,.521),(.556,1.506,.366),rubber,.045)
+box('Upper pad',(.832,0,.693),(.646,1.515,.075),suede,.033)
+box('Brow',(.91,0,.73),(.53,1.47,.034),hide,.014)
+for i in range(5):
+    box('Demister',(.87+.021*i,.344,.747),(.011,.4,.003),black,.001)
+for i in range(2):
+    pipe('Dash seam',[(.695+.008*i,y,.748) for y in seq(-.694,.69,22)],.0013,thread if i==0 else black)
+box('Mirror mount',(.246,0,1.111),(.081,.077,.021),hide,.009,(0,.251,0))
+box('Centre tunnel',(.036,0,.31),(1.264,.225,.254),trim,.07)
 for s in [-1,1]:
-    box('Door card',(-.032,s*.759,.577),(1.756,.146,.628),rubber,.058)
-    box('Seat cushion',(-.165,s*.386,.415),(.587,.53,.16),leather,.075)
-    box('Backrest',(-.452,s*.386,.763),(.181,.478,.667),leather,.089,(0,-.217,0))
+    box('Door card',(-.032,s*.746,.466),(1.756,.146,.593),hide,.06)
+    box('Window ledge',(.275,s*.742,.738),(.983,.147,.06),suede,.027,(0,.052,0))
+    pipe('Door piping',[(x,s*.676,.749-.052*(x-.275)) for x in seq(-.21,.74,24)],.0022,thread)
+    box('Armrest',(.051,s*.677,.514),(.69,.086,.069),suede,.029)
+    pipe('Door inlay',[(x,s*.666,z) for x,z in [(-.391,.598),(.128,.598),(.243,.665),(.536,.665)]],.007,thread)
+    pipe('Door pull',[(.044,s*.642,.588),(.151,s*.632,.653),(.25,s*.651,.653)],.012,satin)
+    box('Seat cushion',(-.166,s*.386,.255),(.57,.53,.147),hide,.071)
+    box('Backrest',(-.452,s*.386,.603),(.181,.478,.663),suede,.087,(0,-.217,0))
     for dy in [-.197,.197]:
-        box('Seat bolster',(-.391,s*.386+dy,.745),(.204,.117,.562),leather,.055,(0,-.224,0))
-        pipe('Stitch',[(-.338,s*.386+dy,.621),(-.435,s*.386+dy,1.028)],.002,paint)
-    box('Headrest',(-.534,s*.386,1.109),(.155,.257,.216),leather,.067,(0,-.158,0))
-pipe('Steering wheel',[(.267-.043*sin(t),.374+.175*cos(t),.777+.167*sin(t)) for t in seq(0,2*pi,54)],.017,trim)
-box('Wheel boss',(.275,.374,.77),(.082,.151,.128),black,.031)
+        box('Seat bolster',(-.391,s*.386+dy,.585),(.204,.117,.562),hide,.055,(0,-.224,0))
+        pipe('Seat welt',[(-.338,s*.386+dy,.461),(-.435,s*.386+dy,.868)],.003,thread)
+    box('Headrest',(-.534,s*.386,.949),(.155,.257,.216),hide,.067,(0,-.158,0))
+    pipe('Pillar trim',[(.136,s*.565,1.066),(.435,s*.62,1.004),
+                       (.843,s*.69,.856),(1.094,s*.746,.749)],.031,suede,14)
+
+# Stitching along the brow and two angular satin ribbons across the passenger side.
+for a,b in [(-.703,.155),(.59,.721)]:
+    pipe('Stitched edge',[(.522,y,.727) for y in seq(a,b,10)],.0019,thread,7)
+    for y in seq(a,b-.009,round((b-a)/.014)):
+        pipe('Top stitch',[(.516,y,.718),(.516,y+.008,.718)],.00095,thread,5)
+for dz,r,m in [(0,.009,trim),(.009,.0035,satin),(-.009,.0025,thread)]:
+    pipe('Fascia trim',[(.501,y,z+dz) for y,z in [(.176,.577),(-.17,.577),(-.242,.638),
+                         (-.488,.638),(-.547,.582),(-.71,.582)]],r,m)
+lettering('C A Y O',.525,-.366,.678,.028,satin)
+for y,w in [(.641,.062),(.074,.078),(-.089,.078),(-.621,.084)]:
+    for x,shrink,mat in [(.499,0,trim),(.494,.006,satin),(.49,.01,black)]:
+        panel('Hex vent',x,hexagon(y,.656,w-shrink,.052-shrink,.021),.047,mat)
+    for j in range(-2,3):
+        span = w-.015-.006*abs(j)
+        box('Fin',(.484,y,.656+.014*j),(.023,2*span,.005),mesh_metal,.002,(0,.16,0))
+    box('Vent tab',(.468,y,.656),(.019,.032,.011),satin,.003)
+    box('Tab notch',(.456,y,.656),(.005,.024,.0035),thread,.001)
+# Raked stack with a guarded ignition switch, toggles and knurled dials.
+panel('Console',.289,[(-.161,.576),(.161,.576),(.116,.369),(-.116,.369)],.105,trim,.009,.32)
 for s in [-1,1]:
-    pipe('Spoke',[(.28,.374,.764),(.266,.374+.165*s,.794)],.014,trim)
-box('Rearview mirror',(.335,0,1.204),(.048,.275,.077),trim,.023)
-pipe('Rearview bracket',[(.355,0,1.21),(.308,0,1.277)],.012,trim)
+    pipe('Console edge',[(.468,.156*s,.571),(.388,.106*s,.382),(.28,.105*s,.364)],.006,satin)
+    for r,mat,x in [(.032,black,.399),(.027,satin,.394),(.022,trim,.388)]:
+        panel('Dial',x,[(s*.081+r*cos(t),.448+r*sin(t)) for t in seq(0,2*pi,28)[:-1]],.052,mat)
+    pipe('Dial tick',[(.386,s*.081,.457),(.386,s*.081,.469)],.002,illum)
+for i in range(-3,4):
+    y = i*.037
+    box('Toggle well',(.446,y,.544),(.033,.033,.039),black,.005)
+    box('Toggle',(.424,y,.541),(.026,.021,.017),satin,.003,(0,.32,0))
+    box('Indicator',(.425,y,.561),(.006,.013,.003),thread if i==0 else illum,.001)
+panel('Starter guard',.38,hexagon(0,.454,.041,.043,.012),.079,carmine,.005)
+box('Guard lip',(.369,0,.491),(.04,.071,.012),ruby,.004)
+lettering('START',.377,0,.452,.013,illum)
 
-# Panoramic canopy and the two arcing aluminium roof rails.
-def canopy(x, t):
-    crown = profile(x,[(-1.8,.935),(-1.27,1.138),(-.73,1.325),(-.27,1.369),
-                       (.16,1.336),(.5,1.2),(1.085,.86)])
-    edge = shoulder(x)+.007
+# The screen plane has its own UV coordinates and a named slot for M_Screen.
+# Its border and the visor follow the same rake as the LCD.
+def display_point(y,z,d=0):
+    return (.452+.31*(z-.65)+d,y,z)
+
+
+part('Instrument LCD',[display_point(y,z) for y,z in
+     [(.554,.72),(.194,.72),(.194,.58),(.554,.58)]],[(3,2,1,0)],screen)
+for d,w,h,mat in [(.004,.204,.087,black),(.012,.212,.094,trim)]:
+    panel('Instrument pack',.452-.31*.65+d,hexagon(.374,.65,w,h,.024),.108,mat,.004,.31)
+frame = [(.179,.654),(.199,.579),(.549,.579),(.569,.654),(.549,.721),(.199,.721),(.179,.654)]
+pipe('Bezel',[display_point(y,z,-.002) for y,z in frame],.004,satin)
+edge = [(.16,.588),(.163,.695),(.211,.752),(.274,.761),(.474,.761),
+        (.537,.752),(.585,.695),(.588,.588)]
+for m,z,r in [(suede,0,.012),(thread,-.007,.0018)]:
+    pipe('Visor piping',[(.379+(h-.68)*.20-(.011 if m==thread else 0),y,h+z)
+                          for y,h in edge],r,m,12)
+skin('Instrument hood',[[(.379+(z-.68)*.20,y,z),(.485,y,z+.005),(.677,y,z-.027)]
+                         for y,z in edge],suede,True,False,False)
+pipe('Column',[(.29,.374,.627),(.49,.374,.577)],.039,trim,24)
+for s in [-1,1]:
+    p = .374+s*.156
+    panel('Shift paddle',.344,[(p+s*y,z) for y,z in
+         [(-.023,.565),(-.005,.566),(.013,.674),(.009,.722),(-.011,.72),(-.02,.631)]],.015,satin,.004)
+    y = p-.001*s
+    pipe('Paddle mark',[(.343,y-.008,.705),(.343,y+.008,.705)],.0018,black)
+    if s < 0:
+        pipe('Paddle mark',[(.343,y,.697),(.343,y,.713)],.0018,black)
+box('Rearview housing',(.346,0,1.042),(.043,.243,.066),hide,.016)
+box('Anti-glare mirror',(.324,0,1.042),(.005,.228,.055),lens,.002)
+pipe('Rearview bracket',[(.355,0,1.04),(.31,0,1.092),(.243,0,1.123)],.012,trim)
+
+
+# The roof flows forward into the windscreen, with a louvred engine
+# cover between painted buttresses behind the two seats.
+def canopy(x,t,d=0):
+    crown = profile(x,[(deck,.919),(-1.13,1.044),(-.712,1.146),(-.264,1.166),
+                       (.087,1.151),(.319,1.101),(.82,.916),(cowl,.764)])
+    edge = shoulder(x)+.019
     rise = max(0,crown-edge)
-    return (x, t*(.899*width(x)-.45*rise),crown-.116*rise*t*t)
+    return (x,t*(.852*width(x)-.522*rise),crown-.121*rise*t*t+d)
 
 
-cx = seq(-1.8,1.085,82)
-skin('Panoramic glass',[[canopy(x,t) for t in seq(-1,1,30)] for x in cx],glass)
-skin('Roof', [[(a,b,c+.009) for a,b,c in (canopy(x,t) for t in seq(-1,1,26))]
-              for x in seq(-.835,.232,32)],paint)
-for side in [-1,1]:
+cx = seq(deck,cowl,96)
+skin('Canopy',[[canopy(x,t) for t in seq(-1,1,30)] for x in cx],glass)
+skin('Roof',[[canopy(x,t,.009) for t in seq(-1,1,26)] for x in seq(-.758,.178,32)],paint)
+for x in (deck,cowl):
+    skin('Cowl seal',[[bonnet(x,t*.852),canopy(x,t)] for t in seq(-1,1,40)],trim,x==deck)
+for s in [-1,1]:
     rows = []
     for x in cx:
-        a,b,c = canopy(x,side)
-        h, w = shoulder(x), side*.89*width(x)
-        rows.append([(x,b,c),(x,.51*b+.49*w+side*.011,.5*(c+h)),(x,w,h+.009)])
-    skin('Quarter light',[r for r in rows if r[0][0]<-1.16],paint,side<0)
-    skin('Side window',[r for r in rows if r[0][0]>=-1.2],glass,side<0)
-    pipe('Roof rail',[r[0] for r in rows],.025,paint,16)
-    pipe('Drip moulding',[canopy(x,side*.948) for x in cx],.009,trim)
-    pipe('Window reveal',[(r[0][0],r[0][1]+side*.012,r[0][2]-.022) for r in rows[18:-4]],.009,trim)
-    pipe('Belt chrome',[(x,y,z+.008) for x,y,z in (r[2] for r in rows[18:-6])],.005,alloy)
-    pipe('Window seal',[r[2] for r in rows],.014,trim)
-    for name,index,radius,material in [('B pillar',36,.021,trim),('C pillar',18,.027,paint)]:
-        (x,y,z),mid,foot = rows[index]
-        pipe(name,[(x,y,z-.011),mid,foot],radius,material)
-# Glass borders, wipers, heated rear glass and a roof aerial.
-for x in [-1.59,-.843,.233,.95]:
-    pipe('Glass reveal',[canopy(x,t) for t in seq(-1,1,44)],.012,trim)
-for x in seq(-1.55,-.925,11):
-    pipe('Heater trace',[(a,b,c+.001) for a,b,c in (canopy(x,t) for t in seq(-.89,.89,30))],.00042,trim,5)
+        a,b,c = canopy(x,s)
+        h, w = shoulder(x)+.019, s*.852*width(x)
+        rows.append([(x,b,c),(x,.48*b+.52*w+s*.005,.5*(c+h)),(x,w,h)])
+    skin('Buttress',rows[:25],paint,s<0)
+    # Join the glass and sail on an angled seam without overlapping surfaces.
+    def quarter(t):
+        u = 38+58*t
+        i = int(u)
+        return tuple(a+(b-a)*(u-i) for a,b in zip(rows[i][2],rows[i+1][2]))
+    side_glass = [[rows[i][0],quarter((i-24)/72)] for i in range(24,96)]
+    skin('Side window',side_glass+[[rows[96][0],rows[96][2]]],glass,s<0)
+    pipe('Roof rail',[r[0] for r in rows],.021,paint,12)
+    pipe('Glass reveal',[canopy(x,s*.955,.003) for x in cx],.009,trim)
+    pipe('Weatherstrip',[(x,y+s*.011,z-.018) for (x,y,z),mid,foot in rows[24:-7]],.01,trim)
+    pipe('Window seal',[r[2] for r in rows[38:-7]],.013,trim)
+    part('Raked sail',[rows[24][0],rows[24][1]]+[r[2] for r in rows[24:39]],
+         [tuple(range(17))[::s]],paint)
+    pipe('B pillar',[rows[24][0],rows[38][2]],.023,trim)
+for x in [deck,-.757,.179,cowl]:
+    pipe('Glass border',[canopy(x,t,.003) for t in seq(-1,1,44)],.011,trim)
 for i in [-.46,.42]:
-    pipe('Wiper', [canopy(.887-.045*t,i+.352*t) for t in seq(-1,1,26)],.009,trim)
-    pipe('Wiper arm',[canopy(.933,i+.27),canopy(.912,i+.12),canopy(.887,i)],.008,trim)
-box('Shark fin',(-.682,0,1.361),(.172,.051,.072),trim,.025,(0,.275,0))
+    pipe('Wiper',[canopy(1.193-.045*t,i+.352*t,.007) for t in seq(-1,1,26)],.008,trim)
+    pipe('Wiper arm',[canopy(1.236,i+.27,.009),canopy(1.219,i+.12,.009),canopy(1.193,i,.008)],.007,trim)
+for x in seq(-1.634,-.889,6):
+    skin('Engine louvre',[[canopy(x+a,t,d) for a,d in
+         [(0,.012),(0,.024),(.011,.028),(.096,.011),(.105,.006)]]
+          for t in seq(-.956,.956,32)],trim,True,False,False)
+for s in [-1,1]:
+    for x in seq(-1.994,-1.735,4):
+        skin('Deck vent',[[bonnet(x+a,s*t,d) for a,d in [(0,.006),(.027,.01),(.045,.003)]]
+             for t in seq(.135,.716,32)],trim,s>0)
 
-# Curved valances. The lights, vents and splitter follow the bumper's
-# compound curvature instead of sitting on a plane in front of the car.
+# Keep fascia panels, lighting and splitter on the same curved ends.
 def face(end,y,z,d=0):
-    f = 2.28 if end>0 else 2.27
-    return (end*(f - bow(y)*((f-1.82)/.46)**2 + d),y,z)
+    x = nose if end>0 else rear
+    u,_,_ = flank(x,y,z)
+    return (u+end*d,y,z)
 
 
 def fascia(end,name,points,m,depth=0):
-    # Each cross-section gives signed lateral offset, lower and upper bounds.
-    rows = [[face(end,y,z,depth) for z in (lo,hi)] for y,lo,hi in points]
+    rows = [[face(end,y,z,depth) for z in (lo,hi)] for y,lo,hi in path(points,12)]
     skin(name,rows,m,points[-1][0]*end<points[0][0]*end)
 
 
 def strip(end,name,points,m,r):
-    pipe(name,[face(end,*pt) for pt in points],r,m,9)
+    pipe(name,[face(end,*pt) for pt in path(points,8)],r,m,8)
 
 
-for end in [-1,1]:
-    end_x = 2.28 if end>0 else -2.27
-    w = width(end_x)
-    h,f = shoulder(end_x),hood(end_x)
-    edge = [(0,f),(.25,f-.003),(.42,f-.016),(.52,f-.017),(.575,f-.006),
-            (.61,f+.014),(.638,f+.016),(.694,.64*f+.36*h+.01),(.778,h+.017),
-            (.853,h+.024),(.916,h+.02),(.962,h+.005),(.99,h-.023),(.997,h-.046),(1,h-.076)]
+for end,x in [(-1,rear),(1,nose)]:
+    w = width(x)
     for s in [-1,1]:
-        sections = [(a+(c-a)*t,b+(d-b)*t) for (a,b),(c,d) in zip(edge,edge[1:])
-                    for t in seq(0,1,max(1,round((c-a)*54)))[:-1]]+[edge[-1]]
         rows = []
-        for y,top in sections:
-            top_z = top
-            ledge = .43 if end>0 else .609
+        for y,top in path(upper(x),5):
             rows.append([face(end,s*y*w*mul,z,depth*(1-y**8)) for z,mul,depth in [
-                (.147,.941,-.05),(.165,.977,-.018),(.19,.981,.002),
-                (.228,.982,.012),(.268,.982,.002),(.358,.986,.001),
-                (ledge,.992,.002),(ledge+.018,.994,.012),(ledge+.037,.995,.012),
-                (top_z-.024,.999,.002),(top_z,1,0)]])
+                (.112,.955,-.062),(.139,.982,-.018),(.154,.988,.002),
+                (.195,.988,.005),(.235,.99,-.006),(top-.079,.994,-.008),
+                (top-.035,.998,.004),(top-.012,.999,.006),(top,1,0)]])
         skin('Bumper skin',rows,paint,end*s<0)
-    lip = .156 if end>0 else .15
-    skin('Lower air dam',[[face(end,y,lip+z,d) for d,z in
-         [(-.312,.009),(-.078,.017),(.031,.01),(.054,-.001),(.054,-.016),(.026,-.026),(-.312,-.026)]]
-          for y in seq(-w,w,85)],trim,end>0)
-    for s in [-1,1]:
-        for y in [.352,.709]:
-            strip(end,'Proximity sensor',[(s*y+.012*cos(t),(.47 if end<0 else .486)+.012*sin(t),.014)
-                                          for t in seq(0,2*pi,20)],trim,.0016)
+    skin('Splitter',[[face(end,y,.115+z+.016*(y/w)**6,d) for d,z in
+         [(-.312,.009),(-.078,.017),(.031,.01),(.06,-.001),(.06,-.016),(.026,-.026),(-.312,-.026)]]
+          for y in seq(-w-.062,w+.062,85)],trim,end>0)
 
-# A deep grille edged in satin black, with open expanded-metal cells.
-fascia(1,'Radiator',[(y,.189+.025*(y/.5)**4,.425-.057*(y/.5)**6) for y in seq(-.507,.507,54)],black,.016)
-for s in [-1,1]:
-    strip(1,'Grille edge',[(s*y,.425-.057*(y/.5)**6,.027) for y in seq(0,.5,28)]+
-          [(s*.504,.341,.03),(s*.49,.225,.03),(s*.481,.211,.029),(s*.43,.204,.03)],trim,.012)
-    fascia(1,'Cooling duct',[(y*s,.214+.03*t,.383+.078*t-.048*t**9)
-           for t in seq(0,1,24) for y in [.552+.219*t]],black,.018)
-    for j in range(4):
-        strip(1,'Guide vane',[(s*y,.231+j*.042+.21*(y-.556),.033) for y in seq(.565,.752,12)],trim,.009)
-    strip(1,'Intake rim',[(s*.573,.207,.028),(s*.545,.239,.03),(s*.542,.371,.03),
-          (s*.562,.391,.03),(s*.712,.438,.026),(s*.763,.435,.022)],paint,.014)
-    strip(1,'Monogram',[(s*.05,.546,.014),(0,.493,.015),(s*.012,.55,.015)],alloy,.006)
-    # Lens wraps up the outside of the nose. Each optical barrel gets a
-    # reflector, a dark lens and a pinpoint of light.
-    def aim(t):
-        return .507+.042*t+.016*t*t
-    fascia(1,'Lamp surround',[(s*(.301+.485*t),aim(t)-.056+.031*t**8,
-           aim(t)+.069-.026*(1-t)**7-.018*t**10) for t in seq(0,1,45)],trim,.015)
-    fascia(1,'Light bucket',[(s*(.309+.47*t),aim(t)-.044+.035*t**8,
-           aim(t)+.054-.023*(1-t)**7-.02*t**10) for t in seq(0,1,44)],lens,.019)
-    for t in [.22,.39,.56]:
-        y0,z0 = s*(.301+.485*t),aim(t)-.002
-        for r,mat,thick in [(.033,disc,.0035),(.025,alloy,.003),(.016,lens,.007),(.009,led,.006)]:
-            strip(1,'Projector',[(y0+r*cos(a),z0+r*sin(a),.026) for a in seq(0,2*pi,24)],mat,thick)
-    strip(1,'Running lamp',[(s*(.314+.452*t),aim(t)+.043-.022*(1-t)**6-.013*t**9,.027)
-           for t in seq(0,1,34)]+[(s*.767,.553,.026),(s*.736,.54,.025),(s*.644,.508,.027)],led,.0075)
-    for j in range(4):
-        y = .638+.025*j
-        strip(1,'Turn repeater',[(s*y,.531+.005*j,.026),(s*(y+.014),.56+.005*j,.027)],amber,.005)
 
-# Batch the grille honeycomb into a single object.
-v,f = [],[]
-for j in range(7):
-    for k in range(-24,25):
-        y,z = (k+.5*(j%2))*.0207,.215+.029*j
-        if abs(y)>.48 or z>.412-.052*(y/.5)**6 or z<.201+.022*(y/.5)**4:
-            continue
-        base = len(v)
-        for q in range(6):
-            a = q*pi/3
-            for r in [.01184,.00965]:
-                v.append(face(1,y+r*cos(a),z+r*1.52*sin(a),.024))
-            u = base+2*q
-            b = base+2*((q+1)%6)
-            f.append((u,b,b+1,u+1))
-part('Honeycomb',v,f,mesh_metal)
+def grille(end,inside):
+    v,f = [],[]
+    for j in range(22):
+        for k in range(-29,30):
+            y,z = (k+.5*(j%2))*.028,.17+.02425*j
+            if not inside(abs(y),z):
+                continue
+            base = len(v)
+            for q in range(6):
+                a = (q+.5)*pi/3
+                for r in [.0162,.0136]:
+                    v.append(face(end,y+r*cos(a),z+r*sin(a),.019))
+                u = base+2*q
+                b = base+2*((q+1)%6)
+                f.append((u,b,b+1,u+1) if end>0 else (u+1,b+1,b,u))
+    part('Expanded mesh',v,f,mesh_metal)
 
-# Slim ducktail, smoked lamps and a recessed number plate surround.
-skin('Ducktail',[[face(-1,y,.921-.02*(y/.82)**4+z,d) for d,z in
-      [(-.102,-.006),(-.047,.012),(.015,.033),(.046,.036),(.052,.031),(.044,.018),(.001,-.017)]]
-      for y in seq(-.825,.825,70)],trim,False)
-fascia(-1,'Smoked lamp panel',[(y,.642+.046*(y/.82)**6,.838-.039*(y/.82)**8)
-         for y in seq(-.851,.851,84)],trim,.015)
-strip(-1,'Brake strip',[(y,.791-.008*(y/.8)**2,.028) for y in seq(-.792,.792,70)],red,.0085)
+
+grille(1,lambda y,z: (.168<z<.261 and y<.41-.69*(z-.162)) or
+       (.18<z<.285+.119*y and .37+.43*(.373-z)<y<.758-.45*(z-.193)))
 for s in [-1,1]:
-    fascia(-1,'Red optical backing',[(s*(.357+.455*t),.676+.025*t,.816-.018*t**6) for t in seq(0,1,34)],ruby,.022)
-    strip(-1,'Lamp perimeter',[(s*y,.788,.035) for y in seq(.384,.788,36)]+
-          [(s*.797,.779,.036),(s*.788,.753,.036),(s*.722,.705,.035),(s*.653,.7,.035),
-           (s*.402,.695,.036),(s*.389,.707,.035)],red,.009)
-    for i in range(17):
-        y = .423+i*.0183
-        strip(-1,'Optical flute',[(s*y,.711+.01*(i/17),.031),(s*(y+.025),.766,.031)],
-              red if i%5==0 else carmine,.0045)
-    strip(-1,'Reverse light',[(s*y,.655+.054*y*y,.019) for y in seq(.455,.661,20)],disc,.006)
-    strip(-1,'Reflector',[(s*y,.425+.034*(y/.8)**6,.016) for y in seq(.558,.768,20)],ruby,.012)
-    strip(-1,'Liftgate',[(s*.367,.618,.017),(s*.332,.58,.009),(s*.28,.472,.006),
-          (s*.241,.444,.007),(s*.204,.438,.005),(0,.438,.005)],trim,.003)
-fascia(-1,'Diffuser shroud',[(y,.157+.029*(y/.84)**6,.374+.024*(y/.84)**4)
-         for y in seq(-.84,.84,90)],trim,.028)
-for y in seq(-.38,.38,5):
-    box('Diffuser',face(-1,y,.169,-.068),(.266,.018,.143),black,.008,(0,.275,0))
+    fascia(1,'Radiator',[(s*y,a,b) for y,a,b in
+           [(0,.134,.286),(.329,.134,.289),(.454,.134,.14)]],black,.013)
+    fascia(1,'Intake',[(s*y,a,b) for y,a,b in
+           [(.342,.32,.337),(.452,.14,.354),(.711,.15,.408),(.81,.168,.273)]],black,.014)
+    strip(1,'Intake lip',[(s*y,z,d) for y,z,d in [(.455,.141,.026),(.351,.325,.019),(.357,.334,.019),
+          (.711,.407,.018),(.808,.27,.016),(.798,.165,.021)]],trim,.012)
+    strip(1,'Blade',[(s*y,z,d) for y,z,d in [(.419,.149,.037),(.578,.233,.048),(.716,.391,.029)]],trim,.019)
+    strip(1,'Winglet',[(s*y,z,d) for y,z,d in [(.582,.232,.049),(.73,.218,.039),(.812,.159,.021)]],trim,.014)
+    strip(1,'Chin edge',[(0,.138,.033),(s*.43,.138,.032),(s*.59,.135,.027),(s*.818,.153,.026)],trim,.016)
+    # Swept optical housings sit on top of the wings. Coordinates are x
+    # and fractional width so the lamps follow the bonnet's changing slope.
+    lights = [(1.699,.887,.911),(1.821,.756,.936),(2.116,.537,.922),(2.175,.566,.815)]
+    for name,mat,inset,d in [('Lamp seal',black,0,.005),('Smoked optic',lens,.013,.009)]:
+        skin(name,[[bonnet(x,s*t,d) for t in seq(a+inset*(b-a)*4,b-inset*(b-a)*4,30)]
+                   for x,a,b in path(lights,18)],mat,s<0)
+    for shift in [0,.154]:
+        for line in [[(2.13,.593),(2.048,.717),(1.891,.775)],[(2.048,.717),(2.093,.774)]]:
+            pipe('Daytime lights',[bonnet(x-shift*.55,s*(t+shift*.82),.016)
+                                    for x,t in path(line,14)],.0066,led)
+    for x,y in [(1.858,.851),(1.938,.814)]:
+        for r,m,thick in [(.035,disc,.005),(.025,alloy,.004),(.015,lens,.007),(.008,led,.005)]:
+            pipe('Projector',[bonnet(x+1.23*r*cos(a),s*(y+r*sin(a)),.018)
+                              for a in seq(0,2*pi,24)],thick,m,7)
+    pipe('Turn signal',[bonnet(x,s*.921,.016) for x in seq(1.859,2.052,18)],.004,amber)
+    pipe('Bonnet emblem',[bonnet(x,s*y,.009) for x,y in
+                          [(2.109,.049),(2.193,0),(2.11,.009)]],.006,alloy)
+
+# High twin exhausts, cellular cooling panel and a full-width rear diffuser.
+skin('Kick-up',[[face(-1,y,.877-.016*(y/.84)**4+z,d) for d,z in
+      [(-.133,-.014),(-.041,.008),(.015,.031),(.035,.03),(.039,.02),(.002,-.021)]]
+      for y in seq(-.846,.846,74)],paint)
 for s in [-1,1]:
-    for y in [.532,.68]:
-        # Rolled oval stainless tips, with a darker inner pipe.
-        for mat,profile_points in [(alloy,[(.059,.021),(.062,.075),(.06,.082),(.054,.084),(.052,.081)]),
-                                   (black,[(.052,.081),(.049,.035),(.001,.034)])]:
-            skin('Exhaust',[[face(-1,y*s+1.119*r*cos(t),.278+.821*r*sin(t),d)
-                  for t in seq(0,2*pi,44)[:-1]] for r,d in profile_points],mat,False,True)
-box('Plate pocket',(-2.276,0,.526),(.043,.401,.183),trim,.021)
-box('Plate',(-2.301,0,.522),(.011,.33,.157),plate,.005)
+    part('Spoiler end',[face(-1,s*.846,.861+z,d) for d,z in
+         [(-.133,-.014),(-.041,.008),(.015,.031),(.035,.03),(.039,.02),(.002,-.021)]],
+         [tuple(range(6))[::-s]],paint)
+fascia(-1,'Rear panel',[(-.855,.642,.76),(-.755,.606,.81),(0,.617,.795),
+                         (.755,.606,.81),(.855,.642,.76)],trim,.012)
+fascia(-1,'Radiator outlet',[(-.849,.451,.477),(-.735,.346,.593),(.735,.346,.593),
+                              (.849,.451,.477)],black,.014)
+grille(-1,lambda y,z: .368<z<.569 and y<.803-abs(.46-z))
+fascia(-1,'Rear valance',[(-.866,.132,.218),(-.674,.121,.287),(-.39,.114,.323),
+                          (.39,.114,.323),(.674,.121,.287),(.866,.132,.218)],trim,.018)
+for y in seq(-.596,.596,7):
+    box('Diffuser vane',face(-1,y,.183,-.058),(.27,.022,.189),black,.006,(0,.344,0))
+strip(-1,'High stop light',[(-.289,.854,.011),(.289,.854,.011)],red,.006)
+for s in [-1,1]:
+    fascia(-1,'Tail lens',[(s*y,a,b) for y,a,b in
+           [(.307,.68,.744),(.378,.653,.756),(.787,.667,.774),(.842,.721,.748)]],ruby,.023)
+    for shift in [0,.219]:
+        for line in [[(.33,.704),(.459,.71),(.544,.74)],[(.459,.71),(.537,.677)]]:
+            strip(-1,'Tail light',[(s*(y+shift),z+shift*.042,.033) for y,z in line],red,.008)
+    strip(-1,'Reverse lamp',[(s*.498,.632,.019),(s*.702,.637,.019)],alloy,.006)
+    strip(-1,'Reflector',[(s*.614,.321,.016),(s*.761,.308,.016)],ruby,.012)
+    strip(-1,'Outlet rim',[(s*.701,.35,.023),(s*.841,.449,.023),(s*.835,.487,.022),(s*.742,.595,.021)],trim,.012)
+    for mat,section in [(trim,[(.122,.018),(.111,.051),(.101,.084)]),
+                        (alloy,[(.101,.083),(.099,.091),(.091,.092),(.088,.088)]),
+                        (black,[(.088,.088),(.083,.027),(.001,.026)])]:
+        skin('Tailpipe',[[face(-1,.554*s+1.11*r*cos(t),.453+r*sin(t),d)
+              for t in seq(0,2*pi,48)[:-1]] for r,d in section],mat,False,True)
+box('Plate pocket',(-2.267,0,.463),(.043,.402,.196),trim,.021)
+box('Plate',(-2.292,0,.46),(.011,.33,.157),plate,.005)
 for y in [-.109,.109]:
-    box('Plate screw',(-2.308,y,.572),(.007,.012,.012),alloy,.003)
-    box('Plate lamp',(-2.3,y,.608),(.017,.061,.006),led,.003)
-badge('C A Y O',-2.294,.727,.085,alloy)
-badge('G T   2 8',-2.309,.519,.081,trim)
-badge('F L O R I D A',-2.309,.577,.024,trim)
-badge('SUNSHINE STATE',-2.309,.468,.017,trim)
+    box('Plate screw',(-2.299,y,.51),(.007,.012,.012),alloy,.003)
+    box('Plate lamp',(-2.29,y,.552),(.017,.061,.006),led,.003)
+badge('C A Y O',-2.256,.708,.082,alloy)
+badge('G T   1 0',-2.3,.457,.081,trim)
+badge('F L O R I D A',-2.3,.515,.024,trim)
+badge('SUNSHINE STATE',-2.3,.406,.017,trim)
 
 body = list(scene.objects)
+
+# Independent wheel mesh. Local X is the shaft axis, local Z is twelve o'clock.
+def ring(t,r=.174):
+    return (0,r*cos(t),max(-.139,r*sin(t)))
+
+
+pipe('Leather rim',[ring(t) for t in seq(0,2*pi,144)],.0185,hide,20)
+for s in [-1,1]:
+    arc = seq(-.65,.68,42)
+    skin('Suede thumb grip',[[(-.002+.021*cos(a),s*(.174+.021*sin(a))*cos(t),
+          (.174+.021*sin(a))*sin(t)) for a in seq(0,2*pi,20)[:-1]] for t in arc],suede,s<0,True)
+    for t in [-.65,.68]:
+        pipe('Grip ferrule',[(.021*cos(a),s*(.174+.021*sin(a))*cos(t),
+                              (.174+.021*sin(a))*sin(t)) for a in seq(0,2*pi,24)],.002,satin,7)
+    panel('Cross spoke',-.01,[(s*y,z) for y,z in [(.032,.022),(.154,.019),(.173,-.005),
+          (.14,-.039),(.057,-.046),(.03,-.028)]],.036,trim,.007)
+    panel('Switch surround',-.017,[(s*y,z) for y,z in [(.061,.018),(.141,.014),(.155,-.006),
+          (.137,-.036),(.077,-.04)]],.012,satin,.003)
+    panel('Switch bank',-.02,[(s*y,z) for y,z in [(.067,.015),(.137,.01),(.15,-.006),
+          (.133,-.032),(.079,-.036)]],.009,black,.002)
+    for j in [-1,1]:
+        y = s*(.108+j*.021)
+        box('Wheel button',(-.025,y,-.01),(.011,.027,.031),suede,.004)
+        for k in [-1,1]:
+            pipe('Button glyph',[(-.031,y+k*.005,-.012),(-.031,y,-.006)],.0012,illum,6)
+    box('Roller',(-.029,s*.108,-.011),(.014,.01,.022),satin,.003)
+    for j in range(-2,3):
+        box('Knurl',(-.036,s*.108,-.011+.004*j),(.0015,.009,.0014),trim,0)
+    pipe('Lower spoke',[(0,s*.059,-.039),(0,s*.036,-.098),(0,s*.022,-.14)],.012,trim,12)
+    pipe('Chamfer',[(-.012,s*.06,-.039),(-.012,s*.034,-.098),(-.012,s*.021,-.14)],.004,satin)
+    for j in range(39):
+        t = .017+j*.039
+        pipe('Rim stitch',[(-.015,s*.162*cos(a),.162*sin(a)) for a in [t,t+.022]],.0011,thread,5)
+for x,w,h,m in [(0,.082,.062,trim),(-.022,.078,.057,satin),(-.031,.074,.054,hide)]:
+    panel('Airbag',x,hexagon(0,-.006,w,h,.026),.045,m,.007)
+for x,w,h,m in [(-.036,.026,.028,bronze),(-.038,.023,.025,black)]:
+    panel('Crest',x,[(0,-h),(-w,-.001),(-w,.015),(0,h*.74),(w,.015),(w,-.001)],.006,m,.001)
+for s in [-1,1]:
+    pipe('Monogram',[(-.04,s*.014,.009),(-.04,0,-.012),(-.04,s*.004,.009)],.0017,bronze)
+panel('Drive selector',-.024,hexagon(0,-.083,.025,.018,.01),.03,carmine,.004)
+lettering('GT',-.025,0,-.084,.014,illum)
+pipe('Centre mark',[ring(t) for t in seq(pi/2-.032,pi/2+.032,8)],.0193,thread,18)
+steering = [o for o in scene.objects if o not in body]
+
 
 
 def lathe(name, section, mat, steps=80):
@@ -465,7 +637,7 @@ for j in range(74):
 part('Shoulder siping',v,f,black)
 lathe('Barrel',[(.247,-.114),(.272,-.114),(.272,.126),(.267,.141),
                 (.251,.142),(.249,.136),(.248,.08)],trim)
-lathe('Polished lip',[(.26,.139),(.269,.139),(.268,.144),(.26,.144)],alloy)
+lathe('Polished lip',[(.264,.139),(.269,.139),(.268,.144),(.264,.144)],alloy)
 lathe('Slotted rotor',[(.047,.03),(.211,.03),(.211,.052),(.209,.056),(.092,.056),(.089,.062),(.047,.062)],disc)
 for r in [.117,.138,.178,.198,.206]:
     lathe('Wear ridge',[(r,.056),(r+.001,.0564),(r+.002,.056)],disc,72)
@@ -480,8 +652,8 @@ for i in range(5):
     t = i*2*pi/5
     for side in [-1,1]:
         rows = []
-        for r,y,spread,w in [(.057,.106,.052,.023),(.097,.12,.146,.019),
-                             (.151,.142,.259,.015),(.209,.149,.329,.013),(.266,.134,.382,.019)]:
+        for r,y,spread,w in [(.057,.106,.035,.027),(.097,.118,.067,.026),
+                             (.151,.142,.095,.022),(.209,.149,.241,.018),(.266,.134,.33,.024)]:
             a = t+side*spread
             rows.append([(r*cos(a)-u*sin(a),y+d,r*sin(a)+u*cos(a)) for u,d in
                         [(-w,-.034),(-w,-.005),(-w+.004,0),(w-.004,0),(w,-.006),(w,-.032)]])
@@ -497,7 +669,7 @@ for i in range(20):
         x,z = r*cos(a),r*sin(a)
         part('Rotor vent',[(x+.004*cos(b),.057,z+.004*sin(b)) for b in seq(0,2*pi,8)[:-1]],
              [tuple(reversed(range(8)))],black)
-wheel = [o for o in scene.objects if o not in body]
+wheel = [o for o in scene.objects if o not in body and o not in steering]
 
 
 def export(objects, name):
@@ -530,15 +702,25 @@ def export(objects, name):
             u,v = v,u
         for li in poly.loop_indices:
             co = mesh.vertices[mesh.loops[li].vertex_index].co
-            uv.data[li].uv = (co[u],co[v])
+            if mesh.materials[poly.material_index] == screen:
+                uv.data[li].uv = ((.554-co.y)/.36,(co.z-.58)/.14)
+            else:
+                uv.data[li].uv = (16*co[u],16*co[v]) if name == 'SM_CayoSteering' else (co[u],co[v])
     bpy.ops.export_scene.gltf(filepath=str(out/(name+'.glb')),use_selection=True,
                               export_format='GLB',export_tangents=True,export_cameras=False,export_lights=False)
     bpy.ops.object.delete()
 
 
 export(body,'SM_Cayo')
+export(steering,'SM_CayoSteering')
+column = bpy.data.objects.new('Steering column',None)
+scene.collection.objects.link(column)
+column.location = (.285,.374,.627)
+column.rotation_euler.y = 14*pi/180
+for obj in steering:
+    obj.parent = column
 export(wheel,'SM_CayoWheel')
-for x in [-1.38,1.38]:
+for x in axles:
     for s in [-1,1]:
         hub = bpy.data.objects.new('Hub',None)
         scene.collection.objects.link(hub)

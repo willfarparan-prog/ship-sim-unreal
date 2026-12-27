@@ -92,6 +92,11 @@ downloads. Blender only through `bl.sh` (it queues for the Mac's two places).
   a dome of light in the middle of the wall (Hotel Victor: 3.4 was too short for 8.8 m, now 7.5).
 - Lapped boards need a drawn shadow line (victor_blender.py `boards`): 3 cm lips alone break into specks.
 - Brick red paving goes salmon: tint `Stone` as victor.py's `_paving()` does.
+- Wide undersides (balconies, deep ledges) go black by day, for no light comes up from the street: news_cafe.py's
+  `build()` moves them from `Stucco` to `Fabric`, whose faces that look down glow with the daylight, at 0.36 of their colour.
+- Pale concrete paving goes white by mid-morning: tint it 0.58 (news_cafe.py `_paving()`).
+- A clipped hedge: news_cafe_blender.py's `clipped()` (pointed leaves, four shades in a card, half of them upright);
+  whole rosettes in one shade read as stars.
 - Look for the game's own street trees before choosing a camera: one stands right across from the Boulevard.
 - Lights that were right in the game, in lumens: a ledge's wash 25 to 90 a piece, a facade flood 150 on beige (460
   burned out) but 60 on a white front, or painted panels bleach, a lamp on a tree 70 (260 turned it white), a porch 100, a neon porch 260. Lights and props
@@ -156,7 +161,7 @@ downloads. Blender only through `bl.sh` (it queues for the Mac's two places).
 | 8 | The Boulevard | 740 Ocean Drive | `boulevard` | 380861902 | 14 x 38, h ? | in game |
 | 9 | Congress Hotel | 1036 Ocean Drive | `congress` | 380875534 | 12.2 x 38.2, h 13.3 | in game |
 | 10 | Edison Hotel | 960 Ocean Drive | `edison` | 380875540 | 15.7 x 37.5, h 19.0 | in game |
-| 11 | News Cafe | 800 Ocean Drive | `news_cafe` | 380861924 | 15 x 39, h ? | building |
+| 11 | News Cafe | 800 Ocean Drive | `news_cafe` | 380861924 | 14.3 x 38.7, h 10.3 | in game |
 | 12 | National Hotel | 1677 Collins Avenue | `national` | 263592327 | 29 x 109, h ? | building |
 | 13 | The Raleigh | 1775 Collins Avenue | `raleigh` | 263592316 | 29 x 38, h ? | - |
 | 14 | Loews / St. Moritz | 1601 Collins Avenue | `loews` | 100348830 | 70 x 136, h ? | - |

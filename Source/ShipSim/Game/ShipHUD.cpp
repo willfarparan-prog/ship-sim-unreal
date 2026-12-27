@@ -594,23 +594,26 @@ void AShipHUD::Help(AShipGameMode& Game)
 	};
 	if (Game.Car && !Game.bOnFoot)
 	{
-		const ss::Car& Drive = Game.Car->Motion;
-		const float Left = Canvas->SizeX - 234*Scale, Top = Canvas->SizeY - 122*Scale;
-		Panel(Left, Top, 214*Scale, 102*Scale);
-		const int32 Speed = FMath::RoundToInt(std::hypot(Drive.speed, Drive.lateral) * 2.23694);
-		const FString Gear = Drive.speed < -.1 ? TEXT("R") : FString::Printf(TEXT("D%d"), Drive.gear);
-		Say(TEXT("CAYO   /   GT"), Left+16*Scale, Top+11*Scale, 13, kTraffic, EFace::Label);
-		Say(Gear, Left+196*Scale, Top+11*Scale, 15, kInk, EFace::Bold, 1);
-		Say(FString::FromInt(Speed), Left+14*Scale, Top+29*Scale, 45, kInk, EFace::Bold);
-		Say(TEXT("MPH"), Left+196*Scale, Top+53*Scale, 15, kDim, EFace::Label, 1);
-		for (int32 I = 0; I < 24; I++)
-			ShipStyle::RoundRect(Canvas, Left+(16+I*7.65f)*Scale, Top+84*Scale, 6*Scale, 5*Scale, Scale,
-				I*300 < Drive.rpm ? (I >= 20 ? kRed : kTraffic) : ShipStyle::Hex(0xffffff,.16f));
+		if (!Game.Car->HasInstruments())
+		{
+			const ss::Car& Drive = Game.Car->Motion;
+			const float Left = Canvas->SizeX - 234*Scale, Top = Canvas->SizeY - 122*Scale;
+			Panel(Left, Top, 214*Scale, 102*Scale);
+			const int32 Speed = Game.Car->SpeedMPH();
+			const FString Gear = Game.Car->GearText();
+			Say(TEXT("CAYO   /   GT"), Left+16*Scale, Top+11*Scale, 13, kTraffic, EFace::Label);
+			Say(Gear, Left+196*Scale, Top+11*Scale, 15, kInk, EFace::Bold, 1);
+			Say(FString::FromInt(Speed), Left+14*Scale, Top+29*Scale, 45, kInk, EFace::Bold);
+			Say(TEXT("MPH"), Left+196*Scale, Top+53*Scale, 15, kDim, EFace::Label, 1);
+			for (int32 I = 0; I < 24; I++)
+				ShipStyle::RoundRect(Canvas, Left+(16+I*7.65f)*Scale, Top+84*Scale, 6*Scale, 5*Scale, Scale,
+					I * ss::Car::Redline / 24 < Drive.rpm ? (I >= 22 ? kRed : kTraffic) : ShipStyle::Hex(0xffffff,.16f));
+		}
 		if (!Game.bHelp) { Hint(); return; }
 		const TCHAR* Driving[] = {
 			TEXT("W  accelerate     S  brake / reverse"),
 			TEXT("A D  steer        Space  handbrake"),
-			TEXT("V  camera         mouse  orbit"),
+			TEXT("V  camera         mouse  look"),
 			TEXT("F  get out        R  reset"),
 			TEXT("Tab  boat         H  hide help"),
 		};

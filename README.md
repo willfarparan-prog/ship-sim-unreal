@@ -118,8 +118,8 @@ again to get out. The boat continues sailing while you are away.
 |---|---|---|
 | WASD | Walk toward the car, then accelerate, steer and brake. Hold S to reverse. | Left stick, RT / LT for gas and brake |
 | F | Enter or leave near a door | X |
-| V | First or third person on foot. Chase, hood or high chase while driving. | Y |
-| Mouse | Look around on foot or orbit the chase camera | Right stick |
+| V | First or third person on foot. Chase, driver’s seat, hood, then high chase while driving. | Y |
+| Mouse | Look around on foot or from the driver’s seat, or orbit the chase camera | Right stick |
 | Space | Jump on foot or use the handbrake | A |
 | R | Reset the car and walker to Ocean Drive | |
 | Tab | Return to the boat and end the drive | Right-stick click |
@@ -130,6 +130,25 @@ collisions use approximate footprints. Posts, hydrants, bins and barriers have
 collision nearby. Foliage and some smaller props are decorative.
 The car resets when you leave street mode. Saves record the marine simulation.
 
+The Cayo GT is an original two-seat supercar inspired by the Lamborghini
+Huracán EVO AWD. Its seven-speed automatic shifts near 8,400 rpm. The rear
+wheels steer opposite the fronts in tight turns and in the same direction
+at speed. Ease off the throttle before a bend to leave room for braking.
+Use Space to break rear grip, then release it to straighten out.
+
+The driving model targets the [EVO's acceleration, braking and wheelbase](https://lamborghinimontreal.com/en/models/huracan/huracan-evo)
+and [Car and Driver's skidpad result](https://www.caranddriver.com/reviews/a30257761/2020-lamborghini-huracan-evo-by-the-numbers/).
+On level ground the simulation reaches 100 km/h in 2.9 s, 200 km/h in
+9.0 s and about 328 km/h at full speed. It takes about 32 m to brake
+from 100 km/h with S. Steering uses a simplified two-axle model with
+a 1.10 g cornering limit on rolling tyres.
+
+From chase view, press **V** once to sit behind the wheel. The digital
+cluster shows speed in mph, current gear and engine rpm. The amber bar
+fills toward red as the engine approaches its shift point. Move the mouse
+to look around. The view recentres while moving. Press **H** to hide the
+key guide while keeping the instruments visible.
+
 The driver uses the same character mesh you walk with, posed at the wheel.
 To examine the model from outside, orbit the chase camera while stopped.
 For studio views of the parked car, run the following command. The two
@@ -139,8 +158,8 @@ renders go in `Saved/Car`.
 /Applications/Blender.app/Contents/MacOS/Blender -b Tools/car/CayoGT.blend -P Tools/car/preview.py
 ```
 
-The editable model is `Tools/car/CayoGT.blend`. Regenerate it and its two
-GLBs from the project root with the commands below. The first command
+The editable model is `Tools/car/CayoGT.blend`. Regenerate it and its three
+GLBs (body, road wheel and steering wheel) from the project root with the commands below. The first command
 overwrites the Blender file, so save any hand edits under a separate name.
 
 ```sh
@@ -1984,6 +2003,29 @@ game's kerbs (`KERBS` and `settle()`). It wears the landmarks' Poly Haven scans.
     Tools/roads/.venv/bin/python -I Tools/landmarks/build.py courthouse
     Tools/landmarks/shots.sh court-day -7800.3,-1403.7 0.42,0.907 8.2 15 -ShipLookUp=48
 
+**Miami Tower**, 100 SE 2nd Street, downtown Miami (I. M. Pei & Partners, 1987, as CenTrust
+Tower), `Tools/landmarks/miami_tower.py`, modelled in Blender
+(`Tools/landmarks/miami_tower_blender.py`, about 648k triangles) as it stands in 2026: the three
+curved tiers of white bands and glass, the straight street fronts and cut-corner entrance, the
+glass crown with City National Bank's signs, the louvred garage, the sky terrace with its pool,
+grove and standing stones, the royal palms and floodlight poles, and the Metromover's track
+through the building. Sources: OpenStreetMap ways 300232867, 300232868 and 300232869 (the plan),
+Google Earth and Street View (looked at and measured only), Wikipedia, the CTBUH, Color Kinetics
+(the lighting) and Wikimedia Commons photographs ("CNBFL Miami Tower and Orlando Building.jpg",
+"Miami Tower 2.jpg", "Miami Tower cropped.jpg", "Miami Tower Downtown Miami Built 1986.jpg",
+"Bank of America Tower Miami red.jpg", "Centrust Tower - Downtown Miami (5043225102).jpg").
+Estimates: the bands' projection, the depth of the ground floor's recesses, the louvres, the roof
+plant, the sizes of the plants, the interiors and the night colours of the street fronts.
+Compromises: the west kerb stands 0.9 m nearer the tower than the real one, because the game's
+SE 1st Avenue does; its corner is squarer than the real one; and the Metromover's track ends at a
+pier on either side. No textures or models are taken from elsewhere but the game's own date palms.
+At night floodlights wash the curved front red, green, blue and amber, as in the 2021 photograph,
+and the pool, sky lobby and entrance are lit.
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/landmarks/miami_tower_blender.py -- --render day curve night_curve street
+    Tools/roads/.venv/bin/python -I Tools/landmarks/build.py miami_tower
+    Tools/landmarks/shots.sh miami-tower-night -7437.8,-1137.5 0.45,0.89 12 21.3 -ShipLookUp=100
+
 **The Freedom Tower** (the Miami News Tower), 600 Biscayne Boulevard, Miami: Schultze &
 Weaver's 1925 Spanish Renaissance Revival tower after Seville's Giralda, restored and reopened
 by Miami Dade College in 2025 (`Tools/landmarks/freedom_tower.py`, modelled by
@@ -2113,6 +2155,12 @@ texture.
   umbrellas and the palm court. Seven panoramas of August 2026 (1.4 px); front 15.65 m (map 15.40). Night:
   the blade follows a photograph; the lilac floods are real lamps but their colour is a guess, as are the
   rooms, the court's far end and the roofs.
+- **News Cafe**, 800 Ocean Drive, on the corner of 8th Street, `news_cafe.py`: a white three-storey block with
+  pierced concrete screens along its balconies, green awnings and umbrellas hung with bulbs, the terrace in its
+  low hedges, the palms and clipped beds at the corner. Seven panoramas of August 2026 (1.2 px); front 14.29 m.
+  Night on the terrace follows photographs in the Miami Herald and on Tripadvisor. Guesses: the north side, the
+  rooms, the roof's plant, the upper floors and 8th Street by night. The café's front and its big window on 8th
+  Street have no glass.
 
 Their leaves are the `Sprig` material (`M_LandmarkSprig`): cut-out cards of small twigs, drawn by
 `Tools/textures/deco_sprigs.py` and tinted by vertex colour. The Tides, the Leslie, the
@@ -2120,7 +2168,7 @@ Cavalier and Hotel Victor stood as plain boxes in the `collins_12th` block; it l
 after them, in a command of its own.
 
     Tools/landmarks/bl.sh tides --render day night street match
-    Tools/roads/.venv/bin/python Tools/landmarks/build.py tides waldorf_towers leslie avalon cavalier starlite boulevard victor congress edison
+    Tools/roads/.venv/bin/python Tools/landmarks/build.py tides waldorf_towers leslie avalon cavalier starlite boulevard victor congress edison news_cafe
     Tools/roads/.venv/bin/python Tools/landmarks/build.py collins_12th
     Tools/landmarks/shots.sh tides-night -1297.9,-2249.4 0.989,0.148 2.6 21.3 -ShipLookUp=18
 
