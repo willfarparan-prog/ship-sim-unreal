@@ -88,7 +88,8 @@ int main(int argc, char** argv)
 	const Json ref = ReadJson(root + "/Tools/parity/reference-tutorial.json");
 	const std::string bin = ReadText(root + "/Content/Data/bathy.bin");
 	World world;
-	world.Load(ReadJson(root + "/Content/Data/world.json"), ReadJson(root + "/Content/Data/bathy.json"),
+	// The browser's own coast (Tools/export/world.mjs): the game's has real shores spliced in.
+	world.Load(ReadJson(root + "/Tools/parity/browser-world.json"), ReadJson(root + "/Content/Data/bathy.json"),
 		reinterpret_cast<const unsigned char*>(bin.data()), bin.size());
 	// The browser has no beach under water: its "beach" run hits the coastline
 	// where the game's go-fast runs aground on the sand first.

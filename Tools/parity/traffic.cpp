@@ -115,17 +115,27 @@ int main(int argc, char** argv)
 	ss::Vessel::classicHydro = true;  // the recorded runs were made with the browser's forces
 	const std::string root = argc > 1 ? argv[1] : ".";
 	const std::string data = root + "/Content/Data/";
-	World world;
+	// The browser's runs are played on the browser's own coast (Tools/export/world.mjs);
+	// the seas with nothing to match, further down, on the game's, with its real shores.
+	World world, browserWorld;
 	{
 		const std::string bin = ReadFile(data + "bathy.bin");
-		world.Load(ReadJson(data + "world.json"), ReadJson(data + "bathy.json"), reinterpret_cast<const unsigned char*>(bin.data()), bin.size());
+		const Json bathy = ReadJson(data + "bathy.json");
+		const unsigned char* grid = reinterpret_cast<const unsigned char*>(bin.data());
+		world.Load(ReadJson(data + "world.json"), bathy, grid, bin.size());
+		browserWorld.Load(ReadJson(root + "/Tools/parity/browser-world.json"), bathy, grid, bin.size());
+		browserWorld.beachBeds = false;  // the browser has no beach under water
 	}
 	const std::vector<Route> routes = LoadRoutes(ReadJson(data + "traffic.json"));
 	const Json ref = ReadJson(root + "/Tools/parity/reference-traffic.json");
 
-	TrafficEnv env;
-	env.isClear = [&](double x, double z, double r) { return !world.IsLand(x, z) && world.DistanceToCoast(x, z, r) >= r; };
-	env.depth = [&](double x, double z) { return world.ChartedDepth(x, z); };
+	const auto envOf = [](const World& w) {
+		TrafficEnv e;
+		e.isClear = [&w](double x, double z, double r) { return !w.IsLand(x, z) && w.DistanceToCoast(x, z, r) >= r; };
+		e.depth = [&w](double x, double z) { return w.ChartedDepth(x, z); };
+		return e;
+	};
+	TrafficEnv env = envOf(browserWorld);
 
 	std::printf("== The rule encounters, against the browser's\n");
 	const Json& duels = ref["duels"];
@@ -234,6 +244,7 @@ int main(int argc, char** argv)
 	}
 
 	std::printf("== Busy seas, on their own\n");
+	env = envOf(world);
 	const auto busy = [&](const char* name, double x, double z, int minutes, long long s0) {
 		seed = s0;
 		Traffic tr;

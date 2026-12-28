@@ -215,7 +215,9 @@ int main(int argc, char** argv)
 			std::printf("FAIL: %d squares built alone differ from the whole build (%zu of %zu)\n", mismatched, part.size(), expected);
 			bad++;
 		}
-		if (near.vertices > 700000)
+		// Downtown, the busiest, is 1.32 million: 660 000 before the kerbs and the lawns
+		// behind the sidewalks (strips of two vertices a sample, each side of a road).
+		if (near.vertices > 1400000)
 		{
 			std::printf("FAIL: too many vertices at once round %s\n", p.name);
 			bad++;
