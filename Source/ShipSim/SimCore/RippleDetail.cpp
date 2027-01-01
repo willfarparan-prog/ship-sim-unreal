@@ -19,15 +19,12 @@ namespace
 	}
 }
 
-std::vector<float> RippleDetailLevel0(int n)
+std::vector<RippleWave> RippleWaves(float& fx, float& fy, int n)
 {
 	constexpr int kWaves = 220;
-	constexpr double kTau = 6.283185307179586;
-	// A sine table of n steps: with whole wave numbers every phase is one of them.
-	std::vector<float> sine(n);
-	for (int i = 0; i < n; i++) sine[i] = static_cast<float>(std::sin(kTau * i / n));
-	std::vector<float> out(static_cast<size_t>(n) * n * 4, 0.f);
+	std::vector<RippleWave> waves;
 	uint32_t seed = 12345;
+	double vx = 0, vy = 0;
 	for (int w = 0; w < kWaves; w++)
 	{
 		// Wave number spread evenly in its logarithm; direction about +u, some every way.
@@ -37,7 +34,30 @@ std::vector<float> RippleDetailLevel0(int n)
 		const double k = std::hypot(nx, ny);
 		if (k < 1) continue;
 		const int phase = static_cast<int>(Rand(seed) * n) % n;
-		const float slope = 1.f, dx = static_cast<float>(nx / k) * slope, dy = static_cast<float>(ny / k) * slope;
+		waves.push_back({nx, ny, static_cast<float>(phase) / n});
+		// A cosine's square averages a half.
+		vx += 0.5 * (nx / k) * (nx / k);
+		vy += 0.5 * (ny / k) * (ny / k);
+	}
+	fx = static_cast<float>(1 / std::sqrt(vx));
+	fy = static_cast<float>(1 / std::sqrt(vy));
+	return waves;
+}
+
+std::vector<float> RippleDetailLevel0(int n)
+{
+	constexpr double kTau = 6.283185307179586;
+	// A sine table of n steps: with whole wave numbers every phase is one of them.
+	std::vector<float> sine(n);
+	for (int i = 0; i < n; i++) sine[i] = static_cast<float>(std::sin(kTau * i / n));
+	std::vector<float> out(static_cast<size_t>(n) * n * 4, 0.f);
+	float fx = 1, fy = 1;
+	for (const RippleWave& wave : RippleWaves(fx, fy, n))
+	{
+		const int nx = wave.nx, ny = wave.ny;
+		const double k = std::hypot(nx, ny);
+		const int phase = static_cast<int>(std::lround(wave.phase * n)) % n;
+		const float dx = static_cast<float>(nx / k), dy = static_cast<float>(ny / k);
 		const float height = static_cast<float>(1 / k);
 		for (int y = 0; y < n; y++)
 		{
@@ -55,15 +75,6 @@ std::vector<float> RippleDetailLevel0(int n)
 			}
 		}
 	}
-	// Each slope component to a root-mean-square of 1.
-	double sx = 0, sy = 0;
-	for (size_t i = 0; i < out.size(); i += 4)
-	{
-		sx += out[i] * out[i];
-		sy += out[i + 1] * out[i + 1];
-	}
-	const size_t count = out.size() / 4;
-	const float fx = static_cast<float>(1 / std::sqrt(sx / count)), fy = static_cast<float>(1 / std::sqrt(sy / count));
 	for (size_t i = 0; i < out.size(); i += 4)
 	{
 		out[i] *= fx;

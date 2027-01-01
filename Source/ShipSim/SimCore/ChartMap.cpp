@@ -119,7 +119,7 @@ void DrawChart(Picture& p, const MapView& at, const ScopeView& view, const Waypo
 		{
 			pts.clear();
 			for (size_t i = 0; i + 1 < poly->pts.size(); i += 2) pts.push_back(toS(poly->pts[i], poly->pts[i + 1]));
-			const bool made = poly->name == "PortMiami" || poly->name == "Government Cut south jetty";
+			const bool made = poly->name == "PortMiami";
 			p.Fill(pts, Rgb(made ? 0x77786f : poly->region == "bahamas" ? 0x6c7856 : poly->region == "cuba" ? 0x5f6c52 : 0x5d6b55));
 		}
 

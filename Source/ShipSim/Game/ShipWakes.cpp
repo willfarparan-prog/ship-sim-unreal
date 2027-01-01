@@ -61,21 +61,21 @@ void AShipWakes::Show(const FShipSession& Session, const FVector& SunToward, con
 
 void AShipWakes::ShowBow(FPiece& Piece, const ss::BowWave& Bow, double Murk, const FVector& SunToward, const FLinearColor& SunColour)
 {
-	constexpr int32 N = ss::BowWave::kVerts;
+	constexpr int32 N = ss::BowWave::kSkin;
 	Verts.SetNumUninitialized(N);
 	Normals.SetNumUninitialized(N);
 	UVs.SetNumUninitialized(N);
 	Colours.SetNumUninitialized(N);
 	for (int32 V = 0; V < N; V++)
 	{
-		Verts[V] = ShipData::ToUE(Bow.position[V * 3], Bow.position[V * 3 + 1], Bow.position[V * 3 + 2]);
-		Normals[V] = ShipData::DirToUE(ss::Vec3(Bow.normal[V * 3], Bow.normal[V * 3 + 1], Bow.normal[V * 3 + 2]));
-		UVs[V] = FVector2D(Bow.flow[V * 2], Bow.flow[V * 2 + 1]);
-		Colours[V] = FLinearColor(Bow.foam[V], 0, 0, Bow.alpha[V]);
+		Verts[V] = ShipData::ToUE(Bow.skinPos[V * 3], Bow.skinPos[V * 3 + 1], Bow.skinPos[V * 3 + 2]);
+		Normals[V] = ShipData::DirToUE(ss::Vec3(Bow.skinNormal[V * 3], Bow.skinNormal[V * 3 + 1], Bow.skinNormal[V * 3 + 2]));
+		UVs[V] = FVector2D(Bow.skinFlow[V * 2], Bow.skinFlow[V * 2 + 1]);
+		Colours[V] = FLinearColor(Bow.skinFoam[V], Bow.skinChurn[V], 0, Bow.skinBody[V]);
 	}
 	if (Piece.Size == 0)
 	{
-		const std::vector<uint32_t>& I = ss::BowWave::Indices();
+		const std::vector<uint32_t>& I = ss::BowWave::SkinIndices();
 		Index.SetNumUninitialized(static_cast<int32>(I.size()));
 		for (int32 K = 0; K < Index.Num(); K++) Index[K] = static_cast<int32>(I[K]);
 		Piece.Mesh->CreateMeshSection_LinearColor(0, Verts, Index, Normals, UVs, Colours, TArray<FProcMeshTangent>(), false);
@@ -88,7 +88,7 @@ void AShipWakes::ShowBow(FPiece& Piece, const ss::BowWave& Bow, double Murk, con
 	{
 		M->SetScalarParameterValue(TEXT("FlowPast"), static_cast<float>(FMath::Fmod(Bow.flowPast, 20000.0)));
 		M->SetScalarParameterValue(TEXT("Time"), static_cast<float>(Bow.time));
-		M->SetScalarParameterValue(TEXT("Scale"), static_cast<float>(Bow.scale));
+		M->SetScalarParameterValue(TEXT("Grain"), static_cast<float>(Bow.grain));
 		M->SetScalarParameterValue(TEXT("Murk"), static_cast<float>(Murk));
 		M->SetVectorParameterValue(TEXT("SunDirection"), FLinearColor(SunToward.X, SunToward.Y, SunToward.Z, 0));
 		M->SetVectorParameterValue(TEXT("SunColour"), SunColour);

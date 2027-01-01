@@ -48,7 +48,7 @@ private:
 		FName Name;
 		int32 Param = 0;
 	};
-	enum EPicture : int32 { Telegraph, RpmA, RpmB, Steering, Compass, Rot, Scope, Depth, Wind, PictureCount };
+	enum EPicture : int32 { Telegraph, RpmA, RpmB, RpmC, Steering, Compass, Rot, Scope, Depth, Wind, PictureCount };
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTexture2D>> Textures;

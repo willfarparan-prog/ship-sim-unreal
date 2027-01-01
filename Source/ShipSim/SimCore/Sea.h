@@ -9,6 +9,14 @@
 
 namespace ss
 {
+/**
+ * One train of waves, as the boats' steady (second-order) forces need it: the
+ * waves' drift push and their added resistance. zeta2 is the mean square of
+ * the amplitude it stands for: (H/2)^2 for a regular wave of height H, and
+ * Hs^2/8 for an irregular sea of significant height Hs (twice its variance).
+ */
+struct WaveTrain { double zeta2 = 0, period = 1, towardDeg = 0; };
+
 class Sea
 {
 public:
@@ -32,6 +40,13 @@ public:
 	virtual void Current(double x, double z, double& ox, double& oz) = 0;
 	/** Charted depth (m below mean sea level), 0 on land. */
 	virtual double DepthAt(double x, double z) = 0;
+	/** The wave trains running at (x, z) now (none by default: a calm). */
+	virtual void Trains(double x, double z, std::vector<WaveTrain>& out)
+	{
+		(void)x;
+		(void)z;
+		out.clear();
+	}
 };
 
 /** Still water or regular Airy waves, from a formula (sim/test-sea.js). */
@@ -80,5 +95,15 @@ public:
 	}
 	void Current(double, double, double& ox, double& oz) override { ox = currentX; oz = currentZ; }
 	double DepthAt(double x, double z) override { return depth(x, z); }
+	void Trains(double, double, std::vector<WaveTrain>& out) override
+	{
+		out.clear();
+		for (const Wave& w : waves)
+		{
+			// (back from the direction it runs: dx = sin a, dz = -cos a)
+			const double toward = std::atan2(w.dx, -w.dz) * 180 / kPi;
+			out.push_back({w.amp * w.amp, 2 * kPi / w.om, toward});
+		}
+	}
 };
 } // namespace ss

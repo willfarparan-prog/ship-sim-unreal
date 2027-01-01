@@ -13,19 +13,19 @@ void Stabilisers::Init(const Vessel& v)
 	on = p->hasFins;
 	if (!p->hasFins) return;
 	// The roll's natural frequency, from the hull pillars.
-	const double T = v.def->T;
+	const double T = v.draft;
 	double vol = 0, mom = 0, iwp = 0;
 	for (const Vessel::Pillar& pl : v.pillars)
 	{
 		if (pl.house) continue;
-		const double y = pl.r.y + p->KG;
+		const double y = pl.r.y + v.cg.y;
 		const double d = std::max(0.0, std::min(T - y, pl.len));
 		if (d <= 0) continue;
 		vol += pl.area * d;
 		mom += pl.area * d * (y + d / 2);
 		iwp += pl.area * pl.r.x * pl.r.x;
 	}
-	const double gm = std::max(iwp / vol + mom / vol - p->KG, 0.1);
+	const double gm = std::max(iwp / vol + mom / vol - v.cg.y, 0.1);
 	wn = std::sqrt((v.mass * kGrav * gm) / v.I.z);
 }
 

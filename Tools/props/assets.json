@@ -1,0 +1,1002 @@
+{
+ "credit": "Street, beach and dock props from Fab (fab.com), free, Creative Commons Attribution (CC BY 4.0); each model's author below",
+ "folder": "Fab/Props",
+ "assets": [
+  {
+   "slug": "TrafficLightArm",
+   "category": "Traffic",
+   "title": "Traffic Light",
+   "by": "Rozcraft",
+   "uid": "9e7a7e83-b3d7-48fe-be16-02d08eb4bd95",
+   "files": [
+    "traffic_light.glb"
+   ],
+   "role": "signal",
+   "fit": 4.6,
+   "own_material": true
+  },
+  {
+   "slug": "TrafficLights",
+   "category": "Traffic",
+   "title": "Traffic lights",
+   "by": "DemuriaGT",
+   "uid": "732541d3-58c4-4699-a353-4729f5ce7b89",
+   "files": [
+    "traffic_lights.zip"
+   ],
+   "role": "signal",
+   "fit": 4.2,
+   "picture": "source/textures/ImphenziaPalette01.png"
+  },
+  {
+   "slug": "BusShelter",
+   "category": "Traffic",
+   "title": "Urban Bus Stop Shelter",
+   "by": "AshenCut",
+   "uid": "bc19a34f-d66d-43d0-bfd2-2388b6fb3a79",
+   "files": [
+    "busstop_shelter_a_glb.zip"
+   ],
+   "role": "shelter",
+   "fit": 2.5
+  },
+  {
+   "slug": "BusShelterAd",
+   "category": "Traffic",
+   "title": "Bus Station Bench",
+   "by": "dimension Dazzle",
+   "uid": "0c7fb4ad-0f80-4c8a-b065-ef034cb69690",
+   "files": [
+    "BusShelterAd__fbx.glb"
+   ],
+   "role": "shelter",
+   "fit": 2.4
+  },
+  {
+   "slug": "WheelStop",
+   "category": "Traffic",
+   "title": "Concrete Block Photogrammetry",
+   "by": "Incg5764",
+   "uid": "e003fd39-c1b0-418e-94e8-e83ef6a7c3ea",
+   "files": [
+    "concrete_block_photogrammetry.glb"
+   ],
+   "role": "wheelstop",
+   "fit": 1.8,
+   "axis": "long",
+   "shape": [
+    1.8,
+    0.22,
+    0.14
+   ]
+  },
+  {
+   "slug": "CobraStreetLight",
+   "category": "StreetLights",
+   "title": "Road Street Light",
+   "by": "Ngooi Wong",
+   "uid": "96b43178-7ec2-4d70-b44a-03dfa0fbe77d",
+   "files": [
+    "road_street_light.zip"
+   ],
+   "role": "light_main",
+   "fit": 9.0
+  },
+  {
+   "slug": "TallStreetLamp",
+   "category": "StreetLights",
+   "title": "Street Lamp",
+   "by": "Krayton Gaming",
+   "uid": "c31f59e9-6239-421d-9f1c-2b462450a682",
+   "files": [
+    "TallStreetLamp__street_lamp.glb"
+   ],
+   "role": "light_main",
+   "fit": 10.0
+  },
+  {
+   "slug": "StreetLamps",
+   "category": "StreetLights",
+   "title": "Street Lamp",
+   "by": "dimension Dazzle",
+   "uid": "fa4d389e-818e-46d3-a78b-35eaa30de5bc",
+   "files": [
+    "StreetLamps__fbx.glb"
+   ],
+   "role": "light_street",
+   "fit": 4.0
+  },
+  {
+   "slug": "GreenStreetLight",
+   "category": "StreetLights",
+   "title": "Urban Street Light",
+   "by": "Full Barrel Productions",
+   "uid": "b3ab4452-e4c2-45af-85a8-96af2da84eae",
+   "files": [
+    "urban_street_light.glb"
+   ],
+   "role": "light_street",
+   "fit": 5.0
+  },
+  {
+   "slug": "GreenCabinet",
+   "category": "Utilities",
+   "title": "Vintage Industrial Electrical Cabinet - Distressed Mint Green",
+   "by": "Tejay21",
+   "uid": "e5e85c67-37fc-494c-a70b-69f572f59b86",
+   "files": [
+    "vintage-fridge.zip"
+   ],
+   "role": "cabinet",
+   "fit": 1.6
+  },
+  {
+   "slug": "ElectricBox",
+   "category": "Utilities",
+   "title": "Electric Box 2 LOWPOLY",
+   "by": "sixonetwo",
+   "uid": "8bc87ff5-bff0-4b13-b89c-271da45a7e3a",
+   "files": [
+    "electric_box_2_lowpoly.glb"
+   ],
+   "role": "cabinet",
+   "fit": 1.4
+  },
+  {
+   "slug": "ElectricBoxScan",
+   "category": "Utilities",
+   "title": "Electric Box Scan 3 LOWPOLY",
+   "by": "sixonetwo",
+   "uid": "fae07662-4a72-48c2-b317-24c42802903b",
+   "files": [
+    "electric_box_scan_3_lowpoly.glb"
+   ],
+   "role": "cabinet",
+   "fit": 1.5
+  },
+  {
+   "slug": "ManholeCover",
+   "category": "Utilities",
+   "title": "Manhole Cover",
+   "by": "PuerNoctis",
+   "uid": "d5dc1f13-65c1-4f53-86a0-e1da8730b2c1",
+   "files": [
+    "ManholeCover__manhole_cover.glb"
+   ],
+   "role": "manhole",
+   "fit": 0.8,
+   "axis": "long"
+  },
+  {
+   "slug": "ManholeScan",
+   "category": "Utilities",
+   "title": "Manhole Cover - RealityScan",
+   "by": "ChewyPixels",
+   "uid": "84c1b974-0dac-464b-8515-3908f456eaf0",
+   "files": [
+    "ManholeScan__manhole_cover.glb"
+   ],
+   "role": "manhole",
+   "fit": 0.75,
+   "axis": "long"
+  },
+  {
+   "slug": "DrainGrate",
+   "category": "Utilities",
+   "title": "Drain/cable access point",
+   "by": "Zygomir",
+   "uid": "bb19d62b-6b52-4654-b5ba-d5ed38bce443",
+   "files": [
+    "draincable_access_point_photogrammetry.glb"
+   ],
+   "skip": "not placed"
+  },
+  {
+   "slug": "Hydrant",
+   "category": "Utilities",
+   "title": "Fire Hydrant",
+   "by": "Haytham918",
+   "uid": "f8b7a856-1ffa-4451-896b-027323c7a5f0",
+   "files": [
+    "Hydrant__fire_hydrant.glb"
+   ],
+   "role": "hydrant",
+   "fit": 0.8
+  },
+  {
+   "slug": "HydrantLA",
+   "category": "Utilities",
+   "title": "LA Hydrant Scan 1 MEDPOLY",
+   "by": "sixonetwo",
+   "uid": "7e1e1e5f-0150-4cc4-ba99-118a8c18abfe",
+   "files": [
+    "la_hydrant_scan_1_medpoly.glb"
+   ],
+   "role": "hydrant",
+   "fit": 0.8
+  },
+  {
+   "slug": "HydrantRed",
+   "category": "Utilities",
+   "title": "Fire Hydrant",
+   "by": "lightyeager3d",
+   "uid": "cc0ccd5c-678d-4d54-8594-791741519a56",
+   "files": [
+    "firehydrant.glb"
+   ],
+   "role": "hydrant",
+   "fit": 0.8
+  },
+  {
+   "slug": "ElectricMeter",
+   "category": "Utilities",
+   "title": "Electricity Meter",
+   "by": "Engage Studios",
+   "uid": "01fe6113-a7b9-42de-98ab-903a1f38139e",
+   "files": [
+    "electricity_meter.fbx"
+   ],
+   "skip": "not placed"
+  },
+  {
+   "slug": "Conduit",
+   "category": "Utilities",
+   "title": "Electrical Conduit and Junction Boxes",
+   "by": "Zarrar Abbas",
+   "uid": "1f51ca30-7dd8-456b-8052-fe6c8d49f7a7",
+   "files": [
+    "388_workshop_lod0.glb"
+   ],
+   "skip": "not placed"
+  },
+  {
+   "slug": "UtilityPoles",
+   "category": "Utilities",
+   "title": "Wood Utility Poles",
+   "by": "Eleanie",
+   "uid": "f9234209-1878-478e-928e-56e043b341d0",
+   "files": [
+    "wood_utility_poles.glb"
+   ],
+   "role": "pole",
+   "fit": 12.0,
+   "split": true
+  },
+  {
+   "slug": "BikeRack",
+   "category": "Sidewalk",
+   "title": "CC0 - Bicycle Stand 4",
+   "by": "plaggy",
+   "uid": "8186d202-2e63-43aa-a1b7-68bd2751ef18",
+   "files": [
+    "cc0_bicycle_stand_4.glb"
+   ],
+   "role": "bikerack",
+   "fit": 1.3,
+   "axis": "long"
+  },
+  {
+   "slug": "NewspaperBox",
+   "category": "Sidewalk",
+   "title": "Newspaper Box With Mat",
+   "by": "Andrei Ghenoiu",
+   "uid": "a9f12ef1-ee5b-46d8-baef-a23eb2ab3106",
+   "files": [
+    "newspaper_box_with_mat.glb"
+   ],
+   "role": "newsbox",
+   "fit": 1.2
+  },
+  {
+   "slug": "BollardPost",
+   "category": "Sidewalk",
+   "title": "Bollard scan No. 1",
+   "by": "3Dystopia",
+   "uid": "61af600f-4358-4571-a937-8ddccd03dd48",
+   "files": [
+    "bollard_scan_no_1.glb"
+   ],
+   "role": "bollard",
+   "fit": 1.0
+  },
+  {
+   "slug": "BollardHoop",
+   "category": "Sidewalk",
+   "title": "Bollard scan No. 3",
+   "by": "3Dystopia",
+   "uid": "363bb718-203b-478a-aadf-68bc94d6358f",
+   "files": [
+    "bollard_scan_no_3.glb"
+   ],
+   "role": "bollard",
+   "fit": 0.9
+  },
+  {
+   "slug": "BarriersBollards",
+   "category": "Sidewalk",
+   "title": "Traffic Barriers and Bollards Pack",
+   "by": "Zarrar Abbas",
+   "uid": "5014f12a-9ed1-48e2-83ba-7512f9b26183",
+   "files": [
+    "400_traffic_barriers_bollards_pack_lod0.glb"
+   ],
+   "role": "barrier",
+   "split": [
+    1,
+    2
+   ]
+  },
+  {
+   "slug": "DumpsterGreen",
+   "category": "Sidewalk",
+   "title": "Dumpster",
+   "by": "Helindu.Art",
+   "uid": "cf2dff0c-5ab6-46e9-82a2-66c16ab26f41",
+   "files": [
+    "common_things_1.glb"
+   ],
+   "role": "dumpster",
+   "fit": 1.5,
+   "split": [
+    4
+   ]
+  },
+  {
+   "slug": "AFrameMenu",
+   "category": "Sidewalk",
+   "title": "Welcome Sign Restaurant",
+   "by": "Volume Art Studios",
+   "uid": "d5f90162-e6c6-4e78-9265-e84f83c36be7",
+   "files": [
+    "welcome_sign_restaurant.glb"
+   ],
+   "role": "aframe",
+   "fit": 1.0
+  },
+  {
+   "slug": "BistroSet",
+   "category": "Sidewalk",
+   "title": "Bistrot table and chair",
+   "by": "Romain Ferre",
+   "uid": "fe503f13-c35e-42c8-ab14-ce60fbee7233",
+   "files": [
+    "bistrot_table_and_chair.glb"
+   ],
+   "role": "bistro",
+   "fit": 0.95
+  },
+  {
+   "slug": "CafeFurniture",
+   "category": "Sidewalk",
+   "title": "Old Cafe Furniture Pack | Low Poly Game Assets",
+   "by": "lightyeager3d",
+   "uid": "38dd08f1-7f77-4e74-846d-81cd4d1c9c6d",
+   "files": [
+    "old_cafe_furniture_pack_low_poly_game_assets.glb"
+   ],
+   "skip": "not placed (all its chairs are one mesh, its tables another)"
+  },
+  {
+   "slug": "StonePlanter",
+   "category": "Sidewalk",
+   "title": "Modern Rough Stone Planter - Free Minimalist Concrete Garden Pot Low Poly",
+   "by": "Robs Worthwhile",
+   "uid": "c8a02a99-05c5-4c92-9f57-395bb2054a73",
+   "files": [
+    "StonePlanter__planter.zip"
+   ],
+   "role": "planter",
+   "fit": 0.7
+  },
+  {
+   "slug": "StreetProps66",
+   "category": "Sidewalk",
+   "title": "Urban Street Props Pack – 66 Game-Ready Assets Bundle",
+   "by": "3D SHOP",
+   "uid": "74a240fd-8c9b-4555-93f3-1440dc087385",
+   "files": [
+    "StreetProps66__bundle_pack.fbx",
+    "StreetProps66__bundle.zip"
+   ],
+   "skip": "not placed yet (66 props in one FBX)",
+   "model": "BUNDLE.fbx"
+  },
+  {
+   "slug": "RoadSigns",
+   "category": "Signage",
+   "title": "Australian & American Road Signs Asset Pack",
+   "by": "Joshua Grech",
+   "uid": "459263ce-e1fb-4ff2-9d78-e41f1c77e833",
+   "files": [
+    "australian_american_road_signs_asset_pack.glb"
+   ],
+   "role": "sign",
+   "fit": 3.0,
+   "split": [
+    11,
+    13,
+    21
+   ],
+   "piece_roles": {
+    "RoadSigns_11": "sign_oneway",
+    "RoadSigns_21": "sign_oneway",
+    "RoadSigns_13": "sign_nouturn"
+   },
+   "strip": [
+    "normalTexture",
+    "extensions.KHR_materials_specular"
+   ],
+   "own_material": true
+  },
+  {
+   "slug": "NeonOpen",
+   "category": "Signage",
+   "title": "CC0 - Neon Sign Open",
+   "by": "plaggy",
+   "uid": "4e687ce7-9aa0-43df-8868-c17da645bbeb",
+   "files": [
+    "cc0_neon_sign_open.glb"
+   ],
+   "role": "neon",
+   "fit": 0.6,
+   "axis": "long"
+  },
+  {
+   "slug": "NeonOpenBox",
+   "category": "Signage",
+   "title": "Neon Lamp - Open Sign",
+   "by": "Mint Chips 3D",
+   "uid": "1b106f69-80d3-45ea-8116-20576c4c78e6",
+   "files": [
+    "open_neon_lamp.zip"
+   ],
+   "role": "neon",
+   "fit": 0.6,
+   "axis": "long"
+  },
+  {
+   "slug": "NeonCherry",
+   "category": "Signage",
+   "title": "CC0 - Neon Sign Cherry",
+   "by": "plaggy",
+   "uid": "d9a3d05c-5de5-43cb-b1b1-c811523dad08",
+   "files": [
+    "cc0-neon-sign-cherry.zip"
+   ],
+   "role": "neon",
+   "fit": 0.6,
+   "axis": "long",
+   "skip": "its FBX gives Unreal no mesh"
+  },
+  {
+   "slug": "SandFence",
+   "category": "Beach",
+   "title": "rustic beach fence",
+   "by": "Punttulanbro",
+   "uid": "4b7cc79a-3692-498b-a09a-e3e1e71f0a14",
+   "files": [
+    "rustic_beach_fence.glb"
+   ],
+   "role": "sandfence",
+   "fit": 1.2
+  },
+  {
+   "slug": "TrashCanSlat",
+   "category": "Beach",
+   "title": "Outdoor Trash Can",
+   "by": "Full Barrel Productions",
+   "uid": "faf22eef-2f42-4a3b-b521-a6c7e79d2d33",
+   "files": [
+    "outdoor_trash_can.glb"
+   ],
+   "role": "bin_beach",
+   "fit": 1.0
+  },
+  {
+   "slug": "RecycleBin",
+   "category": "Beach",
+   "title": "32 Gallon Trash Can",
+   "by": "Full Barrel Productions",
+   "uid": "91711768-bf0a-4ae8-9bd3-f251e1a7b25d",
+   "files": [
+    "32_gallon_trash_can.glb"
+   ],
+   "role": "bin_beach",
+   "fit": 0.8
+  },
+  {
+   "slug": "WheelieBin",
+   "category": "Beach",
+   "title": "Trashbin",
+   "by": "papaya795",
+   "uid": "f5d9032a-3c09-469f-894b-7ffd1c49a811",
+   "files": [
+    "trashbin.glb"
+   ],
+   "role": "bin_street",
+   "fit": 1.05
+  },
+  {
+   "slug": "TrashCanSteel",
+   "category": "Beach",
+   "title": "Free Galvanized Steel Garbage Trash Bin",
+   "by": "3DLAKOUR",
+   "uid": "e386266b-102a-4cd6-8ee2-08787e42221b",
+   "files": [
+    "free_galvanized_steel_garbage_trash_bin.glb"
+   ],
+   "role": "bin_beach",
+   "fit": 0.9
+  },
+  {
+   "slug": "Cooler",
+   "category": "BeachClutter",
+   "title": "Fullman Cooler",
+   "by": "Full Barrel Productions",
+   "uid": "bb49a2a8-9138-4d8a-bf76-f93da0fb6b01",
+   "files": [
+    "fullman_cooler_gltf.zip"
+   ],
+   "role": "beachstuff",
+   "fit": 0.45
+  },
+  {
+   "slug": "TowelFlat",
+   "category": "BeachClutter",
+   "title": "Towel laying flat on the ground",
+   "by": "marc sawyer",
+   "uid": "fa8d2989-bd94-4973-8dbf-2c421798ca64",
+   "files": [
+    "towel_laying_flat_on_the_ground.glb"
+   ],
+   "role": "towel",
+   "fit": 1.6,
+   "axis": "long"
+  },
+  {
+   "slug": "TowelGround",
+   "category": "BeachClutter",
+   "title": "Bath Towel on Ground",
+   "by": "marc sawyer",
+   "uid": "808082ce-2194-4342-af31-8d1387c52281",
+   "files": [
+    "bath_towel_on_ground.glb"
+   ],
+   "role": "towel",
+   "fit": 1.5,
+   "axis": "long"
+  },
+  {
+   "slug": "TowelsFolded",
+   "category": "BeachClutter",
+   "title": "Towels I",
+   "by": "SKRUNDA",
+   "uid": "1e768a2d-ff09-4b49-ad9a-3dd2d9f94365",
+   "files": [
+    "towels_i.glb"
+   ],
+   "role": "beachstuff",
+   "fit": 0.25
+  },
+  {
+   "slug": "TowelsPile",
+   "category": "BeachClutter",
+   "title": "Towels pile",
+   "by": "Axonite",
+   "uid": "65807e22-0229-4b50-b463-6f99d50a6c14",
+   "files": [
+    "towels_pile.glb"
+   ],
+   "role": "beachstuff",
+   "fit": 0.35
+  },
+  {
+   "slug": "Surfboards",
+   "category": "BeachClutter",
+   "title": "Game Ready | Free Surfboards",
+   "by": "Saritasa",
+   "uid": "e9655d67-3af9-427e-86f5-34c5a659bae3",
+   "files": [
+    "game_ready_free_surfboards.glb"
+   ],
+   "role": "surf",
+   "fit": 2.0,
+   "drop": [
+    "Sand"
+   ],
+   "strip": [
+    "occlusionTexture",
+    "pbrMetallicRoughness.metallicRoughnessTexture",
+    "extensions.KHR_materials_specular"
+   ],
+   "own_material": true
+  },
+  {
+   "slug": "Canoe",
+   "category": "BeachClutter",
+   "title": "Canoe",
+   "by": "nheitzman",
+   "uid": "f93eec11-ea01-4449-a672-194813cb1603",
+   "files": [
+    "canoe.glb"
+   ],
+   "role": "canoe",
+   "fit": 4.5,
+   "axis": "long",
+   "drop": [
+    "WATER"
+   ]
+  },
+  {
+   "slug": "BeachChair",
+   "category": "BeachClutter",
+   "title": "Beach chair",
+   "by": "Yacob",
+   "uid": "e26e7f1e-01f0-4c8a-bc03-b54313bce394",
+   "files": [
+    "beach_chair.glb"
+   ],
+   "role": "chair",
+   "fit": 0.9
+  },
+  {
+   "slug": "PoolRings",
+   "category": "BeachClutter",
+   "title": "Game Ready | Free Inflatable Rings",
+   "by": "Saritasa",
+   "uid": "ffeb2363-1ccf-4585-a1ef-8665fef5367f",
+   "files": [
+    "game_ready_free_inflatable_rings.glb"
+   ],
+   "role": "float",
+   "fit": 1.0,
+   "axis": "long",
+   "split": true
+  },
+  {
+   "slug": "BeachFlags",
+   "category": "CoastalSigns",
+   "title": "5 Different Flag Assets",
+   "by": "Incg5764",
+   "uid": "a88bf093-ddfe-44e6-8e5b-3ef0cede7e91",
+   "files": [
+    "5_different_flag_assets_gltf.zip",
+    "5-different-flag-assets.zip"
+   ],
+   "role": "flag",
+   "fit": 4.0,
+   "split": true
+  },
+  {
+   "slug": "WoodenPost",
+   "category": "CoastalSigns",
+   "title": "Wooden Post",
+   "by": "Ewan Lejkowski",
+   "uid": "51c99564-c9e7-41ac-8d11-2738f5efd510",
+   "files": [
+    "wooden-post.zip"
+   ],
+   "skip": "not placed"
+  },
+  {
+   "slug": "MooringPost",
+   "category": "DockHardware",
+   "title": "Greenland Dock Mooring Post",
+   "by": "artfletch",
+   "uid": "530e18c0-50f3-492c-b834-f6886e168085",
+   "files": [
+    "greenland-dock-mooring-post.zip"
+   ],
+   "role": "bollard_dock",
+   "fit": 0.8
+  },
+  {
+   "slug": "RopeCoil",
+   "category": "DockHardware",
+   "title": "Nautical Twisted Ship Rope",
+   "by": "Angy315",
+   "uid": "98411a60-26e0-45d5-851b-8da11d0337d3",
+   "files": [
+    "nautical-twisted-ship-rope.zip"
+   ],
+   "skip": "only a Blender file downloads (Fab's converted files fail)"
+  },
+  {
+   "slug": "TyreFender",
+   "category": "DockHardware",
+   "title": "Used tire / tyre",
+   "by": "Susan King",
+   "uid": "c82352d1-1a9b-499c-8ec1-ceb4723fc234",
+   "files": [
+    "used-tire-tyre.zip"
+   ],
+   "role": "fender",
+   "fit": 0.75,
+   "colour": "source/textures/1001_albedo.jpg",
+   "upright": true
+  },
+  {
+   "slug": "Anchor",
+   "category": "DockHardware",
+   "title": "CC0 - Anchor",
+   "by": "plaggy",
+   "uid": "b712dcf2-787f-4aab-ac78-dcae4e9fbe81",
+   "files": [
+    "cc0_anchor.glb"
+   ],
+   "role": "anchor",
+   "fit": 1.4
+  },
+  {
+   "slug": "RingOrange",
+   "category": "WaterSafety",
+   "title": "Swimming Pool Floaty - Tubes",
+   "by": "Unreal Designer",
+   "uid": "42d72946-c0ef-4abc-afc3-b5c9e07b8e68",
+   "files": [
+    "swimming_pool_floaty_tubes.glb"
+   ],
+   "role": "float",
+   "fit": 1.0,
+   "axis": "long",
+   "split": true,
+   "drop": [
+    "PoolWater"
+   ]
+  },
+  {
+   "slug": "RingYellow",
+   "category": "WaterSafety",
+   "title": "Inflatable Buoy",
+   "by": "Apprentice Raccoon",
+   "uid": "910999c6-d78c-4c6f-b875-fc8144996b8a",
+   "files": [
+    "inflatable-buoy.zip"
+   ],
+   "role": "lifering",
+   "fit": 0.75,
+   "axis": "long",
+   "model": "Inflatable_Buoy_glb.glb"
+  },
+  {
+   "slug": "BuoyGreen",
+   "category": "WaterSafety",
+   "title": "West India Quay Green Buoy",
+   "by": "artfletch",
+   "uid": "ca1b8f96-71dc-4460-b1a9-ad45e4051513",
+   "files": [
+    "west-india-quay-green-buoy.zip"
+   ],
+   "role": "buoy_green",
+   "fit": 1.6,
+   "recolour": {
+    "BuoyRed": {
+     "hue": 0,
+     "saturation": 2.2
+    }
+   },
+   "piece_roles": {
+    "BuoyRed": "buoy_red"
+   }
+  },
+  {
+   "slug": "DockLadder",
+   "category": "WaterSafety",
+   "title": "CC0 - Pool Ladder 3",
+   "by": "plaggy",
+   "uid": "91ebafb7-2f11-465f-90fe-7ac4dba7b767",
+   "files": [
+    "cc0_pool_ladder_3.glb"
+   ],
+   "role": "ladder",
+   "fit": 1.2
+  },
+  {
+   "slug": "TrapCage",
+   "category": "WaterSafety",
+   "title": "Box Cage",
+   "by": "Dom Baker",
+   "uid": "72dfa703-472d-4006-b69a-93ac8f0ee01c",
+   "files": [
+    "box-cage.zip"
+   ],
+   "role": "trap",
+   "fit": 0.6
+  },
+  {
+   "slug": "Driftwood",
+   "category": "Vegetation",
+   "title": "Driftwood 流木",
+   "by": "DIGITALCA",
+   "uid": "5243de38-f64f-44a9-a5a9-7de2857d0ae6",
+   "files": [
+    "driftwood.glb"
+   ],
+   "role": "driftwood",
+   "fit": 2.2,
+   "axis": "long"
+  },
+  {
+   "slug": "Seaweed",
+   "category": "Vegetation",
+   "title": "Seaweed Concrete Scan",
+   "by": "commonspence",
+   "uid": "9bf62dc5-209b-4afd-baf7-4453945265b1",
+   "files": [
+    "seaweed-concrete-scan.zip"
+   ],
+   "skip": "not placed"
+  },
+  {
+   "slug": "DryLeaves",
+   "category": "Vegetation",
+   "title": "Dry Leaves Ground Scan",
+   "by": "commonspence",
+   "uid": "597c5a7d-645c-4e8a-8f8f-5f246f4c52ba",
+   "files": [
+    "dry_leaves_ground_scan.glb"
+   ],
+   "role": "leaves",
+   "fit": 1.5,
+   "axis": "long"
+  },
+  {
+   "slug": "TropicalPlants",
+   "category": "Vegetation",
+   "title": "Tropical Plants Pack M02P",
+   "by": "MozzarellaARC",
+   "uid": "f128c598-2ceb-4239-9a63-64c5bec824da",
+   "files": [
+    "tropical_plants_pack_m02p.glb"
+   ],
+   "role": "plant",
+   "split": "mesh",
+   "drop": [
+    "Circle"
+   ],
+   "keep": [
+    1,
+    3,
+    4,
+    6,
+    9,
+    10,
+    11,
+    15,
+    16,
+    17,
+    21
+   ]
+  },
+  {
+   "slug": "Vines",
+   "category": "Vegetation",
+   "title": "Vines & Climbing Plants — 25 Game-Ready 3D Props (FBX + GLB)",
+   "by": "Qavex Studio",
+   "uid": "2f71728c-bc3c-47a1-9f4a-ed8afd57204f",
+   "files": [
+    "Vines__pack.glb"
+   ],
+   "role": "vine",
+   "split": [
+    5,
+    7,
+    13
+   ]
+  },
+  {
+   "slug": "SnailVine",
+   "category": "Vegetation",
+   "title": "Snail Vine - Free Download",
+   "by": "Unreality3D",
+   "uid": "047429ef-af21-4768-bd3a-f8391dfffa40",
+   "files": [
+    "snail_vine_free_download.glb"
+   ],
+   "role": "vine",
+   "fit": 2.5
+  },
+  {
+   "slug": "GrassMix",
+   "category": "Vegetation",
+   "title": "Grass Vegitation Mix",
+   "by": "UJJWAL CHAUHAN",
+   "uid": "e351d09f-5042-4c0e-866e-40c8bebb35f3",
+   "files": [
+    "grass-vegitation-mix.zip"
+   ],
+   "role": "grass",
+   "fit": 0.5
+  },
+  {
+   "slug": "Weeds",
+   "category": "Vegetation",
+   "title": "Game ready grass",
+   "by": "Charlie catling",
+   "uid": "ce4a3934-00e7-4343-8553-8667d4c4bd1c",
+   "files": [
+    "game_ready_grass.zip"
+   ],
+   "role": "grass",
+   "fit": 0.5,
+   "skip": "its textures will not import into Unreal (odd sizes)"
+  },
+  {
+   "slug": "CrackedPavement",
+   "category": "Ground",
+   "title": "Cracked Pavement Decal",
+   "by": "Kirler3",
+   "uid": "8cd65c0d-fcbb-47dd-8212-4c6fe8834240",
+   "files": [
+    "cracked_pavement_decal.glb"
+   ],
+   "role": "decal",
+   "fit": 2.5,
+   "axis": "long"
+  },
+  {
+   "slug": "GroundCracks",
+   "category": "Ground",
+   "title": "Decal - Ground Cracks - Game Ready",
+   "by": "Polytricity",
+   "uid": "b2ba37f1-2dee-4ccc-896c-87a44bfb17b9",
+   "files": [
+    "decal-ground-cracks-game-ready.zip"
+   ],
+   "role": "decal",
+   "fit": 3.0,
+   "axis": "long"
+  },
+  {
+   "slug": "WeatheredAsphalt",
+   "category": "Ground",
+   "title": "[FREE] Weathered Asphalt",
+   "by": "Baso Assets",
+   "uid": "70092d2c-d4ba-4af6-87a0-066af859c091",
+   "files": [
+    "free_weathered_asphalt.glb"
+   ],
+   "skip": "not placed"
+  },
+  {
+   "slug": "AsphaltPatch",
+   "category": "Ground",
+   "title": "Patch in asfalt road - free",
+   "by": "matousekfoto",
+   "uid": "a702a2da-ea09-480d-9a8a-ff7c8312c284",
+   "files": [
+    "patch-in-asfalt-road-free.zip"
+   ],
+   "role": "decal",
+   "fit": 3.0,
+   "axis": "long"
+  },
+  {
+   "slug": "LifeguardTower",
+   "category": "Beach",
+   "title": "Lifeguard tower",
+   "by": "your own model",
+   "local": "Buildings/Miami Beach/lifeguard-tower/source/lifeguard tower.rar",
+   "role": "lifeguard",
+   "fit": 4.5
+  },
+  {
+   "slug": "Umbrella",
+   "category": "Beach",
+   "title": "(the marinas' umbrella)",
+   "by": "",
+   "existing": "/Game/Marinas/Umbrella/SM_Umbrella",
+   "role": "umbrella",
+   "fit": 2.4
+  },
+  {
+   "slug": "DeckChair",
+   "category": "Beach",
+   "title": "(the marinas' deck chair)",
+   "by": "",
+   "existing": "/Game/Marinas/DeckChair/SM_DeckChair",
+   "role": "chair",
+   "fit": 0.9
+  }
+ ]
+}

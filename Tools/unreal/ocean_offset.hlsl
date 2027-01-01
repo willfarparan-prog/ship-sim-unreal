@@ -23,9 +23,22 @@ float3 d = shc.x * (w0 * X00.SampleLevel(X00Sampler, uv0, lod.x).xyz + w1 * X10.
          + shc.y * (w0 * X01.SampleLevel(X01Sampler, uv1, lod.y).xyz + w1 * X11.SampleLevel(X11Sampler, uv1, lod.y).xyz)
          + shc.z * (w0 * X02.SampleLevel(X02Sampler, uv2, lod.z).xyz + w1 * X12.SampleLevel(X12Sampler, uv2, lod.z).xyz);
 
+// Every boat's wake (Game/ShipWakeField): two grids round the camera, the
+// fine one over the coarse, each faded out before its edge (where it soaks
+// up the waves). With them on, they draw your boat's wake too.
+bool wakeGrids = max(WakeBoxF.w, WakeBoxC.w) > 0.5;
+if (wakeGrids)
+{
+	float2 wF = (sim - WakeBoxF.xy) / WakeBoxF.z + 0.5, wC = (sim - WakeBoxC.xy) / WakeBoxC.z + 0.5;
+	float fF = WakeBoxF.w > 0.5 ? 1 - smoothstep(0.38, 0.46, max(abs(wF.x - 0.5), abs(wF.y - 0.5))) : 0;
+	float fC = WakeBoxC.w > 0.5 ? 1 - smoothstep(0.38, 0.46, max(abs(wC.x - 0.5), abs(wC.y - 0.5))) : 0;
+	float hC = fC > 0 ? WakeC.SampleLevel(WakeCSampler, wC, 0).r * fC : 0;
+	float hF = fF > 0 ? WakeF.SampleLevel(WakeFSampler, wF, 0).r : 0;
+	d.y += lerp(hC, hF, fF) * shore;
+}
 // The waves the boat makes: the free surface of its wake simulation plus the
-// hull's own pressure at its edge (summed on the CPU).
-if (WakeBox.z > 0)
+// hull's own pressure at its edge (summed on the CPU). (Only without the grids.)
+if (WakeBox.z > 0 && !wakeGrids)
 {
 	float2 wuv = (sim - WakeBox.xy) / WakeBox.z + 0.5;
 	float2 e = abs(wuv - 0.5);

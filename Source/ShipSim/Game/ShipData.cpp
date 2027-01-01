@@ -1,10 +1,13 @@
 #include "ShipData.h"
 
+#include "ShipLandmarks.h"
+
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 
+#include <algorithm>
 #include <string>
 
 DEFINE_LOG_CATEGORY_STATIC(LogShipData, Log, All);
@@ -41,6 +44,8 @@ namespace ShipData
 			LoadBytes(TEXT("bathy.bin"), Bin);
 			Instance.Load(LoadJson(TEXT("world.json")), LoadJson(TEXT("bathy.json")), Bin.GetData(), Bin.Num());
 			bLoaded = !Instance.coast.empty();
+			// The real buildings modelled (Tools/landmarks) stand in for the city's footprints on their lots.
+			ShipLandmarks::Adjust(Instance.footprints);
 			// The channel marks and lighthouses (Tools/navaids/build.py).
 			if (bLoaded && FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Data/navaids.json")))
 			{
@@ -64,11 +69,18 @@ namespace ShipData
 		for (const FString& File : Files)
 		{
 			ss::Json Extra = LoadJson(*(FString(TEXT("Extra/")) + File));
-			const FString Id = UTF8_TO_TCHAR(Extra["boat"]["id"].Str().c_str());
+			const FString Id = UTF8_TO_TCHAR(Extra["model"].Str(Extra["boat"]["id"].Str()).c_str());
 			// A model kept out of git may not be here: leave that boat out.
 			if (!Id.IsEmpty() && FPackageName::DoesPackageExist(TEXT("/Game/Boats/SM_boat_") + Id)) Instance.push_back(std::move(Extra));
 		}
 		return Instance;
+	}
+
+	FString ModelOf(const std::string& Id)
+	{
+		for (const ss::Json& Extra : Extras())
+			if (Extra["boat"]["id"].Str() == Id) return UTF8_TO_TCHAR(Extra["model"].Str(Id).c_str());
+		return UTF8_TO_TCHAR(Id.c_str());
 	}
 
 	const std::vector<ss::BoatDef>& Boats()
@@ -77,7 +89,7 @@ namespace ShipData
 		if (Instance.empty())
 		{
 			Instance = ss::LoadBoats(LoadJson(TEXT("boats.json")));
-			for (const ss::Json& Extra : Extras()) Instance.push_back(ss::BoatDef::FromJson(Extra["boat"]));
+			for (const ss::Json& Extra : Extras()) ss::AddBoat(Instance, Extra);
 		}
 		return Instance;
 	}
@@ -109,6 +121,19 @@ namespace ShipData
 			for (const ss::Json& Extra : Extras())
 			{
 				const ss::Json& Want = Extra["cockpit"];
+				// Or she has a helm of her own, laid out in her file.
+				if (Want["screens"].Size() > 0)
+				{
+					const std::string Own = Extra["boat"]["id"].Str();
+					const size_t At = std::find(All.keys.begin(), All.keys.end(), Own) - All.keys.begin();
+					if (At < All.keys.size()) All.items[At] = Want;
+					else
+					{
+						All.keys.push_back(Own);
+						All.items.push_back(Want);
+					}
+					continue;
+				}
 				const std::string Like = Want["like"].Str();
 				ss::Json Layout = All[Like.c_str()];
 				if (Layout.type != ss::Json::Type::Obj) continue;

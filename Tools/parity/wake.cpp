@@ -153,13 +153,26 @@ int main(int argc, char** argv)
 							bestS = s;
 						}
 					}
+					// The wedge's edge: the farthest out the wake still stands a quarter
+					// as high as its strongest crest. (The strongest itself can be any
+					// of the crests inside, and which one wins flips with a small
+					// change in how the boat moves.)
+					double edge = 0;
+					for (double s = 0.25 * behind * 0.35; s < behind * 0.8; s += f->extent / kWakeN)
+					{
+						double e = 0;
+						for (int sign = -1; sign <= 1; sign += 2)
+							e += std::fabs(At(*f, v.pos.x - fx * behind + sign * sx * s, v.pos.z - fz * behind + sign * sz * s, 0));
+						if (e >= 0.25 * best) edge = s;
+					}
+					std::printf("    %.0f m behind: strongest crest at %.2f x that, the wake's edge at %.2f\n", behind, bestS / behind, edge / behind);
 					if (best > 0.01)
 					{
-						ratios += bestS / behind;
+						ratios += edge / behind;
 						n++;
 					}
 				}
-				std::printf("    the wake's strongest crests sit at %.2f x the distance behind (the textbook cusp: 0.35)\n", n ? ratios / n : 0.0);
+				std::printf("    the wake's edge sits at %.2f x the distance behind (the Kelvin wedge: 0.35)\n", n ? ratios / n : 0.0);
 				Check(n > 0 && ratios / n > 0.15 && ratios / n < 0.6, "a V-shaped wake", n ? ratios / n : 0, 0.35);
 			}
 		}

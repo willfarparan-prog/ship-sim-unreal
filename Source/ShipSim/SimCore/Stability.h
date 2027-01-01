@@ -18,6 +18,8 @@ struct StabilityReport
 {
 	struct Point { double heel, GZ, trim, sinkage; bool floats; };
 	double tonnes = 0;
+	/** Her mean draught at this load, m. */
+	double draft = 0;
 	double KG = 0, KB = 0, BM = 0;
 	/** Metacentric height from the hull's shape (KB + BM - KG), m. */
 	double GMshape = 0;
@@ -40,5 +42,6 @@ struct StabilityReport
 	double GZAt(double heelDeg) const;
 };
 
-StabilityReport MeasureStability(const BoatDef& boat);
+/** At a load (Vessel::SetLoad: 0 in ballast .. 1 full, her design condition). */
+StabilityReport MeasureStability(const BoatDef& boat, double load = 1);
 } // namespace ss

@@ -215,8 +215,6 @@ void World::ClassifyBeaches()
 			if (len < 1) continue;
 			const double nx = -dz / len * p.outward, nz = dx / len * p.outward;
 			const double mx = ax + dx / 2, mz = az + dz / 2;
-			// Government Cut's jetties are rock.
-			if (mx > -1700 && mx < 100 && mz > -600 && mz < 0) continue;
 			int open = 0;
 			for (double a : {-0.8, -0.4, 0.0, 0.4, 0.8})
 			{

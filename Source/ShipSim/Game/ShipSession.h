@@ -74,11 +74,16 @@ public:
 	int32 Active = 0;
 	/** The water against each hull (null: no data for her), and each boat's foam trail. */
 	std::vector<std::unique_ptr<ss::BowWave>> BowWaves;
+	/** Her sections (null: none), and where the water meets them this frame, for the foam there (FindHullLines). */
+	std::vector<const ss::BowWaveHull*> HullShapes;
+	std::vector<ss::HullLine> HullLines;
 	std::vector<ss::Ribbon> Trails;
 	/** Foam trails behind the four nearest traffic ships under way. */
 	struct FShipTrail { int32 Ship = -1; ss::Ribbon Ribbon; };
 	FShipTrail ShipTrails[4];
 	bool bBowWaves = true;  // the Graphics page
+	/** Where the water meets each hull this frame, those within 500 m or so of Eye (the rest wet all along, halfLength 0). */
+	void FindHullLines(const ss::Vec3& Eye);
 	/** A frame of the water against the hulls and the trails, as drawn from Eye. */
 	void FlyWakes(double Dt, const ss::Vec3& Eye);
 	int32 SeaPreset = 1;
@@ -138,6 +143,8 @@ public:
 	void SetDensity(int32 Index);
 	/** A story (0..) or -1 for fixed weather, starting at this hour (or the clock's). */
 	void SetWeather(int32 Story, double Hour = -1);
+	/** Load your boat (0 in ballast .. 1 full, ss::Vessel::SetLoad): she is put back afloat, stopped, where she lies. Not during a job. */
+	bool SetLoad(double Load);
 	/** Hand the sea back to the sea-state keys. */
 	void FixWeather() { SetWeather(-1); }
 	/** The weather's clock: stopped, real time, 10 times, 60 times. */

@@ -34,9 +34,10 @@ AShipUnderwater::AShipUnderwater()
 	Show.SetParticles(false);
 }
 
-void AShipUnderwater::Show(bool bOn, ACameraActor* Camera, const TArray<TObjectPtr<AShipBoat>>& Boats, const TArray<bool>& Near, AShipOcean* Ocean)
+void AShipUnderwater::Show(bool bOn, ACameraActor* Camera, const TArray<TObjectPtr<AShipBoat>>& Boats, const TArray<bool>& Near, AShipOcean* Ocean,
+	const TArray<UPrimitiveComponent*>& Rocks)
 {
-	bool bAny = false;
+	bool bAny = !Rocks.IsEmpty();
 	for (bool B : Near) bAny |= B;
 	bOn = bOn && bAny && Camera && Ocean && GEngine && GEngine->GameViewport;
 	if (!bOn)
@@ -69,6 +70,9 @@ void AShipUnderwater::Show(bool bOn, ACameraActor* Camera, const TArray<TObjectP
 	Capture->ShowOnlyActors.Reset();
 	for (int32 I = 0; I < Boats.Num(); I++)
 		if (Boats[I] && Near.IsValidIndex(I) && Near[I]) Capture->ShowOnlyActors.Add(Boats[I]);
+	// And the rocks of the shore and the sea bed that are in the water (Game/ShipRocks).
+	Capture->ShowOnlyComponents.Reset();
+	for (UPrimitiveComponent* Rock : Rocks) Capture->ShowOnlyComponent(Rock);
 	const UCameraComponent* Lens = Camera->GetCameraComponent();
 	Capture->SetWorldLocationAndRotation(Lens->GetComponentLocation(), Lens->GetComponentRotation());
 	Capture->FOVAngle = Lens->FieldOfView;

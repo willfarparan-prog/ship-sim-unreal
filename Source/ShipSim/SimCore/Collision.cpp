@@ -61,6 +61,9 @@ static double Resolve(Vessel& v, const Vec3& r, const Vec3& n, double pen, Vesse
 	const Vec3 J = n * j - t * jt;
 	ApplyImpulse(v, r, J);
 	if (other) ApplyImpulse(*other, rOther, -J);
+	// Hard enough, and she is holed there (the game's forces: Flooding).
+	v.flooding.Hit(v, r, -vn, false);
+	if (other) other->flooding.Hit(*other, rOther, -vn, false);
 	return -vn;
 }
 

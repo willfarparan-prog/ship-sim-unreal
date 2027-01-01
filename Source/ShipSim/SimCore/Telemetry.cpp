@@ -22,6 +22,7 @@ namespace
 		"throttle", "engine", "helm", "rudder_deg",
 		"rpm",        // mean of the engines
 		"wet",        // share of the hull's columns in the water
+		"prop_depth", // m, the screw or drive under the surface (- out of it)
 		"slam_kn",    // kN
 		"deck_water_t",
 		"wind_rel_kn",
@@ -57,13 +58,13 @@ std::string TelemetryRow(const Vessel& v, double t)
 	for (const Engine& e : v.systems.engines) rpm += e.rpm;
 	if (!v.systems.engines.empty()) rpm /= static_cast<double>(v.systems.engines.size());
 	const double values[] = {
-		t, v.pos.x, v.pos.z, v.pos.y - v.def->physics.KG + v.def->T,
+		t, v.pos.x, v.pos.z, v.pos.y - v.cg.y + v.def->T,
 		v.Heading(), pitch, roll,
 		v.speed / kKnot, v.sog / kKnot, v.cog,
 		rel.x, v.vel.y,
 		-Rad2Deg(v.omega.z), Rad2Deg(v.omega.x), -Rad2Deg(v.omega.y),
 		v.throttleCmd, v.engine, v.steerCmd, Rad2Deg(v.steer),
-		rpm, v.wetFrac, v.slam / 1000, v.deckWater.Tonnes(),
+		rpm, v.wetFrac, v.propWater, v.slam / 1000, v.deckWater.Tonnes(),
 		std::hypot(v.windRel.x, v.windRel.z) / kKnot,
 	};
 	static_assert(sizeof(values) / sizeof(values[0]) == sizeof(kState) / sizeof(kState[0]), "a value for each column");

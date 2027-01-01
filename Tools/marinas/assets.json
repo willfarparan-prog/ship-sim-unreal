@@ -1,0 +1,42 @@
+{
+  "credit": "Marina models from Fab (fab.com), free, Creative Commons Attribution (CC BY 4.0); each model's author below",
+  "folder": "Fab/Marinas",
+  "assets": [
+    {"slug": "DockPier", "title": "Dock Pier", "by": "Pixol3d", "uid": "1c5a08b3-008e-4090-aa89-6902914ba895", "file": "dock_pier.glb", "kind": "dock", "size": ["long", 16]},
+    {"slug": "SeaHouse", "title": "Sea House", "by": "a9908244", "uid": "d7fe57f9-afc6-4736-9129-8e1ed2273fcb", "file": "sea-house.zip", "kind": "dock", "size": ["long", 18]},
+    {"slug": "WoodenDeck", "title": "Wooden deck A", "by": "Quad studio", "uid": "ea995174-ccca-4ffe-9cff-099ac5976e29", "file": "wooden_deck_a.glb", "kind": "deck", "size": ["long", 6]},
+
+    {"slug": "BeachRestaurant", "title": "Beach restaurant", "by": "Andres Mora", "uid": "58929554-f83e-4a03-9a51-fcd1e9a77bb9", "file": "beach_restaurant.glb", "kind": "building", "size": ["long", 20]},
+    {"slug": "WarehouseBuilding", "title": "Warehouse Building", "by": "Hephaestus Studio", "uid": "1876bb93-5a5f-486e-9ba9-82f299b6b05e", "file": "warehouse_building.glb", "kind": "building", "size": ["long", 30]},
+    {"slug": "Hut", "title": "Hut", "by": "Arshadarif", "uid": "c3083593-1763-43a4-a298-083a5aa73d67", "file": "hut.glb", "kind": "building", "size": ["long", 9]},
+    {"slug": "WoodenHouse", "title": "Wooden House", "by": "Helindu.Art", "uid": "2a0dd0d8-933d-4b3b-be36-073149b0b3d6", "file": "wooden_house_house_in_the_woods_project.glb", "kind": "building", "size": ["long", 10]},
+    {"slug": "SmallOldHouse", "title": "Free Small Old House", "by": "Jimbogies", "uid": "e69a3bd0-6ae4-47fb-9a36-cab310b8a3e4", "file": "free_small_old_house.glb", "kind": "building", "size": ["long", 13]},
+    {"slug": "FishermansHouse", "title": "Old Fisherman's House", "by": "Arhidrona", "uid": "2ba32b32-1d8e-4a60-b8ba-bc76defdc141", "file": "old_fishermans_house.glb", "kind": "building", "size": ["h", 9], "sink": 0.3},
+    {"slug": "FogSignalBuilding", "title": "Coastal Fog Signal Building", "by": "Abhijit Dengale", "uid": "c408d241-c5d9-4f25-9bac-9b989a538076", "file": "coastal_fog_signal_building.glb", "kind": "building", "size": ["long", 9], "trim": true},
+    {"slug": "KeepersRow", "title": "Lighthouse Keepers Quarters Row", "by": "Abhijit Dengale", "uid": "24d2dd40-f22d-4d8b-94ef-640e4ed0e7a7", "file": "lighthouse_keepers_quarters_row.glb", "kind": "building", "size": ["long", 24]},
+    {"slug": "ShipBar", "title": "Rusty ship bar", "by": "Arhidrona", "uid": "fbb34bbc-c588-410e-b7cc-1af593e71272", "file": "rusty_ship_bar.glb", "kind": "building", "size": ["long", 8], "sink": 0.3},
+    {"slug": "UtilityShed", "title": "Backyard Utility Shed", "by": "Jimbogies", "uid": "7a40ef73-c76a-48b0-8953-73aaaf098165", "file": "backyard_utility_shed.glb", "kind": "shed", "size": ["long", 4]},
+    {"slug": "OldShed", "title": "Simple Old Shed", "by": "Jimbogies", "uid": "df46b840-269f-4a5c-99b4-cee389e80ebb", "file": "simple_old_shed.glb", "kind": "shed", "size": ["long", 6]},
+    {"slug": "GardenShed", "title": "Wooden Garden Shed", "by": "KenVeel", "uid": "b8424660-c244-43ca-bffe-77a9e4441c94", "file": "wooden-garden-shed.zip", "kind": "shed", "size": ["long", 3.2]},
+    {"slug": "Containers", "title": "Container scan No. 8", "by": "3Dystopia", "uid": "a0da0f9a-5ad8-4349-adf2-ec1915a712b3", "file": "container_scan_no_8.glb", "kind": "yard", "size": ["h", 13]},
+
+    {"slug": "FishingBoat", "title": "Fishing Boat", "by": "Charlie catling", "uid": "ecef8ba7-5115-4b72-a908-2c088caaca9b", "file": "fishing_boat.glb", "kind": "boat", "size": ["long", 11]},
+    {"slug": "SmallBoat", "title": "small boat", "by": "Jean Christophe Perret", "uid": "f5676fb7-6f3b-4dad-8967-b98d163aff88", "file": "small_boat.glb", "kind": "boat", "size": ["long", 4]},
+    {"slug": "Rowboat", "title": "Rowboat Rescue", "by": "nheitzman", "uid": "399d6ed0-81ad-458b-8166-17c2ac4c5630", "file": "rowboat_new.fbx", "kind": "boat", "size": ["long", 4], "skip": "a whole scene (sea, ship and gull shadows, light beams, foam) round the boat, in one mesh"},
+    {"slug": "WoodenBoat", "title": "Wooden Boat 1 JFG [Free Download]", "by": "JamyzGenius", "uid": "2716fe7a-ce60-4007-b4d2-4d599f3131b8", "file": "wooden_boat_1_free_download.glb", "kind": "boat", "size": ["long", 5]},
+
+    {"slug": "BeachProps", "title": "Old Beach props", "by": "ThunderPWN", "uid": "6c84f0c1-3612-4581-94cf-55e76fe1c434", "file": "old_beach_props.glb", "kind": "prop", "size": ["long", 9]},
+    {"slug": "CargoScan", "title": "Pallet+Boxes+Forklift  .::RAWscan::.", "by": "Spogna", "uid": "68c9148c-67b5-44a4-8e26-94db61ed94b3", "file": "palletboxesforklift_rawscan.glb", "kind": "prop", "size": ["h", 1.7], "skip": "a raw scan lying on its side, on a patch of its scanned ground"},
+    {"slug": "BigCrate", "title": "Big Crate", "by": "Polytricity", "uid": "6403b02c-8a96-44c9-bf9b-f80cd0cf958c", "file": "big_crate.glb", "kind": "prop", "size": ["h", 1.3]},
+    {"slug": "CratePile", "title": "Pile Of Crates Basic", "by": "Rosbergen Designs", "uid": "13a076f8-dbba-410c-94a7-484917663c57", "file": "pile_of_crates_basic.glb", "kind": "prop", "size": ["h", 1.6]},
+    {"slug": "WoodenBarrel", "title": "Wooden Barrel", "by": "From The Void", "uid": "d4c96427-64a4-444f-bcc1-c66c6ec92a8b", "file": "final.fbx", "kind": "prop", "size": ["h", 0.9]},
+    {"slug": "OilBarrel", "title": "Rusty and Oil Stained Oil Barrel", "by": "Sunbox Games", "uid": "fe9d49ab-2e76-416d-87ee-6f506a63d1de", "file": "rusty_and_oil_stained_oil_barrel.glb", "kind": "prop", "size": ["h", 0.88]},
+    {"slug": "Pallet", "title": "Pallet wooden 02v1", "by": "Simple Assets Store", "uid": "ef5b7d13-bec4-4400-9990-06b72782c495", "file": "wooden_pallet2v1_fbx.glb", "kind": "prop", "size": ["long", 1.2]},
+    {"slug": "PicnicTable", "title": "Rustic Wooden Picnic Table High-Quality 3D Model", "by": "TDR Store", "uid": "d1b42faa-08ef-4eb6-8c67-d8a80b6a9667", "file": "rustic-wooden-picnic-table-high-quality-3d-model.zip", "kind": "prop", "size": ["long", 1.9]},
+    {"slug": "Bench", "title": "Bench Baltimore US", "by": "Kirler3", "uid": "852b8119-3d77-43d7-a556-2bce1662268e", "file": "bench_baltimore_us.glb", "kind": "prop", "size": ["long", 1.8]},
+    {"slug": "DeckChair", "title": "Deck Chair", "by": "Malovsky Store", "uid": "74c7574d-3ca4-427c-ace2-f6bf597891fb", "file": "deck_chair.glb", "kind": "prop", "size": ["long", 1.7]},
+    {"slug": "Umbrella", "title": "Umbrella Open", "by": "Muhammad Furqan Tahir", "uid": "dba4d9a1-2ce5-4012-b842-89a754fb440b", "file": "umbreella_open_new.glb", "kind": "prop", "size": ["h", 2.4]},
+    {"slug": "RopeFence", "title": "Rope & Chain Fence", "by": "Rosbergen Designs", "uid": "2c1da48c-7a1e-4032-a57f-da991ac8e6c8", "file": "rope_chain_fence.glb", "kind": "prop", "size": ["h", 1.1]},
+    {"slug": "MarineLamp", "title": "Marine Lamp - Tappi", "by": "Francesco Coldesina", "uid": "d5ac09fe-9ab5-4940-aa37-b38fef11988d", "file": "marine_lamp_tappi.glb", "kind": "prop", "size": ["h", 0.5]}
+  ]
+}

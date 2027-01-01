@@ -53,6 +53,7 @@ private:
 	AHUD* Hud = nullptr;
 	UCanvas* Canvas = nullptr;
 	float S = 1;
+	float RowTrim = 0;  // taken off each Row, for a page with many of them
 
 	void DrawMissions(AShipGameMode& Game, float X, float Y, float W);
 	void DrawCareer(AShipGameMode& Game, float X, float Y, float W);

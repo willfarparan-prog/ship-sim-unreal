@@ -13,7 +13,7 @@ static double Clamp01(double x) { return std::min(std::max(x, 0.0), 1.0); }
 void Shallow::Init(const Vessel& v)
 {
 	const BoatDef& d = *v.def;
-	cb = Clamp(v.mass / (kRho * d.L * d.B * d.T), 0.3, 0.9);
+	cb = Clamp(v.mass / (kRho * d.L * d.B * v.draft), 0.3, 0.9);
 	planing = d.physics.planing != 0;
 	// Contact points: the keel and bilge pillars at each station.
 	struct Station { double key; int keel, port, stbd; };
@@ -71,7 +71,7 @@ void Shallow::Reset()
 void Shallow::Update(Vessel& v, double dt)
 {
 	Sea& sea = *v.sea;
-	const double L = v.def->L, B = v.def->B, T = v.def->T;
+	const double L = v.def->L, B = v.def->B, T = v.draft;
 	const double px = v.pos.x, pz = v.pos.z;
 	const Vec3 ahead3 = Vec3(0, 0, -1).Rotated(v.q);
 	double fx = ahead3.x, fz = ahead3.z;
@@ -171,6 +171,7 @@ void Shallow::Update(Vessel& v, double dt)
 		ground.contactSpeed = std::hypot(v.vel.x, v.vel.z);
 		ground.worst = std::max(ground.worst, ground.contactSpeed);
 		if (ground.contactSpeed > 2.5) ground.holed = true;
+		v.flooding.Hit(v, hardest, ground.contactSpeed, true);
 	}
 	ground.time = ground.aground ? ground.time + dt : 0;
 }
@@ -190,6 +191,7 @@ void Shallow::Apply(const Vessel& v, Vec3& F, Vec3& Tq, Vec3& FB, Vec3& TB)
 	}
 	groundN = 0;
 	if (!nearGround) return;
+	double most = 0;
 	const Vec3 w = v.omega.Rotated(v.q);
 	for (const Point& p : points)
 	{
@@ -202,6 +204,11 @@ void Shallow::Apply(const Vessel& v, Vec3& F, Vec3& Tq, Vec3& FB, Vec3& TB)
 		const double n = kGround * pen - cGround * vy;
 		if (n <= 0) continue;
 		groundN += n;
+		if (n > most)
+		{
+			most = n;
+			hardest = r;
+		}
 		const double f = (kBottomFriction * n) / std::sqrt(vx * vx + vz * vz + 0.0004);
 		const double Fx = -f * vx;
 		const double Fz = -f * vz;

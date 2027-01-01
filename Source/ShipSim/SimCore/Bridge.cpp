@@ -410,7 +410,7 @@ std::vector<Row> EngineRows(const Vessel& v)
 	const SystemsDef& cfg = *s.cfg;
 	std::vector<Row> rows;
 	if (cfg.telegraph) rows.push_back({{"Order", Ink::Key}, {std::string(" ") + kTelegraph[s.order].name}});
-	else rows.push_back({{"Throttle", Ink::Key}, {Fmt(" %s %.0f%%%s", v.throttleCmd >= 0 ? "Ahead" : "Astern", std::fabs(v.throttleCmd * 100), s.engines.size() > 1 ? " (both)" : "")}});
+	else rows.push_back({{"Throttle", Ink::Key}, {Fmt(" %s %.0f%%%s", v.throttleCmd >= 0 ? "Ahead" : "Astern", std::fabs(v.throttleCmd * 100), s.engines.size() > 2 ? " (all)" : s.engines.size() > 1 ? " (both)" : "")}});
 	const bool big = cfg.fuelLitres > 1e6;
 	const double percent = s.fuel / cfg.fuelLitres * 100;
 	rows.push_back({{"Fuel", Ink::Key}, {Fmt(" %.0f%% · ", percent) + (big ? Fmt("%.0f t", s.fuel * 0.86 / 1000) : Grouped(JsRound(s.fuel)) + " L")}});
