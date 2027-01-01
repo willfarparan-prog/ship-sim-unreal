@@ -2161,6 +2161,13 @@ texture.
   Night on the terrace follows photographs in the Miami Herald and on Tripadvisor. Guesses: the north side, the
   rooms, the roof's plant, the upper floors and 8th Street by night. The café's front and its big window on 8th
   Street have no glass.
+- **National Hotel**, 1677 Collins Avenue, next to the Delano, `national.py` (Roy France, 1940): eleven storeys in
+  two pale blocks with a grey middle set back between them, its maroon stripes, the domed cupola, two NATIONAL
+  signs, the porch with its fretted columns, the drive with royal and pygmy date palms and the bronze figure;
+  behind, the long pool with its cabanas and the pool wing, whose roof is painted with water lilies. Two panoramas
+  of August 2026 (0.7 px) and a visitor's of 2017 (2.3 px); front 27.50 m, the pole's tip at 58.2 m. Night follows
+  the hotel's own two pictures. Guesses: the sides, the back, the roofs, the wing and the pool court (from pictures
+  taken from the air), and the rooms.
 
 Their leaves are the `Sprig` material (`M_LandmarkSprig`): cut-out cards of small twigs, drawn by
 `Tools/textures/deco_sprigs.py` and tinted by vertex colour. The Tides, the Leslie, the
@@ -2168,7 +2175,7 @@ Cavalier and Hotel Victor stood as plain boxes in the `collins_12th` block; it l
 after them, in a command of its own.
 
     Tools/landmarks/bl.sh tides --render day night street match
-    Tools/roads/.venv/bin/python Tools/landmarks/build.py tides waldorf_towers leslie avalon cavalier starlite boulevard victor congress edison news_cafe
+    Tools/roads/.venv/bin/python Tools/landmarks/build.py tides waldorf_towers leslie avalon cavalier starlite boulevard victor congress edison news_cafe national
     Tools/roads/.venv/bin/python Tools/landmarks/build.py collins_12th
     Tools/landmarks/shots.sh tides-night -1297.9,-2249.4 0.989,0.148 2.6 21.3 -ShipLookUp=18
 

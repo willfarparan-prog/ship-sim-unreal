@@ -54,7 +54,7 @@ def win(f, u0, u1, zh, d0=0.0, units=2, depth=0.11, colour=WALL, gh=None, lit=No
     """The hotel's window: white sashes side by side, two lights over two, in a hole of the wall at d0."""
     z0 = zh - (gh or M.GH)
     rev(f, u0, u1, z0, zh, d0, d0 - depth, colour)
-    hung(f, u0, u1, z0, zh, units=units, grid=(1, 2), d=d0 - depth, alpha=room(lit, RNG.choices(("dark", "curtain", "blind"), (72, 17, 11))[0]))
+    hung(f, u0, u1, z0, zh, units=units, grid=(1, 2), d=d0 - depth, alpha=room(lit, RNG.choices(("dark", "curtain", "blind"), (89, 7, 4))[0]))
     f.box("Stucco", u0 - 0.03, u1 + 0.03, z0 - 0.045, z0, d0 - 0.02, d0 + 0.035, dirty(colour, 0.12), 0.14, "olrTB")
     if lip:
         f.box("Stucco", u0 - 0.03, u1 + 0.03, zh, zh + 0.04, d0, d0 + 0.03, dirty(colour, 0.35), 0.14, "olrTB")
@@ -180,7 +180,7 @@ def middle():
         m = (c[0] + c[1]) / 2
         FR.box("Stucco", m - 0.075, m + 0.075, M.HEAD0 + 0.04, M.ZBAND, d, d + 0.03, MAROON, 0.12, "olr")
         a, b = c[0] - 0.42, c[1] + 0.40                                          # the box under the window: rounded foot
-        prof = [(0.0, 36.42), (0.34, 36.42), (0.44, 36.46), (0.50, 36.56), (0.50, 37.20), (0.47, 37.24), (0.0, 37.26)]
+        prof = [(0.0, 36.52), (0.30, 36.52), (0.39, 36.55), (0.43, 36.63), (0.43, 37.20), (0.40, 37.24), (0.0, 37.26)]
         band(FR.path, a, b, [(q + d, z) for q, z in prof], CREAM)
     for h in rows[1:]:                                                           # the small vents by the left return
         z = h - M.GH - 0.42
@@ -294,7 +294,7 @@ def crown():
     N = Facet((u0, y), (u1, y))
     thin = deco_kit.neon
     deco_kit.neon = lambda points, colour, r=0.011, closed=False, sides=4, alpha=1.0: thin(points, colour, r, closed, 4, alpha)
-    sign("NATIONAL", N.place(0.0, z, 0.0), s["h"], u1 - u0, face=(96, 128, 206), side=(96, 112, 160), depth=0.09, tube_colour=M.NEON_BLUE, neon_style="outline", tube_r=0.014, sw=0.21, gap=0.30, kind="Neon", alpha=0.42)
+    sign("NATIONAL", N.place(0.0, z, 0.0), s["h"], u1 - u0, face=(46, 88, 178), side=(64, 88, 140), depth=0.09, tube_colour=(84, 128, 250), neon_style="outline", tube_r=0.014, sw=0.21, gap=0.30, kind="Neon", alpha=0.42)
     deco_kit.neon = thin
     N.box("Enamel", -0.05, u1 - u0 + 0.05, z - 0.11, z - 0.03, -0.10, 0.06, (112, 118, 128), 0.5)
     N.box("Enamel", -0.05, u1 - u0 + 0.05, z + s["h"] * 0.62, z + s["h"] * 0.62 + 0.05, -0.09, -0.03, (120, 124, 128), 0.5)
@@ -550,21 +550,21 @@ def frond(base, az, el, ln, droop, n, leaf, wide, colour, rib=0.014, seg=6, plum
             G.poly("Leaf", [t - nn * 0.0012 for t in q], [c * 0.66, c * 0.8, c * 0.95, c * 0.8] if full else [c * 0.72, c * 0.72, c * 0.95], 0.1, want=-nn)
 
 
-def pygmy(x, y, z, stems, fr=1.35, n=25, leaf=17):
+def pygmy(x, y, z, stems, fr=1.62, n=34, leaf=34):
     """A pygmy date palm: thin leaning knobbly stems [(dx, dy, height)], a round crown of fine arching feathers."""
     for dx, dy, h in stems:
         foot, top = V3(x + dx * 0.25, y + dy * 0.25, z - 0.05), V3(x + dx, y + dy, z + h)
         mid = (foot + top) / 2 + V3(dx, dy) * 0.16
         path = [foot, foot + (mid - foot) * 0.5 + V3(dx, dy) * 0.04, mid, mid + (top - mid) * 0.5 + V3(dx, dy) * 0.03, top]
-        tube("Enamel", path, [0.085, 0.068, 0.062, 0.066, 0.085], (112, 94, 74), 0.9, 7, caps=False)
+        tube("Enamel", path, [0.115, 0.092, 0.084, 0.090, 0.120], (86, 78, 70), 0.9, 8, caps=False)
         clump(tuple(top), 0.13, 0.13, 0.16, 26, 0.12, greens=[(132, 106, 70), (112, 90, 60)])
         for k in range(n):
             old = k / (n - 1)
-            frond(top + Z * 0.06, 2.39996 * k + RNG.uniform(-0.2, 0.2), math.radians(82 - 88 * old ** 0.85 + RNG.uniform(-5, 5)), fr * RNG.uniform(0.85, 1.08) * (0.75 if k < 3 else 1), 0.27, leaf, fr * 0.27, 0.034,
-                  [(92, 116, 72), (106, 130, 82), (80, 102, 64), (120, 140, 92)][k % 4], 0.009, 4, 0.45, 0.32)
+            frond(top + Z * 0.06, 2.39996 * k + RNG.uniform(-0.2, 0.2), math.radians(84 - 104 * old ** 0.85 + RNG.uniform(-6, 6)), fr * RNG.uniform(0.85, 1.08) * (0.75 if k < 3 else 1), 0.31, leaf, fr * 0.235, 0.023,
+                  [(100, 124, 82), (114, 138, 92), (88, 110, 72), (128, 150, 104)][k % 4], 0.009, 4, 0.45, 0.32)
 
 
-def royal(x, y, h, lean, fr, z=0.9, n=19):
+def royal(x, y, h, lean, fr, z=0.9, n=22):
     """A royal palm: a smooth grey column, the green shaft, a crown of plumes."""
     top = V3(x + lean[0], y + lean[1], h - 1.25)
     foot = V3(x, y, z - 0.3)
@@ -585,12 +585,12 @@ def royal(x, y, h, lean, fr, z=0.9, n=19):
     c = V3(x + lean[0], y + lean[1], h - 0.10)
     for k in range(n):
         old = k / (n - 1)
-        frond(c, 2.39996 * k + RNG.uniform(-0.25, 0.25), math.radians(82 - 70 * old ** 0.8 + RNG.uniform(-6, 6)), fr * RNG.uniform(0.92, 1.08) * (0.8 if k < 2 else 1), 0.125 + 0.070 * old, 34, 1.02, 0.075,
-              [(74, 98, 60), (86, 112, 68), (66, 88, 56)][k % 3], 0.024, 8, 0.85, 0.42, 0.08, (104, 122, 76), 0.0, (0.28, 0.30), True)
+        frond(c, 2.39996 * k + RNG.uniform(-0.25, 0.25), math.radians(82 - 98 * old ** 0.85 + RNG.uniform(-6, 6)), fr * RNG.uniform(1.02, 1.18) * (0.8 if k < 2 else 1), 0.160 + 0.075 * old, 66, 0.92, 0.058,
+              [(96, 118, 82), (110, 132, 92), (86, 106, 74)][k % 3], 0.024, 8, 0.85, 0.42, 0.08, (104, 122, 76), 0.0, (0.28, 0.30), True)
     frond(c, 1.1, math.radians(88), fr * 0.6, 0.02, 10, 0.2, 0.02, (116, 142, 78), 0.03, 4)                # the spear
 
 
-def bismarck(x, y, z, h, r, n=17):
+def bismarck(x, y, z, h, r, n=25):
     """A Bismarck palm: stiff silver-blue fans on pale stalks."""
     tube("Enamel", [(x, y, z - 0.2), (x, y, z + h * 0.5), (x + 0.03, y, z + h)], [0.27, 0.20, 0.17], (128, 116, 100), 0.9, 11, caps=False)
     for k in range(20):                                                          # old leaf bases
@@ -601,27 +601,27 @@ def bismarck(x, y, z, h, r, n=17):
     top = V3(x + 0.03, y, z + h)
     for k in range(n):
         old = k / (n - 1)
-        a, el = 2.39996 * k, math.radians(80 - 86 * old + RNG.uniform(-5, 5))
+        a, el = 2.39996 * k, math.radians(84 - 80 * old ** 1.15 + RNG.uniform(-5, 5))
         o = V3(math.cos(a), math.sin(a))
         d = o * math.cos(el) + Z * math.sin(el)
-        stalk = r * RNG.uniform(0.44, 0.54)
+        stalk = r * RNG.uniform(0.46, 0.60)
         e = top + d * stalk - Z * 0.05
         tube("Enamel", [top, top + d * stalk * 0.5 + Z * 0.03, e], [0.032, 0.024, 0.018], (176, 184, 168), 0.6, 5, caps=False)
         s = V3(-math.sin(a), math.cos(a))
-        t = 0.15 + 0.55 * old                                                   # each fan nods at the end of its stalk and turns a little
+        t = 0.06 + 0.26 * old                                                   # each fan nods at the end of its stalk and turns a little
         d = o * math.cos(el - t) + Z * math.sin(el - t)
         up = np.cross(s, d)
         up = up if up[2] > 0 or el > 1.3 else -up
         t = RNG.uniform(-0.55, 0.55)
         s, up = s * math.cos(t) + up * math.sin(t), up * math.cos(t) - s * math.sin(t)
-        rr = r * RNG.uniform(0.50, 0.60)
-        m = 26
-        col = [(166, 176, 168), (150, 162, 156), (178, 188, 178)][k % 3]
+        rr = r * RNG.uniform(0.46, 0.55)
+        m = 24
+        col = [(158, 172, 162), (142, 156, 148), (172, 184, 172)][k % 3]
         for i in range(m):                                                       # folded rays, their tips free
             t0, t1 = -2.35 + 4.7 * i / m, -2.35 + 4.7 * (i + 1) / m
             tm = (t0 + t1) / 2
             ray = lambda t, q: e + (d * math.cos(t) + s * math.sin(t)) * rr * q - up * rr * 0.18 * q * q  # noqa: E731, B023
-            mid0, tip = ray(tm, 0.62) + up * rr * 0.035, ray(tm, 1.0 - 0.10 * abs(tm) / 2.35) - Z * rr * 0.06
+            mid0, tip = ray(tm, 0.62) + up * rr * 0.060, ray(tm, 1.0 - 0.10 * abs(tm) / 2.35) - Z * rr * 0.06
             c = tone(col, 0.06, 0.02)
             for q in ([e, ray(t0, 0.62), mid0], [e, mid0, ray(t1, 0.62)], [ray(t0, 0.62), tip, mid0], [mid0, tip, ray(t1, 0.62)]):
                 nn = np.cross(q[1] - q[0], q[2] - q[0])
@@ -736,11 +736,11 @@ def liriope(P, top, n, clear, h=0.70):
         z, k = top(x, y) - 0.08, RNG.uniform(0.8, 1.25)
         for i in range(11):
             a = 2.4 * i + RNG.uniform(-0.4, 0.4)
-            o, s = V3(math.cos(a), math.sin(a)), V3(-math.sin(a), math.cos(a)) * 0.021
+            o, s = V3(math.cos(a), math.sin(a)), V3(-math.sin(a), math.cos(a)) * 0.014
             r, u = h * k * RNG.uniform(0.35, 1.0), h * k * RNG.uniform(0.75, 1.1)
             b = V3(x, y, z) + o * 0.05
             m, e = b + o * r * 0.42 + Z * u, b + o * r * 1.05 + Z * u * 0.62
-            c = tone(RNG.choice([(80, 100, 66), (94, 116, 74), (68, 88, 60), (110, 132, 86)]), 0.12, 0.03)
+            c = tone(RNG.choice([(76, 94, 64), (88, 108, 72), (66, 84, 58), (102, 122, 82)]), 0.12, 0.03)
             for q, cs in (([b - s, b + s, m + s * 0.9, m - s * 0.9], [c * 0.45, c * 0.45, c, c]), ([m - s * 0.9, m + s * 0.9, e], [c, c, c * 1.15])):
                 nn = np.cross(q[1] - q[0], q[2] - q[0])
                 nn /= max(np.linalg.norm(nn), 1e-9)
@@ -779,7 +779,7 @@ def street():
         if P is ISLAND:
             clear = lambda x, y: not (12.5 < x < 15.1 and -20.1 < y < -18.4) and not (12.4 < x < 15.1 and -16.5 < y < -15.7)  # noqa: E731
             plant_bed(q, top, 800, 0.40, (("lance", 1.0),), lambda x, y: 0.45, clear, [(60, 80, 54), (72, 94, 60), (52, 70, 50)])
-            liriope(q, top, 250, clear)
+            liriope(q, top, 430, clear)
             plant_bed([(12.9, -20.45), (15.6, -20.85), (15.6, -19.95), (12.9, -19.95)], top, 330, 0.17, (("small", 1.0),), 0.50, clear, [(150, 152, 84), (126, 138, 74), (168, 158, 92), (104, 124, 66)])
         else:
             m = shrink(q, 0.55)
@@ -819,10 +819,10 @@ def street():
         tube("Enamel", [(x, y, 0.0), (x + 0.1, y - 0.1, z)], [0.11, 0.07], (104, 92, 80), 0.9, 7, caps=False)
     hedge(28.9, -17.0, 30.4, 0.0, 0.1, 1.7, 26, 0.22, deep)
     # the pygmy date palms of the island
-    st = lambda k: [[(0.45, -0.45, 1.85), (-0.75, 0.15, 2.45), (0.45, 0.65, 3.1)], [(-0.65, -0.3, 2.2), (0.65, 0.3, 3.0)], [(0.85, 0.0, 2.3), (-0.45, 0.45, 3.1), (0.0, -0.7, 1.7)]][k % 3]  # noqa: E731
+    st = lambda k: [[(0.60, -0.45, 2.0), (-0.85, 0.25, 2.8)], [(0.85, 0.30, 2.8), (-0.60, -0.35, 2.0)], [(0.95, 0.0, 2.4), (-0.55, 0.45, 3.1)]][k % 3]  # noqa: E731
     for k, (x, y, s) in enumerate(M_PYGMY):
         z = top(x, y) - 0.05
-        pygmy(x, y, z, [(a, b, c * s) for a, b, c in st(k)], 1.72)
+        pygmy(x, y, z, [(a, b, c * s) for a, b, c in st(k)], 1.90)
 
 
 M_PYGMY = [(9.3, -16.4, 1.12), (10.9, -18.6, 0.92), (11.2, -15.2, 1.22), (15.9, -15.0, 1.25), (16.6, -18.3, 1.05), (18.4, -16.2, 1.18), (19.6, -19.4, 1.0)]
@@ -870,15 +870,19 @@ def limb(pts, rs, colour, sides=10):
 
 def figure(x, y, z):
     """The bronze: a heavy body bent back like a bow, the arms run together over the head; the gold ball by its knee."""
-    c = (74, 66, 66)
+    c = (74, 68, 66)
     p = lambda a, b, h: (x + a, y + b, z + h)  # noqa: E731
-    for a, k, s in ((-0.47, -0.06, -1), (-0.17, 0.14, 1)):
-        limb([p(a, k, 0.04), p(a - 0.02, k + 0.02, 0.42), p(a - 0.03 * s, k, 0.80), p(-0.36 + 0.07 * s, k * 0.7, 1.15)], [0.075, 0.115, 0.105, 0.17], c, 12)
-        limb([p(a, k + 0.03, 0.06), p(a + 0.04, k - 0.16, 0.05), p(a + 0.06, k - 0.27, 0.03)], [0.075, 0.06, 0.035], c, 8)
-    limb([p(-0.35, 0.02, 1.02), p(-0.50, 0.02, 1.40), p(-0.61, 0.0, 1.88), p(-0.55, 0.0, 2.38), p(-0.38, 0.0, 2.82), p(-0.26, 0.0, 3.02)], [0.225, 0.265, 0.265, 0.275, 0.20, 0.10], c, 14)
-    lathe("Bronze", (x - 0.20, y), [(0.0, z + 2.84), (0.09, z + 2.88), (0.125, z + 2.98), (0.11, z + 3.09), (0.05, z + 3.16), (0.0, z + 3.175)], c, 0.34, 12)
-    for s in (-0.19, 0.19):
-        limb([p(-0.50, s, 2.52), p(-0.38, s * 1.1, 2.88), p(-0.17, s * 0.85, 3.22), p(0.05, s * 0.5, 3.52), p(0.21, s * 0.3, 3.70)], [0.13, 0.115, 0.095, 0.07, 0.035], c, 10)
+    for a, k, s in ((-0.50, -0.08, -1), (-0.13, 0.14, 1)):                       # feet, calves, knees, thighs
+        limb([p(a, k, 0.04), p(a - 0.02, k + 0.03, 0.34), p(a + 0.03, k - 0.02, 0.62), p(a - 0.05 * s, k, 0.92), p(-0.33 + 0.10 * s, k * 0.8, 1.24)], [0.058, 0.098, 0.074, 0.122, 0.150], c, 14)
+        limb([p(a, k + 0.04, 0.06), p(a + 0.03, k - 0.15, 0.06), p(a + 0.05, k - 0.27, 0.03)], [0.066, 0.055, 0.030], c, 8)
+    limb([p(-0.32, 0.02, 1.08), p(-0.40, 0.02, 1.30), p(-0.53, 0.01, 1.62), p(-0.61, 0.0, 2.02), p(-0.55, 0.0, 2.38), p(-0.42, 0.0, 2.62)], [0.165, 0.210, 0.158, 0.222, 0.215, 0.115], c, 18)
+    for s in (-1, 1):                                                            # buttocks, chest, shoulders
+        limb([p(-0.31, 0.10 * s, 1.16), p(-0.30, 0.10 * s, 1.30), p(-0.36, 0.09 * s, 1.44)], [0.070, 0.118, 0.060], c, 12)
+        limb([p(-0.68, 0.05 * s, 2.00), p(-0.70, 0.11 * s, 2.13), p(-0.62, 0.16 * s, 2.28)], [0.060, 0.110, 0.070], c, 12)
+        limb([p(-0.56, 0.17 * s, 2.32), p(-0.45, 0.23 * s, 2.52), p(-0.31, 0.21 * s, 2.80), p(-0.16, 0.17 * s, 3.04), p(0.03, 0.10 * s, 3.36), p(0.13, 0.06 * s, 3.52), p(0.23, 0.04 * s, 3.72)],
+             [0.105, 0.108, 0.082, 0.062, 0.056, 0.042, 0.018], c, 12)
+    limb([p(-0.42, 0.0, 2.56), p(-0.36, 0.0, 2.68)], [0.080, 0.070], c, 10)
+    limb([p(-0.36, 0.0, 2.66), p(-0.31, 0.0, 2.78), p(-0.24, 0.0, 2.90), p(-0.21, 0.0, 2.97)], [0.060, 0.112, 0.105, 0.040], c, 14)
     b, r = V3(*p(0.05, -0.12, 0.89)), 0.155
     lathe("Bronze", (b[0], b[1]), [(max(r * math.cos(t), 0.0), b[2] + r * math.sin(t)) for t in np.linspace(-PI / 2, PI / 2, 13)], (214, 180, 116), 0.12, 20)
     tube("Bronze", [p(0.05, -0.10, 0.0), p(0.05, -0.12, 0.78)], 0.018, c, 0.34, 6)
@@ -984,7 +988,7 @@ def sides():
     # the back: five windows across, a pair at each corner
     cols = [(1.05, 1.62), (6.2, 1.62), (10.1, 1.62), (WB / 2, 1.62), (WB - 10.1, 1.62), (WB - 6.2, 1.62), (WB - 1.05, 1.62)]
     hs = [(u - w / 2, u + w / 2) for u, w in cols]
-    fw(BK, 0, WB, 5.2, ZT, [hole(a, b, h) for a, b in hs for h in heads[:9]], WALL, step=(1.4, 1.4))
+    fw(BK, 0, WB, 4.70, ZT, [hole(a, b, h) for a, b in hs for h in heads[:9]], WALL, step=(1.4, 1.4))
     for i, (a, b) in enumerate(hs):
         for h in heads[:9]:
             win(BK, a, b, h)
@@ -1098,8 +1102,9 @@ def wing():
             box("Stucco", (xw, y0, z - 0.26), (x1, y1, z - 0.02), PANELS, 0.14, "XYyzZ")
             for k in range(n):
                 railing([(x1 - 0.06, y0 + b * k + 0.12), (x1 - 0.06, y0 + b * (k + 1) - 0.12)], z - 0.02, 1.0, (128, 132, 134), "pipes", 1.6, 0.018)
-                box("Stucco", (xw, y0 + b * k - 0.06, z), (x1 - 0.02, y0 + b * k + 0.06, top + 0.05), WALL, 0.14, "XyY")
+                box("Stucco", (xw, y0 + max(b * k - 0.06, 0.0), z - 0.04), (x1 - 0.02, y0 + b * k + 0.06, top + 0.05), WALL, 0.14, "XyY")
     box("Stucco", (xw, y0, zr - 0.34), (x1 + 0.12, y1, zr), PANELS, 0.14, "XYyz")
+    box("Stucco", (xw - 0.02, y1 - 0.14, G0 - 0.3), (x1 - 0.004, y1 - 0.004, zr - 0.30), WALL, 0.14, "yX")   # the end wall seen from the last balconies
     # the ground floor's garden walls, with painted panels
     paints = [(196, 92, 84), (92, 140, 150), (214, 170, 92), (120, 150, 104)]
     for k in range(1, n):
@@ -1111,7 +1116,7 @@ def wing():
     # the roof
     base = (92, 172, 186)
     P = Path.plan([(0, y0), (x1 + 0.12, y0), (x1 + 0.12, y1), (0, y1)])
-    for g in (N, E, Facet((x1 + 0.12, y0), (x1 + 0.12, y1)), Facet((0, y0), (x1 + 0.12, y0))):
+    for g in (N, Facet((x1 + 0.12, y1), (0, y1)), Facet((x1 + 0.12, y0), (x1 + 0.12, y1)), Facet((0, y0), (x1 + 0.12, y0))):
         rim(g, 0, g.L, zr - 0.12, zr + 0.14, 0, 0.2, PANELS)
         fw(g, 0, g.L, zr - 0.02, zr + 0.14, colour=PANELS, step=(3, 1))
     ys = np.linspace(y0 + 0.15, y1 - 0.15, 26)
@@ -1145,8 +1150,13 @@ def pool(x0, y0, x1, y1, edge=((40, 44, 52), (222, 224, 220))):
     for k in range(n):
         a, b = y0 + (y1 - y0) * k / n, y0 + (y1 - y0) * (k + 1) / n
         G.poly("Enamel", [(x0, a, zw), (x1, a, zw), (x1, b, zw), (x0, b, zw)], tone((66, 172, 186), 0.05, 0.015), 0.04, want=Z)
+    for cx, cy in ((x0 - 0.45, y0 - 0.45), (x1, y0 - 0.45), (x1, y1), (x0 - 0.45, y1)):          # the tiled edge's corners
+        for i in range(4):
+            u, v = cx + 0.225 * (i % 2), cy + 0.225 * (i // 2)
+            G.poly("Tile", [(u, v, G0 + 0.012), (u + 0.225, v, G0 + 0.012), (u + 0.225, v + 0.225, G0 + 0.012), (u, v + 0.225, G0 + 0.012)], edge[(i % 2 + i // 2) % 2], 0.2, want=Z)
     for f in (Facet((x0, y1), (x1, y1)), Facet((x1, y0), (x0, y0)), Facet((x0, y0), (x0, y1)), Facet((x1, y1), (x1, y0))):
         f.quad("Tile", 0, f.L, zw - 0.02, G0 + 0.012, 0, (120, 176, 186), 0.2)
+        f.poly("Tile", [(-0.45, G0 - 0.05, -0.45), (f.L + 0.45, G0 - 0.05, -0.45), (f.L + 0.45, G0 + 0.012, -0.45), (-0.45, G0 + 0.012, -0.45)], edge[0], 0.2, want=(0, 0, -1))   # its outer lip, down into the paving joints
         m = max(1, round(f.L / 0.45))
         for i in range(m):
             a, b = f.L * i / m, f.L * (i + 1) / m
@@ -1293,7 +1303,7 @@ m_ = M.CAMERAS
 VIEWS = standard_views(W, 50.0, 40.0)
 VIEWS.update(
     dbg=dict(eye=(14.5, -24.5, 2.6), at=(19.0, -15.0, 0.6), fov=30), dbg2=dict(eye=(30.0, -30.0, 5.0), at=(6.0, -8.0, 2.0), fov=50),
-    day=dict(eye=(36.0, -43.0, 3.0), at=(14.2, 0.0, 25.0), fov=68),
+    day=dict(eye=(35.0, -38.6, 2.0), at=(13.2, 0.0, 26.5), fov=64),
     front=dict(eye=(C, -112.0, 22.0), at=(C, 0, 27.5), fov=33),
     street=dict(eye=(2.0, -30.0, 1.75), at=(15.0, -6.0, 7.2), fov=68),
     close=dict(eye=(10.6, -12.6, 2.95), at=(15.6, -4.0, 4.3), fov=66),
@@ -1302,8 +1312,9 @@ VIEWS.update(
     back=dict(eye=(36.0, 152.0, 30.0), at=(12.5, 62.0, 13.0), fov=48),
     above=dict(eye=(56.0, -48.0, 78.0), at=(13.0, 30.0, 14.0), fov=52),
     court=dict(eye=(15.7, 131.5, 6.5), at=(15.0, 60.0, 9.0), fov=58),
+    pool=dict(eye=(17.6, 46.0, 2.6), at=(12.2, 92.0, 3.6), fov=58),
     crown=dict(eye=(26.0, -22.0, 44.0), at=(C, 3.0, 46.0), fov=42),
-    match=m_["B3"], mB0=m_["B0"], mA2=m_["A2"], mA1=m_["A1"], mB1=m_["B1"], mB7=m_["B7"], mA3=m_["A3"], mA4=m_["A4"], mA5=m_["A5"], mA6=m_["A6"], mBa=m_["Ba"], mBc=m_["Bc"], mV0=m_["V0"], mV1=m_["V1"], mV2=m_["V2"])
+    match=m_["B3"], mB0=m_["B0"], mA2=m_["A2"], mA1=m_["A1"], mB1=m_["B1"], mB7=m_["B7"], mB8=m_["B8"], mA3=m_["A3"], mA4=m_["A4"], mA5=m_["A5"], mA6=m_["A6"], mBa=m_["Ba"], mBc=m_["Bc"], mV0=m_["V0"], mV1=m_["V1"], mV2=m_["V2"])
 
 if __name__ == "__main__" and not os.environ.get("NATPROF"):
     run(model, VIEWS, clear=(435538900,))

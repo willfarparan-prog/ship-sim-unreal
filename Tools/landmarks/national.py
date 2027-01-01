@@ -66,6 +66,7 @@ CAMERAS = dict(
     B1=dict(eye=_b, yaw=-0.32466, pitch=0.61276, roll=0.00212, fov=45, **_v),
     B3=dict(eye=_b, yaw=-0.32563, pitch=0.14152, roll=0.00175, fov=45, **_v),
     B6=dict(eye=_b, yaw=-0.46530, pitch=0.14174, roll=0.00147, fov=20, **_v),
+    B8=dict(eye=_b, yaw=-0.32563, pitch=0.66323, roll=0.00220, fov=20, **_v),
     B7=dict(eye=_b, yaw=-0.30671, pitch=0.76981, roll=0.00246, fov=15, **_v),
     Ba=dict(eye=_b, yaw=-0.15098, pitch=0.17610, roll=0.00207, fov=20, **_v),
     Bc=dict(eye=_b, yaw=-0.11643, pitch=0.00149, roll=0.00209, fov=30, **_v),
@@ -76,7 +77,7 @@ CAMERAS = dict(
 # --- Colours (August 2026: read off against the white wall in the same light, then judged) ---------------
 WALL = (231, 222, 209)
 PANELS = (237, 229, 216)
-GREY = (197, 188, 176)                  # the recessed middle
+GREY = (184, 180, 169)                  # the recessed middle (0.78 of the wall in the same light)
 CREAM = (240, 231, 212)
 MAROON = (114, 68, 68)
 DARK = (92, 74, 72)                     # the crown's stripes
@@ -123,7 +124,21 @@ def _paving(c):
     return c
 
 
-GAME_TINT = {"Stucco": _game((0.72, 0.58, 0.60)), "Enamel": _game((0.76, 0.62, 0.64), (0.75, 0.85, 0.8)), "Fabric": _game((0.7, 0.6, 0.6)), "Stone": _paving}
+_reds = _game((0.72, 0.58, 0.60))
+
+
+def _stucco(c):
+    """The game's warm sun turns pale stucco tan: beside the Delano, as in Street View, the walls are a paler
+    off-white and the recessed middle a neutral grey."""
+    c = _reds(c)
+    hi, lo = c.max(1), c.min(1)
+    plain = lo > 0.68 * hi
+    c[plain & (hi > 0.55)] *= (1.03, 1.07, 1.13)
+    c[plain & (hi > 0.30) & (hi <= 0.55)] *= (0.97, 1.05, 1.22)
+    return c.clip(0, 0.95)
+
+
+GAME_TINT = {"Stucco": _stucco, "Enamel": _game((0.76, 0.62, 0.64), (0.75, 0.85, 0.8)), "Fabric": _game((0.7, 0.6, 0.6)), "Stone": _paving}
 
 
 def lights():
@@ -132,9 +147,9 @@ def lights():
     q = deco.Lights()
     white, warm = (236, 242, 255), (255, 212, 158)
     for x in (4.0, W - 4.0):
-        q.rect((x, -2.6, 9.1), (0, 0.30, 1), 3.6, 0.25, white, 26, 30.0)
-    q.rect((C, -3.4, 9.1), (0, 0.42, 1), 4.0, 0.2, (255, 244, 226), 9, 24.0)
-    q.rect((C, 0.55, 40.55), (0, 0.62, 1), 4.6, 0.12, (206, 224, 255), 26, 6.0)
+        q.rect((x, -2.6, 9.1), (0, 0.30, 1), 3.6, 0.25, white, 65, 38.0)
+    q.rect((C, -3.4, 9.1), (0, 0.42, 1), 4.0, 0.2, (255, 244, 226), 22, 32.0)
+    q.rect((C, 0.55, 40.55), (0, 0.62, 1), 4.6, 0.12, (206, 224, 255), 10, 7.0)
     q.point((C, 4.75, 46.6), (255, 238, 196), 60, 6.0)
     q.rect((AX, -6.3, 9.1), (0, 1, 0.12), 5.4, 0.12, white, 13, 6.5)
     q.down(AX, -3.0, 7.05, 5.0, 2.4, warm, 150, 8.0)
