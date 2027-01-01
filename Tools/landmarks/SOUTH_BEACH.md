@@ -85,6 +85,10 @@ downloads. Blender only through `bl.sh` (it queues for the Mac's two places).
 - Warm off-white and grey stucco goes tan in the game's sun: compare with the neighbour in a photo and in a game shot,
   and lift green and blue in `GAME_TINT` (`_stucco` in national.py). Tall fronts' floods: 65 at the foot, 22 in the middle;
   a sign's glow on its wall: 10.
+- Letters that are dark by day cannot take the Neon face (it is pale by day): give their outline tubes a radius of 0.017
+  instead of 0.011, and a tall single letter 0.028 in a deep red (255, 44, 26), which the tube's white core pales.
+- Lamps among plants: warm white, 15 to 25 lm. Green-tinted ones turn the leaves neon green.
+- Pink keystone goes brown under the decks' 0.62 in `_stone`: give it its own rule (raleigh.py, 0.92).
 - Coloured canvas comes out paler than in Blender (the game lights cloth from behind). Leave the model's
   colours and set `GAME_TINT = {"Fabric": (0.55, 0.50, 0.42)}` in `<name>.py`: only strong colours take it.
   Reds turn coral, canvas and enamel alike: boulevard.py's `_game()` is a tint that deepens only those.
@@ -166,7 +170,7 @@ downloads. Blender only through `bl.sh` (it queues for the Mac's two places).
 | 10 | Edison Hotel | 960 Ocean Drive | `edison` | 380875540 | 15.7 x 37.5, h 19.0 | in game |
 | 11 | News Cafe | 800 Ocean Drive | `news_cafe` | 380861924 | 14.3 x 38.7, h 10.3 | in game |
 | 12 | National Hotel | 1677 Collins Avenue | `national` | 263592327 | 27.5 x 104.3, h 58.2 | in game |
-| 13 | The Raleigh | 1775 Collins Avenue | `raleigh` | 263592316 | 29 x 38, h ? | - |
+| 13 | The Raleigh | 1775 Collins Avenue | `raleigh` | 263592316 | 27.4 x 36.8, h 39.1 (map 4 % too big) | in game |
 | 14 | Loews / St. Moritz | 1601 Collins Avenue | `loews` | 100348830 | 70 x 136, h ? | - |
 | 15 | The Betsy | 1440 Ocean Drive | `betsy` | 337803266 | 36 x 36, h ? | - |
 | 16 | Winter Haven | 1400 Ocean Drive | `winter_haven` | 380861954 | 14 x 40, h ? | - |

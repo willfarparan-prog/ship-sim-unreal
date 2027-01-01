@@ -2168,6 +2168,14 @@ texture.
   of August 2026 (0.7 px) and a visitor's of 2017 (2.3 px); front 27.50 m, the pole's tip at 58.2 m. Night follows
   the hotel's own two pictures. Guesses: the sides, the back, the roofs, the wing and the pool court (from pictures
   taken from the air), and the rooms.
+- **The Raleigh**, 1775 Collins Avenue, on the corner of 18th Street, `raleigh.py` (L. Murray Dixon, 1940): the
+  rounded corner with its open terrace under the roof, the tall pylon with two fins, the stepped crown with the red
+  "R", carved strips over the top windows, the pink keystone entrance with its striped curtains, the front garden
+  and drive; behind, the black-edged pool, the round bath house and the palm court. It has been shut since 2017 and
+  is a bare shell today; this is the working hotel of 2014 to 2017, measured on the shell. Four pictures solved
+  together (2.0 px for the walls); front 27.35 m (the map's outline is 4 per cent larger), 39.1 m high. Guesses: the
+  porch's depth, the terrace's height, the back and south sides' windows, the garden's layout, the crown's
+  setbacks (from the satellite) and how the "R" glows at night.
 
 Their leaves are the `Sprig` material (`M_LandmarkSprig`): cut-out cards of small twigs, drawn by
 `Tools/textures/deco_sprigs.py` and tinted by vertex colour. The Tides, the Leslie, the
@@ -2175,7 +2183,7 @@ Cavalier and Hotel Victor stood as plain boxes in the `collins_12th` block; it l
 after them, in a command of its own.
 
     Tools/landmarks/bl.sh tides --render day night street match
-    Tools/roads/.venv/bin/python Tools/landmarks/build.py tides waldorf_towers leslie avalon cavalier starlite boulevard victor congress edison news_cafe national
+    Tools/roads/.venv/bin/python Tools/landmarks/build.py tides waldorf_towers leslie avalon cavalier starlite boulevard victor congress edison news_cafe national raleigh
     Tools/roads/.venv/bin/python Tools/landmarks/build.py collins_12th
     Tools/landmarks/shots.sh tides-night -1297.9,-2249.4 0.989,0.148 2.6 21.3 -ShipLookUp=18
 

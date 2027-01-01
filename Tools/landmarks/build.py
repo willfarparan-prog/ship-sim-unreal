@@ -29,7 +29,7 @@ from kit import lin  # noqa: E402
 
 LANDMARKS = ["colony", "carlyle", "beacon", "celino", "miami_circle", "waldorf", "marlin", "post_office", "plymouth", "collins_12th", "cardozo", "breakwater", "webster", "casa_casuarina", "dyer", "sefc", "clevelander", "olympia", "panorama", "one_thousand_museum", "paramount", "newworld", "gesu", "lincoln_1111", "burdines", "bass", "city_hall", "lincoln_road_mall", "trinity_cathedral", "essex_house", "ralston", "ingraham", "courthouse", "cultural_center", "arsht", "arsht_glass", "dupont", "delano", "freedom_tower", "miami_tower",
              "tides", "waldorf_towers", "leslie", "avalon",
-             "cavalier", "starlite", "boulevard", "victor", "congress", "edison", "news_cafe", "national"]
+             "cavalier", "starlite", "boulevard", "victor", "congress", "edison", "news_cafe", "national", "raleigh"]
 OUT = os.path.join(HERE, "models")
 DATA = os.path.join(PROJECT, "Content", "Data", "landmarks.json")
 PREVIEW = os.path.join(PROJECT, "Saved", "Landmarks")

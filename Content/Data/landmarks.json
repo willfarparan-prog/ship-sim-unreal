@@ -77360,6 +77360,766 @@
    ]
   },
   {
+   "name": "raleigh",
+   "mesh": "/Game/Landmarks/SM_Raleigh",
+   "origin": [
+    -1166.336,
+    -3443.311
+   ],
+   "x": [
+    0.015612241119536359,
+    0.9998781215364327
+   ],
+   "y": [
+    0.9998781215364327,
+    -0.015612241119536359
+   ],
+   "scale_x": 1.0000121907354689,
+   "lot": [
+    -7.7,
+    -33.6,
+    30.9,
+    127.6
+   ],
+   "footprint": null,
+   "neon_brightness": 10.0,
+   "lights": [
+    {
+     "kind": "rect",
+     "at": [
+      -2.3,
+      -2.3,
+      1.25
+     ],
+     "aim": [
+      0.5,
+      0.62,
+      2.6
+     ],
+     "width": 2.4,
+     "height": 0.4,
+     "colour": [
+      222,
+      234,
+      255
+     ],
+     "lumens": 100,
+     "reach": 34.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      9.75,
+      -1.9,
+      5.25
+     ],
+     "aim": [
+      0.0,
+      0.17,
+      1.0
+     ],
+     "width": 3.6,
+     "height": 0.25,
+     "colour": [
+      222,
+      234,
+      255
+     ],
+     "lumens": 62,
+     "reach": 34.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      17.5,
+      -2.1,
+      7.6
+     ],
+     "aim": [
+      0.0,
+      0.24,
+      1.0
+     ],
+     "width": 9.0,
+     "height": 0.25,
+     "colour": [
+      222,
+      234,
+      255
+     ],
+     "lumens": 74,
+     "reach": 30.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      25.2,
+      -1.9,
+      5.25
+     ],
+     "aim": [
+      0.0,
+      0.15,
+      1.0
+     ],
+     "width": 2.8,
+     "height": 0.25,
+     "colour": [
+      222,
+      234,
+      255
+     ],
+     "lumens": 46,
+     "reach": 32.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      -1.75,
+      12.6,
+      1.15
+     ],
+     "aim": [
+      0.16,
+      0.0,
+      1.0
+     ],
+     "width": 0.3,
+     "height": 6.0,
+     "colour": [
+      222,
+      234,
+      255
+     ],
+     "lumens": 70,
+     "reach": 32.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      -1.75,
+      27.0,
+      1.15
+     ],
+     "aim": [
+      0.16,
+      0.0,
+      1.0
+     ],
+     "width": 0.3,
+     "height": 6.0,
+     "colour": [
+      222,
+      234,
+      255
+     ],
+     "lumens": 70,
+     "reach": 32.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      9.65,
+      4.6,
+      31.0
+     ],
+     "aim": [
+      0.0,
+      0.5,
+      1.0
+     ],
+     "width": 2.6,
+     "height": 0.2,
+     "colour": [
+      255,
+      214,
+      206
+     ],
+     "lumens": 6,
+     "reach": 9.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      17.5,
+      -1.35,
+      6.1
+     ],
+     "aim": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "width": 8.0,
+     "height": 1.2,
+     "colour": [
+      255,
+      212,
+      158
+     ],
+     "lumens": 130,
+     "reach": 8.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      17.5,
+      -3.1,
+      6.85
+     ],
+     "aim": [
+      0.0,
+      1.0,
+      0.1
+     ],
+     "width": 6.4,
+     "height": 0.12,
+     "colour": [
+      210,
+      224,
+      255
+     ],
+     "lumens": 11,
+     "reach": 4.5
+    },
+    {
+     "kind": "rect",
+     "at": [
+      9.6,
+      -2.6,
+      4.0
+     ],
+     "aim": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "width": 2.6,
+     "height": 1.6,
+     "colour": [
+      255,
+      212,
+      158
+     ],
+     "lumens": 55,
+     "reach": 6.5
+    },
+    {
+     "kind": "rect",
+     "at": [
+      25.2,
+      -2.6,
+      4.0
+     ],
+     "aim": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "width": 2.6,
+     "height": 1.6,
+     "colour": [
+      255,
+      212,
+      158
+     ],
+     "lumens": 55,
+     "reach": 6.5
+    },
+    {
+     "kind": "point",
+     "at": [
+      -0.9,
+      7.7,
+      4.4
+     ],
+     "colour": [
+      255,
+      212,
+      158
+     ],
+     "lumens": 45,
+     "reach": 6.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      2.6,
+      -18.2,
+      1.0
+     ],
+     "aim": [
+      0.05,
+      0.1,
+      1.0
+     ],
+     "width": 3.0,
+     "height": 0.5,
+     "colour": [
+      255,
+      226,
+      190
+     ],
+     "lumens": 15,
+     "reach": 11.0
+    },
+    {
+     "kind": "rect",
+     "at": [
+      15.5,
+      -22.2,
+      1.0
+     ],
+     "aim": [
+      0.0,
+      -0.1,
+      1.0
+     ],
+     "width": 9.0,
+     "height": 0.5,
+     "colour": [
+      255,
+      226,
+      190
+     ],
+     "lumens": 24,
+     "reach": 11.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      15.1,
+      70.0,
+      5.5
+     ],
+     "colour": [
+      120,
+      214,
+      246
+     ],
+     "lumens": 1000,
+     "reach": 26.0
+    },
+    {
+     "kind": "point",
+     "at": [
+      15.1,
+      45.5,
+      3.4
+     ],
+     "colour": [
+      255,
+      212,
+      158
+     ],
+     "lumens": 130,
+     "reach": 14.0
+    }
+   ],
+   "props": [
+    {
+     "mesh": "/Game/Plants/DatePalm/SM_DatePalm.SM_DatePalm",
+     "at": [
+      8.6,
+      86.0,
+      0.4
+     ],
+     "yaw": 0,
+     "scale": 1.4
+    },
+    {
+     "mesh": "/Game/Plants/DatePalm/SM_DatePalm.SM_DatePalm",
+     "at": [
+      21.8,
+      86.0,
+      0.4
+     ],
+     "yaw": 53,
+     "scale": 1.35
+    },
+    {
+     "mesh": "/Game/Plants/DatePalm/SM_DatePalm.SM_DatePalm",
+     "at": [
+      3.3,
+      74.5,
+      0.4
+     ],
+     "yaw": 106,
+     "scale": 1.438
+    },
+    {
+     "mesh": "/Game/Plants/DatePalm/SM_DatePalm.SM_DatePalm",
+     "at": [
+      26.9,
+      74.5,
+      0.4
+     ],
+     "yaw": 159,
+     "scale": 1.375
+    },
+    {
+     "mesh": "/Game/Plants/DatePalm/SM_DatePalm.SM_DatePalm",
+     "at": [
+      3.0,
+      62.0,
+      0.4
+     ],
+     "yaw": 212,
+     "scale": 1.375
+    },
+    {
+     "mesh": "/Game/Plants/DatePalm/SM_DatePalm.SM_DatePalm",
+     "at": [
+      27.0,
+      62.0,
+      0.4
+     ],
+     "yaw": 265,
+     "scale": 1.438
+    },
+    {
+     "mesh": "/Game/Plants/DatePalm/SM_DatePalm.SM_DatePalm",
+     "at": [
+      11.1,
+      51.6,
+      0.4
+     ],
+     "yaw": 318,
+     "scale": 1.35
+    },
+    {
+     "mesh": "/Game/Plants/DatePalm/SM_DatePalm.SM_DatePalm",
+     "at": [
+      18.9,
+      51.6,
+      0.4
+     ],
+     "yaw": 11,
+     "scale": 1.4
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      0.3,
+      -14.6,
+      0.1
+     ],
+     "yaw": 0,
+     "scale": 1.25
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      5.9,
+      -23.1,
+      0.1
+     ],
+     "yaw": 71,
+     "scale": 1.5
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      11.4,
+      -23.9,
+      0.1
+     ],
+     "yaw": 142,
+     "scale": 1.4
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      16.6,
+      -24.8,
+      0.1
+     ],
+     "yaw": 213,
+     "scale": 1.5
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      23.2,
+      -21.9,
+      0.1
+     ],
+     "yaw": 284,
+     "scale": 1.45
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      23.0,
+      -14.2,
+      0.1
+     ],
+     "yaw": 355,
+     "scale": 1.3
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      29.9,
+      -23.0,
+      0.1
+     ],
+     "yaw": 66,
+     "scale": 1.45
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      30.0,
+      -12.5,
+      0.1
+     ],
+     "yaw": 137,
+     "scale": 1.55
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      29.9,
+      -4.2,
+      0.1
+     ],
+     "yaw": 208,
+     "scale": 1.4
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      29.6,
+      33.0,
+      0.1
+     ],
+     "yaw": 279,
+     "scale": 1.7
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      17.6,
+      33.4,
+      0.1
+     ],
+     "yaw": 350,
+     "scale": 1.5
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      24.0,
+      39.6,
+      0.1
+     ],
+     "yaw": 61,
+     "scale": 1.8
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      5.2,
+      42.6,
+      0.1
+     ],
+     "yaw": 132,
+     "scale": 1.7
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      12.6,
+      42.0,
+      0.1
+     ],
+     "yaw": 203,
+     "scale": 1.5
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      29.5,
+      47.0,
+      0.1
+     ],
+     "yaw": 274,
+     "scale": 1.7
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      29.7,
+      54.5,
+      0.1
+     ],
+     "yaw": 345,
+     "scale": 1.6
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      29.8,
+      68.6,
+      0.1
+     ],
+     "yaw": 56,
+     "scale": 1.6
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      29.7,
+      81.2,
+      0.1
+     ],
+     "yaw": 127,
+     "scale": 1.7
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      0.4,
+      47.8,
+      0.1
+     ],
+     "yaw": 198,
+     "scale": 1.6
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      0.2,
+      68.0,
+      0.1
+     ],
+     "yaw": 269,
+     "scale": 1.5
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      0.3,
+      81.0,
+      0.1
+     ],
+     "yaw": 340,
+     "scale": 1.6
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      11.2,
+      99.5,
+      0.1
+     ],
+     "yaw": 51,
+     "scale": 1.8
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      20.2,
+      98.0,
+      0.1
+     ],
+     "yaw": 122,
+     "scale": 1.9
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      9.0,
+      107.0,
+      0.1
+     ],
+     "yaw": 193,
+     "scale": 2.0
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      21.6,
+      107.6,
+      0.1
+     ],
+     "yaw": 264,
+     "scale": 1.9
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      4.2,
+      103.6,
+      0.1
+     ],
+     "yaw": 335,
+     "scale": 1.8
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      6.4,
+      115.4,
+      0.1
+     ],
+     "yaw": 46,
+     "scale": 2.0
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      21.8,
+      117.0,
+      0.1
+     ],
+     "yaw": 117,
+     "scale": 2.0
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      12.0,
+      122.6,
+      0.1
+     ],
+     "yaw": 188,
+     "scale": 1.9
+    },
+    {
+     "mesh": "/Game/Plants/CoconutPalm/SM_CoconutPalm.SM_CoconutPalm",
+     "at": [
+      2.6,
+      122.0,
+      0.1
+     ],
+     "yaw": 259,
+     "scale": 1.9
+    }
+   ],
+   "footprints": [
+    [
+     0.0,
+     0.0,
+     27.35,
+     26.0
+    ],
+    [
+     0.0,
+     26.0,
+     14.2,
+     36.75
+    ],
+    [
+     9.4,
+     -4.4,
+     27.35,
+     0.0
+    ]
+   ]
+  },
+  {
    "name": "ralston",
    "mesh": "/Game/Landmarks/SM_Ralston",
    "origin": [
